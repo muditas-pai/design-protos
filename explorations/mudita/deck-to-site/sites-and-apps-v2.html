@@ -401,6 +401,15 @@
   .rp { min-width: 0; min-height: 0; display: flex; }
   .pv { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
   .pv-bar { height: 48px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #fff; border-bottom: 1px solid var(--border); }
+  .pv-addr .st { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 99px; font-size: 11px; font-weight: 600; flex-shrink: 0; }
+  .pv-addr .st.live { background: var(--success-inv); color: var(--text-success); }
+  .pv-addr .st.live .dot { box-shadow: 0 0 0 0 rgba(20,174,92,.5); animation: livePulse 2s infinite; }
+  @keyframes livePulse { 70% { box-shadow: 0 0 0 5px rgba(20,174,92,0); } 100% { box-shadow: 0 0 0 0 rgba(20,174,92,0); } }
+  .pv-addr .st.chg { background: var(--warning-inv); color: var(--text-warning); } .pv-addr .st.chg .dot { background: #E8A400; }
+  .pv-addr .st.draft { background: #fff; color: var(--text-2); }
+  .pv-addr .adr { overflow: hidden; text-overflow: ellipsis; }
+  .pv-addr .op { border: 0; background: none; color: var(--text-2); width: 22px; height: 22px; border-radius: 4px; display: grid; place-items: center; font-size: 14px; flex-shrink: 0; }
+  .pv-addr .op:hover { background: #fff; color: var(--text); }
   .pv-addr { flex: 1; min-width: 0; max-width: 420px; margin: 0 auto; height: 28px; border-radius: 6px; background: var(--bg-tertiary); display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; }
   .tools button i { font-size: 15px; }
   .tools button kbd { font: 500 10px var(--font); color: var(--text-4); margin-left: 2px; }
@@ -934,7 +943,7 @@ function editText(el) {
   const before = el.textContent;
   el.addEventListener('blur', () => {
     el.removeAttribute('contenteditable');
-    if (el.textContent !== before) { $('#log').insertAdjacentHTML('beforeend', `<div class="sys fade-up"><i class="ph ph-pencil-simple"></i>You edited ${esc(labelOf(el))} yourself</div>`); scrollLog(); }
+    if (el.textContent !== before) { markDirty(); $('#log').insertAdjacentHTML('beforeend', `<div class="sys fade-up"><i class="ph ph-pencil-simple"></i>You edited ${esc(labelOf(el))} yourself</div>`); scrollLog(); }
   }, { once: true });
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); el.blur(); } if (e.key === 'Escape') { el.textContent = before; el.blur(); } });
 }
@@ -1016,6 +1025,7 @@ async function sendMsg(text) {
   else if (/bigger button/.test(t)) { $$('.ch button, .go', f).forEach((b) => { b.style.padding = '18px 16px'; b.style.fontSize = '17px'; b.style.height = 'auto'; flash(b); }); done.push('the buttons'); }
   else { flash(f.firstElementChild); done.push('the page'); }
   $('.wh', card).innerHTML = `<i class="ph-fill ph-check-circle" style="color:var(--success);font-size:16px"></i>Done`;
+  markDirty();
   card.insertAdjacentHTML('beforeend', `<p class="wsum">Changed ${esc(listOf(done))}.</p><button class="btn btn-secondary btn-sm" data-undo><i class="ph ph-arrow-counter-clockwise"></i>Undo</button>`);
   $('[data-undo]', card).onclick = (e) => {
     fb().innerHTML = snap; appStep = st.appStep; appPick = st.appPick; wireApp(); ctx = []; renderChips(); placeMarks();
@@ -1041,13 +1051,13 @@ function renderPane() {
   if (tab === 'edit') {
     w.innerHTML = `<div class="pv" id="pv" data-mode="${mode}"><div class="pv-bar">
         <div class="segm tools" id="tools" role="toolbar" aria-label="Preview tools">${[['use', 'cursor', 'Try it', 'Esc'], ['select', 'selection-plus', 'Select', 'V'], ['comment', 'chat-teardrop-dots', 'Comment', 'C']].map(([m, ic, l, kb]) => `<button data-mode="${m}" aria-selected="${mode === m}" title="${l} (${kb})"><i class="ph ph-${ic}"></i>${l}<kbd>${kb}</kbd></button>`).join('')}</div>
-        <span class="pv-addr"><i class="ph ph-lock-simple"></i>${live[kind] ? K.addr : 'Preview · not published yet'}</span>
+        <span class="pv-addr" id="pvAddr"></span>
         <div class="segm ic" id="pDev"><button data-dev="desktop" aria-selected="${dev === 'desktop'}" aria-label="Computer"><i class="ph ph-desktop"></i></button><button data-dev="phone" aria-selected="${dev === 'phone'}" aria-label="Phone"><i class="ph ph-device-mobile"></i></button></div>
         <button class="icon-btn sm" id="pRefresh" aria-label="Reload the preview" title="Reload"><i class="ph ph-arrow-clockwise"></i></button></div>
       <div class="canvas" id="canvas"><div class="frame ${dev === 'phone' ? 'phone' : ''}"><div id="frameBody">${kind === 'site' ? siteHTML() : appHTML()}${copilotHTML()}</div></div></div>
       <div class="hint" id="hint" hidden></div></div>`;
     $$('#frameBody [contenteditable]').forEach((e) => e.removeAttribute('contenteditable'));
-    wireApp(); wirePreview(); setMode(mode);
+    wireApp(); wirePreview(); setMode(mode); paintAddr();
   } else if (tab === 'responses') {
     const on = live.site;
     w.innerHTML = `<div class="pane"><div class="wrap"><h2>Responses</h2><div class="sub">Everyone who joined the waitlist. One person filling in the form is one response.</div>
@@ -1112,7 +1122,16 @@ function renderPane() {
 }
 $('#eBack').onclick = goDash;
 $('#eShare').onclick = () => toast('Link copied');
-$('#ePublish').onclick = () => live[kind] ? toast(`${K.Noun} updated`) : openCheck();
+$('#ePublish').onclick = () => { if (!live[kind]) return openCheck(); dirty[kind] = false; paintAddr(); toast(`${K.Noun} updated. Visitors see the changes now`); };
+/* the address pill in the preview bar says whether this is live, and whether the edits are live yet */
+let dirty = { site: false, app: false };
+function paintAddr() {
+  const a = $('#pvAddr'); if (!a) return;
+  if (!live[kind]) { a.innerHTML = `<span class="st draft"><span class="dot draft"></span>Draft</span><span class="adr">Not published yet</span>`; return; }
+  a.innerHTML = `<span class="st ${dirty[kind] ? 'chg' : 'live'}"><span class="dot"></span>${dirty[kind] ? 'Changes not live' : 'Live'}</span><i class="ph ph-lock-simple"></i><span class="adr">${K.addr}</span><button class="op" aria-label="Open the live ${K.noun}" title="Open the live ${K.noun}"><i class="ph ph-arrow-square-out"></i></button>`;
+  $('.op', a).onclick = () => toast(`Opens ${K.addr} in a new tab`);
+}
+const markDirty = () => { if (live[kind] && !dirty[kind]) { dirty[kind] = true; paintAddr(); } };
 
 /* ───────── check before the first publish ───────── */
 function openCheck() {
@@ -1186,7 +1205,7 @@ function openTemplates() {
 $('[data-tpl]').onclick = () => { menu(false); openTemplates(); };
 
 /* ───────── proto controls ───────── */
-function reset() { runId++; closePop(); ctx = []; copilot = { site: true, app: true }; $$('.scrim').forEach((s) => s.remove()); made = []; live = { site: false, app: false }; appStep = 0; appPick = 1; filter = 'all'; $$('#types button').forEach((x) => x.classList.toggle('on', x.dataset.f === 'all')); menu(false); }
+function reset() { runId++; closePop(); ctx = []; dirty = { site: false, app: false }; copilot = { site: true, app: true }; $$('.scrim').forEach((s) => s.remove()); made = []; live = { site: false, app: false }; appStep = 0; appPick = 1; filter = 'all'; $$('#types button').forEach((x) => x.classList.toggle('on', x.dataset.f === 'all')); menu(false); }
 const madeSite = () => made.unshift({ t: 'site', kind: 'site', name: KINDS.site.name, meta: 'Draft · edited just now', addr: 'Not published', headline: 'The cat tree that sold out is back' });
 const madeApp = () => made.unshift({ t: 'app', kind: 'app', name: KINDS.app.name, meta: 'Draft · edited just now', addr: 'Not published', headline: 'Find the right bed' });
 const STATES = {
