@@ -125,7 +125,7 @@ input, textarea { font: inherit; color: inherit; }
 .prompt .row { display: flex; align-items: center; gap: 8px; }
 .prompt .row .sp { flex: 1; }
 .prompt .hint { display: inline-flex; align-items: center; gap: 8px; color: var(--s500); font-size: 13px; }
-.prompt .mascot-peek { position: absolute; right: 28px; top: -30px; width: 52px; height: 52px; }
+.prompt .mascot-peek { position: absolute; right: 28px; top: -38px; width: 56px; height: 56px; transform: scaleX(-1); }
 .chips { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 22px 0 40px; }
 .chip { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 999px; background: #fff; box-shadow: var(--sh-1); font-weight: 500; color: var(--s700); transition: background .15s, color .15s; }
 .chip:hover { background: var(--s50); }
@@ -590,6 +590,13 @@ input, textarea { font: inherit; color: inherit; }
 
 body.nobar .pbar { display: none; }
 body.nobar .annobar { bottom: 20px; }
+
+.pop .ver-h { font-size: 11.5px; font-weight: 600; color: var(--s500); padding: 6px 10px 4px; }
+.pop .ver { height: 40px; }
+.pop .ver .vn { display: inline-flex; align-items: center; gap: 8px; }
+.vlive { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: 6px; background: var(--brand-soft); color: var(--s800); font-size: 11.5px; font-weight: 600; }
+.pop { min-width: 260px; }
+
 /* rules card */
 .rules { position: fixed; right: 14px; bottom: 64px; z-index: 69; width: 300px; background: #fff; border-radius: 14px; box-shadow: var(--sh-3); padding: 14px 16px; font-size: 13px; }
 .rules h4 { margin: 0 0 10px; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
@@ -868,7 +875,10 @@ function paintSite() {
 }
 
 /* ── editor ── */
-let tab = 'app', chatOpen = true, navOpen = true, msgs = [], published = false, dirty = false;
+let tab = 'app', chatOpen = true, navOpen = true, msgs = [], published = true, dirty = true, liveVer = 2;
+/* versions: the site opens with three saved versions; version 2 is live, version 3 holds unpublished edits */
+const VER_DATES = { 1: '1 Dec 2026, 4:12 pm', 2: '2 Dec 2026, 11:05 am', 3: '2 Dec 2026, 12:41 pm' };
+const verCount = () => 3 + msgs.filter((m) => m.u).length;
 const SUGG = ['Make the website look like this screenshot', 'Add a page to the website that shows', 'Add these records', 'Always answer in short bullet points'];
 const PERSONAS = [['Crumb &amp; Co', '1517433670267-08bbd4be890f', 'editor'], ['Support Desk', '', 'editor-app']];
 function wsNav(recent = 'Website for Crumb &amp; Co', active = 'Crumb &amp; Co') {
@@ -924,7 +934,8 @@ async function runChange(userHTML) {
   await new Promise((r) => setTimeout(r, 1100));
   msgs[msgs.length - 1].w = msgs[msgs.length - 1].w.replace('<div><i class="ph ph-circle-notch"></i>Checking it on a phone</div>', '<div class="wd"><i class="ph-fill ph-check-circle"></i>Checked it on a phone</div>');
   if (published) dirty = true;
-  msgs.push({ t: published ? "Done. It's in version 2. Visitors still see the published version until you publish the changes." : "Done. It's in version 2, and you can go back to version 1 from Versions." }); render();
+  const v = verCount();
+  msgs.push({ t: published ? `Done. It's in version ${v}. Visitors still see version ${liveVer} until you publish.` : `Done. It's in version ${v}, and you can go back to an earlier one from Versions.` }); render();
 }
 
 /* ── Annotate and update: point at anything on the page, leave a note, apply them all at once ──
@@ -1035,7 +1046,7 @@ function tabsHTML() {
     ${chatOpen ? '' : `<button class="editbtn" onclick="chatOpen=true;render()"><i class="ph ph-pencil-simple-line"></i>Edit</button><span class="tabsep"></span>`}
     ${[['app', 'ph-app-window', 'Website'], ['files', 'ph-folder-simple', 'Files'], ['settings', 'ph-gear-six', 'Settings']].map(([k, i, n]) => `<button class="tab ${tab === k ? 'on' : ''}" onclick="tab='${k}';render()">${n}</button>`).join('')}
     ${urlbar()}
-    <button class="btn btn-ghost" style="height:30px;font-size:13px" onclick="openVersions(this)"><i class="ph ph-clock-counter-clockwise"></i>Version ${msgs.some((m) => m.u) ? 2 : 1}<i class="ph ph-caret-down" style="font-size:12px"></i></button>
+    <button class="btn btn-ghost" style="height:30px;font-size:13px" onclick="openVersions(this)"><i class="ph ph-clock-counter-clockwise"></i>Version ${verCount()}<i class="ph ph-caret-down" style="font-size:12px"></i></button>
   </div>`;
 }
 
@@ -1076,7 +1087,7 @@ function settingsHTML() {
       `<div class="scard" style="padding:16px 18px"><div class="cbar" style="margin-top:0;max-width:none"><i style="width:${Math.round(30 / cap * 100)}%" class="b"></i><i style="width:${Math.round((used - 30) / cap * 100)}%" class="c"></i></div><div class="clg"><span><i class="b"></i>Building · 30</span><span><i class="c"></i>Changes · <span class="tnum">${used - 30}</span></span><span><i class="p"></i>Copilot answers · 0</span></div></div>` +
       `<p class="sgrp">Always free</p>` + card(row('Publishing, hosting and visits', 'Never use credits, however many people visit.') + row('Editing text on the page yourself', 'Typing straight onto the page is free. Only changes you ask for in the chat use credits.'))],
     versions: ['ph-clock-counter-clockwise', 'Versions', 'Every publish saves a version, so you can go back to it.', '',
-      card(published ? row('Published', dirty ? 'Visitors see this. You have edits that aren’t published yet.' : 'What visitors see now.', `<span class="tag"><span class="dot"></span>Live</span>`) + row('Version 1', 'Saved when it was first built.', `<button class="btn btn-line">Restore</button>`)
+      card(published ? [...Array(verCount())].map((_, i) => { const v = verCount() - i; return row(`Version ${v}`, v === liveVer ? 'Live. This is what visitors see.' : v > liveVer ? 'Edits, not published yet.' : 'Saved earlier.', v === liveVer ? `<span class="tag"><span class="dot"></span>Live</span>` : `<button class="btn btn-line">Restore</button>`); }).join('')
         : row('Nothing published yet', 'Publish once and the first version is saved here.', `<button class="btn btn-primary" onclick="openHost()">Publish</button>`))],
   };
   const NAV = [['link'], ['copilot'], ['int'], ['credits', 1], ['versions']];
@@ -1129,7 +1140,11 @@ function popAt(btn, html) {
   return p;
 }
 function openMore(b) { popAt(b, `<button><i class="ph ph-users-three"></i>Talk to the Personaas team</button><button><i class="ph ph-share-network"></i>Share conversation</button><button><i class="ph ph-user-plus"></i>Assign to someone</button><hr><button class="bad"><i class="ph ph-minus-circle"></i>Deselect</button>`); }
-function openVersions(b) { const n = msgs.some((m) => m.u) ? 2 : 1; popAt(b, [...Array(n)].map((_, i) => `<button class="ver ${i === n - 1 ? 'on' : ''}">Version ${n - i}<small>${i ? '2 Dec 2026, 12:41' : 'Just now'}</small></button>`).join('')); }
+function openVersions(b) {
+  const n = verCount();
+  popAt(b, `<div class="ver-h">Versions</div>` + [...Array(n)].map((_, i) => { const v = n - i, cur = v === n, live = published && v === liveVer;
+    return `<button class="ver ${cur ? 'on' : ''}"><span class="vn">Version ${v}${live ? '<span class="vlive"><span class="dot"></span>Live</span>' : ''}</span><small>${cur && !VER_DATES[v] ? 'Just now' : VER_DATES[v] || 'Just now'}</small></button>`; }).join(''));
+}
 let hostWho = 'anyone';
 function openHost() {
   closeModal();
@@ -1141,7 +1156,7 @@ function openHost() {
       <p class="lbl">Who can open it</p>
       ${[['me', 'Only me', 'Anyone else sees “This app isn’t available”.'], ['people', 'People I choose', 'Only the people you add, signed in with that email.'], ['anyone', 'Anyone with the link', 'Right for a public website. Customers can chat with it too.']].map(([k, b, d]) => `<div class="opt ${hostWho === k ? 'on' : ''}" onclick="hostWho='${k}';this.parentElement.querySelectorAll('.opt').forEach((o) => o.classList.toggle('on', o === this))"><span class="rd"></span><div><b>${b}</b><span>${d}</span></div></div>`).join('')}
     </div>
-    <div class="mf"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="closeModal();published=true;dirty=false;render();toast('Crumb &amp; Co is live at mitra.personaas.ai/a/crumb-and-co')">Publish</button></div></div>`;
+    <div class="mf"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="closeModal();published=true;dirty=false;liveVer=verCount();render();toast('Crumb &amp; Co is live at mitra.personaas.ai/a/crumb-and-co')">Publish</button></div></div>`;
   document.body.appendChild(s);
 }
 function openCredits() {
