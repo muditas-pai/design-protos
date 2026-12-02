@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Personaas mascot</title>
-<!-- crazy8s round 3 (mascot, Bean in 3D treatments), 2 Dec 2026. Baseline: the Personaas octopus.
+<!-- crazy8s round 4 (mascot, branching on Iridescent: realistic 3D lighting and textures, plus a 20px icon), 2 Dec 2026. Baseline: the Personaas octopus.
      Varies: the drawing style, toward flat modern AI avatars. Fixed: it's an octopus, it's flat, and it uses a richer green.
      The earlier backgrounds round is kept at crazy8s-backgrounds-round-1.html. -->
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -51,9 +51,9 @@ section.v { max-width: 1240px; margin: 0 auto; padding: 32px 20px 12px; }
 </head>
 <body>
 <header class="page-h">
-  <small>Crazy 8s · Round 3 · Mascot</small>
-  <h1>Bean, in 3D</h1>
-  <p>Same Bean shape and pill eyes in every one; only the rendering changes: gradients, gloss, translucency and texture, all kept cute. Each is shown big, at 64 to 20px, and in the chat row, a status line and the site launcher, on light and dark. Earlier rounds: <a href="crazy8s-mascot-round-2.html">mascot round 2</a>, <a href="crazy8s-mascot-round-1.html">mascot round 1</a>, <a href="crazy8s-backgrounds-round-1.html">backgrounds round 1</a>.</p>
+  <small>Crazy 8s · Round 4 · Mascot</small>
+  <h1>Iridescent Bean, truly 3D</h1>
+  <p>Branching on Iridescent. Variants 2 to 8 share one lighting set-up, with light from the top left: a contact shadow on the ground, cylinder-shaded legs, a shadow where the head meets the legs, a core shadow that wraps the bottom right, light bouncing up from below, a glow on the edge, a soft bloom with a sharp highlight, and glossy eyes. Each one changes the palette, the texture and the kind of shine. At 20px and below every variant switches to its icon: no texture or shadow, bigger eyes, thicker legs. Earlier rounds: <a href="crazy8s-mascot-round-3.html">3</a>, <a href="crazy8s-mascot-round-2.html">2</a>, <a href="crazy8s-mascot-round-1.html">1</a>, <a href="crazy8s-backgrounds-round-1.html">backgrounds</a>.</p>
   <nav class="jump" id="jump"></nav>
 </header>
 <main id="main"></main>
@@ -72,72 +72,89 @@ const EYES = (glint = true) => `<rect x="45" y="42" width="9" height="20" rx="4.
 const SHADOW = (u, o = .22) => `<defs><filter id="sh${u}" x="-50%" y="-200%" width="200%" height="500%"><feGaussianBlur stdDeviation="3.5"/></filter></defs><ellipse cx="61" cy="106" rx="32" ry="4.5" fill="#0f172a" opacity="${o}" filter="url(#sh${u})"/>`;
 const BLUSH = (o = .5) => `<ellipse cx="38" cy="62" rx="6" ry="3.4" fill="#ff9fb3" opacity="${o}"/><ellipse cx="84" cy="62" rx="6" ry="3.4" fill="#ff9fb3" opacity="${o}"/>`;
 
+/* ── A small 3D lighting kit. Light comes from the top left. Every refined variant stacks the same layers:
+      contact shadow → cylinder-shaded legs → shadow where the head meets the legs → iridescent body → texture →
+      form shading (the core shadow wraps bottom right) → bounce light from below → edge glow →
+      specular bloom and highlight → glossy eyes. Variants change the palette, the texture and the kind of highlight. ── */
+function lit(P) {
+  const u = ++uid, k = (n) => n + u;
+  const ang = P.angle ?? 135, rad = ang * Math.PI / 180;
+  const gx = [.5 - Math.cos(rad) / 2, .5 + Math.cos(rad) / 2].map((v) => v.toFixed(2)), gy = [.5 - Math.sin(rad) / 2, .5 + Math.sin(rad) / 2].map((v) => v.toFixed(2));
+  const stops = (arr) => arr.map(([o, c, a = 1]) => `<stop offset="${o}" stop-color="${c}" stop-opacity="${a}"/>`).join('');
+  const blur = (id, d) => `<filter id="${k(id)}" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="${d}"/></filter>`;
+  const headR = `x="22" y="16" width="78" height="72" rx="36"`;
+  let tex = '';
+  if (P.tex === 'grain' || P.tex === 'velvet' || P.tex === 'holo') tex += `<rect x="0" y="0" width="120" height="120" filter="url(#${k('nz')})" opacity="${P.tex === 'velvet' ? .5 : .32}" style="mix-blend-mode:overlay"/>`;
+  if (P.tex === 'holo') tex += `<rect ${headR} fill="url(#${k('hb')})" style="mix-blend-mode:screen" opacity=".55"/>`;
+  if (P.tex === 'brushed') tex += `<rect x="0" y="0" width="120" height="120" filter="url(#${k('br')})" opacity=".45" style="mix-blend-mode:overlay"/><ellipse cx="60" cy="36" rx="44" ry="3.2" fill="#fff" opacity=".55" filter="url(#${k('b2')})"/><ellipse cx="62" cy="62" rx="40" ry="2" fill="#fff" opacity=".22" filter="url(#${k('b2')})"/>`;
+  if (P.tex === 'flakes') { let sd = 7; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647; const C = ['#ffffff', '#a7f3d0', '#67e8f9', '#fde68a', '#c4b5fd', '#bbf7d0'];
+    tex += [...Array(70)].map(() => `<ellipse cx="${(26 + r() * 70).toFixed(1)}" cy="${(20 + r() * 66).toFixed(1)}" rx="${(.5 + r() * 1.5).toFixed(2)}" ry="${(.4 + r() * .8).toFixed(2)}" fill="${C[Math.floor(r() * C.length)]}" opacity="${(.45 + r() * .5).toFixed(2)}" transform="rotate(${Math.round(r() * 180)} 60 52)"/>`).join(''); }
+  const drops = P.tex === 'dew' ? [[36, 58, 3.4], [88, 44, 2.6], [80, 70, 4.2], [58, 26, 2], [30, 42, 1.8], [70, 80, 2.2], [92, 60, 1.6]].map(([x, y, r]) =>
+    `<circle cx="${x}" cy="${y + r * .35}" r="${r}" fill="#04261b" opacity=".22" filter="url(#${k('b1')})"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#${k('dr')})"/><circle cx="${x - r * .35}" cy="${y - r * .4}" r="${Math.max(.5, r * .28)}" fill="#fff" opacity=".95"/>`).join('') : '';
+  const spec = P.spec === 'window'
+    ? `<g transform="rotate(-18 44 30)"><rect x="33" y="21" width="9" height="13" rx="3" fill="#fff" opacity=".88"/><rect x="44" y="21" width="9" height="13" rx="3" fill="#fff" opacity=".8"/><rect x="33" y="36" width="9" height="5" rx="2" fill="#fff" opacity=".5"/></g>`
+    : P.spec === 'soft' ? '' : `<ellipse cx="42" cy="30" rx="8.5" ry="4.6" fill="#fff" opacity=".92" transform="rotate(-28 42 30)" filter="url(#${k('b05')})"/><circle cx="54.5" cy="22.5" r="1.7" fill="#fff" opacity=".85"/>`;
+  return `
+  <defs>
+    <clipPath id="${k('hc')}"><rect ${headR}/></clipPath>
+    <clipPath id="${k('lc')}">${LEGS.map(([x, y, h]) => `<rect x="${x}" y="${y}" width="13" height="${h}" rx="6.5"/>`).join('')}</clipPath>
+    <linearGradient id="${k('hg')}" x1="${gx[0]}" y1="${gy[0]}" x2="${gx[1]}" y2="${gy[1]}">${stops(P.head)}</linearGradient>
+    <linearGradient id="${k('hb')}" x1="0" y1="1" x2="1" y2="0">${stops([[0, '#22d3ee', 0], [.2, '#22d3ee', .7], [.35, '#a3e635', 0], [.5, '#fde68a', .6], [.65, '#34d399', 0], [.8, '#67e8f9', .7], [1, '#c4b5fd', .2]])}</linearGradient>
+    <radialGradient id="${k('fs')}" cx=".32" cy=".24" r="1">${stops([[0, '#fff', 0], [.45, P.shade, 0], [.78, P.shade, .32], [1, P.shade, .62]])}</radialGradient>
+    <linearGradient id="${k('lg')}" x1="0" y1="0" x2="1" y2="0">${stops([[0, P.legDark], [.32, P.legLight], [.62, P.legMid], [1, P.legDark]])}</linearGradient>
+    <linearGradient id="${k('lv')}" x1="0" y1="0" x2="0" y2="1">${stops([[0, P.shade, 0], [.75, P.shade, .06], [1, P.shade, .3]])}</linearGradient>
+    <linearGradient id="${k('ey')}" x1="0" y1="0" x2="0" y2="1">${stops([[0, '#334155'], [.5, '#0f172a'], [1, '#020617']])}</linearGradient>
+    <radialGradient id="${k('dr')}" cx=".38" cy=".32" r=".7">${stops([[0, '#ffffff', .55], [.55, '#ffffff', .08], [.85, P.shade, .18], [1, '#ffffff', .7]])}</radialGradient>
+    <filter id="${k('nz')}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${P.tex === 'velvet' ? 2.4 : 1.5}" numOctaves="3" seed="4"/><feColorMatrix type="saturate" values="0"/></filter>
+    <filter id="${k('br')}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".015 .9" numOctaves="2" seed="9"/><feColorMatrix type="saturate" values="0"/></filter>
+    ${blur('b05', .5)}${blur('b1', 1)}${blur('b15', 1.5)}${blur('b2', 2)}${blur('b3', 3)}${blur('b5', 5)}${blur('b7', 7)}
+  </defs>
+  <ellipse cx="61" cy="104" rx="36" ry="6" fill="#0f172a" opacity=".16" filter="url(#${k('b7')})"/>
+  <ellipse cx="61" cy="102.5" rx="26" ry="2.6" fill="#0f172a" opacity=".32" filter="url(#${k('b2')})"/>
+  ${LEGS.map(([x, y, h]) => `<rect x="${x}" y="${y}" width="13" height="${h}" rx="6.5" fill="url(#${k('lg')})"/><rect x="${x}" y="${y}" width="13" height="${h}" rx="6.5" fill="url(#${k('lv')})"/><rect x="${x + 3.4}" y="${y + 12}" width="2.4" height="${h - 18}" rx="1.2" fill="#fff" opacity=".5" filter="url(#${k('b05')})"/>`).join('')}
+  <g clip-path="url(#${k('lc')})"><ellipse cx="61" cy="84" rx="38" ry="6" fill="${P.shade}" opacity=".42" filter="url(#${k('b3')})"/></g>
+  <rect ${headR} fill="url(#${k('hg')})"/>
+  <g clip-path="url(#${k('hc')})">
+    ${tex}
+    <rect ${headR} fill="url(#${k('fs')})"/>
+    <ellipse cx="66" cy="92" rx="32" ry="9" fill="${P.bounce}" opacity="${P.bounceA ?? .55}" filter="url(#${k('b5')})"/>
+    <rect ${headR} fill="none" stroke="${P.rim}" stroke-width="${P.tex === 'velvet' ? 9 : 3.5}" opacity="${P.tex === 'velvet' ? .55 : .5}" filter="url(#${k(P.tex === 'velvet' ? 'b5' : 'b15')})"/>
+    <ellipse cx="49.5" cy="65" rx="7" ry="3" fill="${P.shade}" opacity=".22" filter="url(#${k('b2')})"/><ellipse cx="72.5" cy="65" rx="7" ry="3" fill="${P.shade}" opacity=".22" filter="url(#${k('b2')})"/>
+    ${drops}
+  </g>
+  ${P.spec === 'soft' ? `<ellipse cx="44" cy="30" rx="20" ry="12" fill="#fff" opacity=".28" transform="rotate(-25 44 30)" filter="url(#${k('b7')})"/>` : `<ellipse cx="45" cy="31" rx="17" ry="10" fill="#fff" opacity=".3" transform="rotate(-25 45 31)" filter="url(#${k('b5')})"/>`}
+  ${spec}
+  ${P.blush ? `<ellipse cx="37" cy="64" rx="6.5" ry="3.6" fill="#ff8fab" opacity=".38" filter="url(#${k('b15')})"/><ellipse cx="85" cy="64" rx="6.5" ry="3.6" fill="#ff8fab" opacity=".38" filter="url(#${k('b15')})"/>` : ''}
+  <rect x="45" y="42" width="9" height="20" rx="4.5" fill="url(#${k('ey')})"/><rect x="68" y="42" width="9" height="20" rx="4.5" fill="url(#${k('ey')})"/>
+  <rect x="47.3" y="44.2" width="3.4" height="6.4" rx="1.7" fill="#fff" opacity=".95"/><rect x="70.3" y="44.2" width="3.4" height="6.4" rx="1.7" fill="#fff" opacity=".95"/>
+  <rect x="48.5" y="56" width="3" height="3" rx="1.5" fill="${P.bounce}" opacity=".8"/><rect x="71.5" y="56" width="3" height="3" rx="1.5" fill="${P.bounce}" opacity=".8"/>`;
+}
+
+/* Palettes: head gradient stops, shade (core shadow), legs, bounce light, edge glow. */
+const PAL = {
+  iri:    { head: [[0, '#a7f3d0'], [.35, '#22b07f'], [.65, '#0f9488'], [1, '#65c466']] },
+  pearl:  { head: [[0, '#dcfcee'], [.3, '#6bdcb2'], [.62, '#1ea68c'], [1, '#93d77f']], shade: '#063c2f', legDark: '#17806a', legLight: '#8ee6c6', legMid: '#36b596', bounce: '#a5f3e4', rim: '#e9fff6', spec: 'sharp', tex: 'grain', blush: 1 },
+  holo:   { head: [[0, '#b5f5d8'], [.22, '#3fd1a0'], [.45, '#22b8c9'], [.68, '#1aa36f'], [.86, '#a3d96b'], [1, '#2bb39a']], shade: '#06363a', legDark: '#127a7a', legLight: '#7fe6d6', legMid: '#22b3a2', bounce: '#99f6e4', rim: '#f0fdfa', spec: 'sharp', tex: 'holo', blush: 0 },
+  opal:   { head: [[0, '#eefcf6'], [.4, '#9be6c9'], [.72, '#3cb69a'], [1, '#a5dfb9']], shade: '#0b4a3c', legDark: '#2a8a72', legLight: '#bff0dd', legMid: '#5cc2a2', bounce: '#e0fff5', rim: '#ffffff', spec: 'sharp', tex: 'flakes', blush: 1, bounceA: .7 },
+  satin:  { head: [[0, '#7de3bd'], [.28, '#13986f'], [.5, '#62d6b0'], [.74, '#0e7a60'], [1, '#43b78a']], shade: '#032a20', legDark: '#0b5a45', legLight: '#8eecc9', legMid: '#1fae84', bounce: '#7ee8c8', rim: '#c8fbe9', spec: 'sharp', tex: 'brushed', angle: 90 },
+  candy:  { head: [[0, '#5fdcaa'], [.45, '#0f9a6c'], [.8, '#086a4d'], [1, '#0c7f75']], shade: '#022a1e', legDark: '#075c42', legLight: '#57dba6', legMid: '#12a370', bounce: '#5eead4', rim: '#a7f3d0', spec: 'window', tex: 'none', blush: 1 },
+  velvet: { head: [[0, '#8fe0bf'], [.5, '#2aa680'], [1, '#1b7f6d']], shade: '#073b2e', legDark: '#1a7a5f', legLight: '#8fdcbd', legMid: '#36aa86', bounce: '#b9f5dd', rim: '#d9fbe9', spec: 'soft', tex: 'velvet', blush: 1 },
+  dew:    { head: [[0, '#a7f3d0'], [.35, '#22b07f'], [.65, '#0f9488'], [1, '#65c466']], shade: '#053a30', legDark: '#12786a', legLight: '#7fe2c4', legMid: '#26ad98', bounce: '#a5f3e4', rim: '#e9fff6', spec: 'sharp', tex: 'dew', blush: 0 },
+};
+
+/* The icon: 20px and below. No texture, no shadow, fewer stops; bigger eyes and thicker legs so it holds up. */
+function icon(k) {
+  const u = ++uid, h = PAL[k].head, a = h[0][1], m = h[Math.floor(h.length / 2)][1], z = h[h.length - 1][1];
+  return `<defs><linearGradient id="ic${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".55" stop-color="${m}"/><stop offset="1" stop-color="${z}"/></linearGradient>
+    <linearGradient id="il${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${m}"/><stop offset="1" stop-color="${PAL[k].shade || '#0a5c40'}"/></linearGradient></defs>
+    ${[[22, 68, 32], [42, 72, 36], [62, 72, 36], [82, 68, 32]].map(([x, y, hh]) => `<rect x="${x}" y="${y}" width="17" height="${hh}" rx="8.5" fill="url(#il${u})"/>`).join('')}
+    <rect x="14" y="10" width="94" height="80" rx="40" fill="url(#ic${u})"/>
+    <ellipse cx="38" cy="28" rx="11" ry="6" fill="#fff" opacity=".55" transform="rotate(-28 38 28)"/>
+    <rect x="40" y="36" width="14" height="28" rx="7" fill="#0f172a"/><rect x="68" y="36" width="14" height="28" rx="7" fill="#0f172a"/>`;
+}
+
 const M = {
-  /* 01 · Bean, flat (the pick) */
-  bean: () => `${legs(GD)}${HEAD(G)}<ellipse cx="44" cy="32" rx="12" ry="7" fill="#fff" opacity=".18" transform="rotate(-20 44 32)"/>${EYES(false)}`,
-
-  /* 02 · Clay: soft studio light from the top left, an inner shadow at the bottom, a rim light. Pixar-ish. */
-  clay: () => { const u = ++uid; return `${SHADOW(u)}
-    <defs>
-      <radialGradient id="ch${u}" cx=".36" cy=".28" r=".85"><stop offset="0" stop-color="#6fd8ad"/><stop offset=".45" stop-color="#23a777"/><stop offset="1" stop-color="#0b6e4b"/></radialGradient>
-      <linearGradient id="cl${u}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16875f"/><stop offset="1" stop-color="#0a5f41"/></linearGradient>
-      <clipPath id="cc${u}"><rect x="22" y="16" width="78" height="72" rx="36"/></clipPath>
-      <filter id="cb${u}"><feGaussianBlur stdDeviation="5"/></filter><filter id="cb2${u}"><feGaussianBlur stdDeviation="1.6"/></filter>
-    </defs>
-    ${legs(`url(#cl${u})`)}
-    ${HEAD(`url(#ch${u})`)}
-    <g clip-path="url(#cc${u})"><ellipse cx="61" cy="96" rx="44" ry="18" fill="#063f2b" opacity=".45" filter="url(#cb${u})"/>
-      <path d="M96 44 C100 60 96 76 84 86" stroke="#b7f3da" stroke-width="3" fill="none" opacity=".55" filter="url(#cb2${u})"/></g>
-    <ellipse cx="44" cy="31" rx="13" ry="7.5" fill="#fff" opacity=".42" transform="rotate(-22 44 31)" filter="url(#cb2${u})"/>
-    ${BLUSH(.45)}${EYES()}`; },
-
-  /* 03 · Gummy: a translucent jelly sweet, lit from inside, with a hard specular streak. */
-  gummy: () => { const u = ++uid; return `${SHADOW(u, .16)}
-    <defs>
-      <radialGradient id="gh${u}" cx=".5" cy=".62" r=".7"><stop offset="0" stop-color="#9df0cd"/><stop offset=".55" stop-color="#2fbf8a"/><stop offset="1" stop-color="#0f8a5f"/></radialGradient>
-      <radialGradient id="gl${u}" cx=".5" cy=".3" r=".9"><stop offset="0" stop-color="#5ad8a6"/><stop offset="1" stop-color="#0f8a5f"/></radialGradient>
-      <filter id="gb${u}"><feGaussianBlur stdDeviation=".8"/></filter>
-    </defs>
-    <g opacity=".93">${legs(`url(#gl${u})`)}${HEAD(`url(#gh${u})`)}</g>
-    <rect x="22.8" y="16.8" width="76.4" height="70.4" rx="35.2" fill="none" stroke="#c9f7e4" stroke-width="1.6" opacity=".7"/>
-    <path d="M34 40 C36 28 46 21 58 20" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".85" filter="url(#gb${u})"/>
-    <circle cx="66" cy="21.5" r="2.2" fill="#fff" opacity=".85"/>
-    ${LEGS.map(([x, y]) => `<rect x="${x + 3}" y="${y + 6}" width="2.6" height="12" rx="1.3" fill="#fff" opacity=".55"/>`).join('')}
-    ${EYES()}`; },
-
-  /* 04 · Plush: a felt toy. Fabric grain, slightly fuzzy edges, a stitched seam, embroidered eyes. */
-  plush: () => { const u = ++uid; return `${SHADOW(u, .18)}
-    <defs>
-      <radialGradient id="ph${u}" cx=".4" cy=".3" r=".9"><stop offset="0" stop-color="#3cbd8c"/><stop offset="1" stop-color="#127b56"/></radialGradient>
-      <filter id="pf${u}" x="-10%" y="-10%" width="120%" height="120%">
-        <feTurbulence type="fractalNoise" baseFrequency="1.4" numOctaves="2" seed="3" result="n"/>
-        <feDisplacementMap in="SourceGraphic" in2="n" scale="1.3" result="d"/>
-        <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .32 0" result="grain"/>
-        <feComposite in="grain" in2="d" operator="in" result="g2"/>
-        <feBlend in="g2" in2="d" mode="multiply"/>
-      </filter>
-    </defs>
-    <g filter="url(#pf${u})">${legs('#127b56')}${HEAD(`url(#ph${u})`)}</g>
-    <rect x="27" y="21" width="68" height="62" rx="31" fill="none" stroke="#a9ecd0" stroke-width="1.4" stroke-dasharray="3 3" opacity=".75"/>
-    ${EYES(false)}<g stroke="#475569" stroke-width=".8" opacity=".9">${[45, 68].map((x) => [0, 1, 2, 3, 4].map((i) => `<path d="M${x + 1} ${45 + i * 3.6} l7 -2.4"/>`).join('')).join('')}</g>
-    ${BLUSH(.55)}`; },
-
-  /* 05 · Glass: frosted, see-through green with a bright rim and a green glow underneath. */
-  glass: () => { const u = ++uid; return `
-    <defs>
-      <linearGradient id="gg${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fe3bb" stop-opacity=".75"/><stop offset=".6" stop-color="#1f9e72" stop-opacity=".62"/><stop offset="1" stop-color="#0c7552" stop-opacity=".85"/></linearGradient>
-      <linearGradient id="gr${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".5" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity=".6"/></linearGradient>
-      <filter id="gw${u}" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
-    </defs>
-    <ellipse cx="61" cy="96" rx="34" ry="10" fill="#1f9e72" opacity=".35" filter="url(#gw${u})"/>
-    ${legs(`url(#gg${u})`, `stroke="url(#gr${u})" stroke-width="1.2"`)}
-    ${HEAD('#f4fbf8')}
-    ${HEAD(`url(#gg${u})`, `stroke="url(#gr${u})" stroke-width="1.6"`)}
-    <path d="M30 46 C30 30 42 21 56 20" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>
-    <path d="M90 66 C88 74 82 80 76 82" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" opacity=".5"/>
-    ${EYES()}`; },
-
-  /* 06 · Iridescent: a pearly sheen sliding from mint to teal to lime, with two little sparkles. */
+  /* 01 · Iridescent (the round 3 pick, unchanged): a pearly sheen sliding from mint to teal to lime, with two little sparkles. */
   iri: () => { const u = ++uid; return `${SHADOW(u, .18)}
     <defs>
       <linearGradient id="ih${u}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a7f3d0"/><stop offset=".35" stop-color="#22b07f"/><stop offset=".65" stop-color="#0f9488"/><stop offset="1" stop-color="#65c466"/></linearGradient>
@@ -148,51 +165,33 @@ const M = {
     <path d="M104 18 l1.6 4.4 4.4 1.6 -4.4 1.6 -1.6 4.4 -1.6 -4.4 -4.4 -1.6 4.4 -1.6z" fill="#7ee0b8"/>
     <path d="M16 70 l1.1 3 3 1.1 -3 1.1 -1.1 3 -1.1 -3 -3 -1.1 3 -1.1z" fill="#a7f3d0"/>
     ${BLUSH(.4)}${EYES()}`; },
-
-  /* 07 · Toon: cel-shaded 3D, a hard shadow crescent, a crisp highlight and a dark green outline. */
-  toon: () => { const u = ++uid; return `
-    <defs><clipPath id="tc${u}"><rect x="22" y="16" width="78" height="72" rx="36"/></clipPath></defs>
-    <g stroke="#08513a" stroke-width="3.5" stroke-linejoin="round">${legs(G)}${HEAD(G)}</g>
-    ${LEGS.map(([x, y, h]) => `<rect x="${x + 7}" y="${y}" width="5" height="${h - 2}" rx="2.5" fill="${GD}"/>`).join('')}
-    <rect x="22" y="16" width="78" height="72" rx="36" fill="${GD}"/>
-    <g clip-path="url(#tc${u})"><rect x="16" y="10" width="78" height="72" rx="36" fill="${G}"/></g>
-    <rect x="22" y="16" width="78" height="72" rx="36" fill="none" stroke="#08513a" stroke-width="3.5"/>
-    <path d="M33 38 C34 28 42 22 50 21" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" opacity=".9"/>
-    <rect x="45" y="42" width="9" height="20" rx="4.5" fill="${INK}"/><rect x="68" y="42" width="9" height="20" rx="4.5" fill="${INK}"/>
-    <circle cx="50.5" cy="47" r="2.6" fill="#fff"/><circle cx="73.5" cy="47" r="2.6" fill="#fff"/>
-    <g stroke="#ff8fa6" stroke-width="2" stroke-linecap="round"><path d="M34 62 l3 -3M38 63 l3 -3"/><path d="M82 62 l3 -3M86 63 l3 -3"/></g>`; },
-
-  /* 08 · Vinyl toy: high-gloss collectible with a speckled finish and a sharp window reflection. */
-  vinyl: () => { const u = ++uid; let seed = 11; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    const sp = [...Array(46)].map(() => { const x = 28 + r() * 66, y = 22 + r() * 62; return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(.6 + r() * .9).toFixed(2)}" fill="${r() > .5 ? '#0a5c40' : '#9eeccb'}" opacity=".7"/>`; }).join('');
-    return `${SHADOW(u, .28)}
-    <defs>
-      <radialGradient id="vh${u}" cx=".4" cy=".32" r=".8"><stop offset="0" stop-color="#43c792"/><stop offset=".7" stop-color="#14905f"/><stop offset="1" stop-color="#0a6644"/></radialGradient>
-      <linearGradient id="vl${u}" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a6644"/><stop offset=".45" stop-color="#22a374"/><stop offset="1" stop-color="#0a6644"/></linearGradient>
-      <clipPath id="vc${u}"><rect x="22" y="16" width="78" height="72" rx="36"/></clipPath>
-    </defs>
-    ${legs(`url(#vl${u})`)}${HEAD(`url(#vh${u})`)}
-    <g clip-path="url(#vc${u})">${sp}</g>
-    <rect x="34" y="24" width="12" height="18" rx="5" fill="#fff" opacity=".85" transform="rotate(-24 40 33)"/>
-    <rect x="50" y="22" width="5" height="9" rx="2.5" fill="#fff" opacity=".7" transform="rotate(-24 52 26)"/>
-    ${EYES()}`; },
+  pearl:  () => lit(PAL.pearl),
+  holo:   () => lit(PAL.holo),
+  opal:   () => lit(PAL.opal),
+  satin:  () => lit(PAL.satin),
+  candy:  () => lit(PAL.candy),
+  velvet: () => lit(PAL.velvet),
+  dew:    () => lit(PAL.dew),
 };
-const svg = (k, s) => `<svg width="${s}" height="${s}" viewBox="0 0 120 120" aria-hidden="true">${M[k]()}</svg>`;
+const svg = (k, s) => `<svg width="${s}" height="${s}" viewBox="0 0 120 120" aria-hidden="true">${s <= 20 ? icon(k) : M[k]()}</svg>`;
+const svgIcon = (k, s) => `<svg width="${s}" height="${s}" viewBox="0 0 120 120" aria-hidden="true">${icon(k)}</svg>`;
 
 const V = [
-  ['bean', 'Bean, flat', 'The pick, unchanged. The reference for every 3D treatment below.'],
-  ['clay', 'Clay', 'Soft studio light, an inner shadow underneath and a rim light. The most Pixar.'],
-  ['gummy', 'Gummy', 'A translucent jelly sweet, lit from inside with a hard shine. Very cute, very sweet.'],
-  ['plush', 'Plush', 'A felt toy: fabric grain, fuzzy edges, a stitched seam and embroidered eyes.'],
-  ['glass', 'Glass', 'Frosted, see-through green with a bright rim and a soft glow underneath. The most "AI".'],
-  ['iri', 'Iridescent', 'A pearly sheen from mint to teal to lime, with two sparkles.'],
-  ['toon', 'Toon', 'Cel-shaded: a hard shadow crescent, a crisp highlight, a dark outline and anime glints.'],
-  ['vinyl', 'Vinyl toy', 'A glossy collectible with a speckled finish and a window reflection.'],
+  ['iri', 'Iridescent', 'The round 3 pick, unchanged.'],
+  ['pearl', 'Pearl', 'Soft pearly sheen with full studio lighting: wrapped core shadow, contact shadow, bounce light, edge glow, fine grain.'],
+  ['holo', 'Holo foil', 'Holographic bands of cyan, lime and gold sliding over the green, on a foil grain. The most iridescent.'],
+  ['opal', 'Opal', 'Milky and light, with tiny coloured flecks inside like an opal. The softest and cutest.'],
+  ['satin', 'Satin metal', 'Brushed metallic green: streaky texture and long horizontal highlights, like anodised aluminium.'],
+  ['candy', 'Candy coat', 'Deep green under a thick clear coat with a window reflection; the iridescence lives only at the edges.'],
+  ['velvet', 'Velvet', 'Matte and fuzzy: no hard shine, a glowing sheen at the edges and a soft fibre texture.'],
+  ['dew', 'Dewy', 'The original palette, fully lit, with water drops resting on the surface.'],
 ];
 const side = (k, dark) => `
   <div class="${dark ? 'dark' : 'light'}">
-    <div class="lbl">${dark ? 'On dark' : 'On light'} · 64 · 40 · 28 · 20</div>
-    <div class="sizes">${[64, 40, 28, 20].map((s) => svg(k, s)).join('')}</div>
+    <div class="lbl">${dark ? 'On dark' : 'On light'} · 64 · 40 · 28</div>
+    <div class="sizes">${[64, 40, 28].map((s) => svg(k, s)).join('')}</div>
+    <div class="lbl">Icon, for 20px and below · big · 20 · 16</div>
+    <div class="sizes">${svgIcon(k, 44)}${svgIcon(k, 20)}${svgIcon(k, 16)}</div>
     <div class="lbl">In context</div>
     <div class="ctx">
       <div class="who">${svg(k, 28)}Crumb &amp; Co</div>
