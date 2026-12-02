@@ -276,11 +276,22 @@ input, textarea { font: inherit; color: inherit; }
 .seg button { height: 26px; padding: 0 8px; border-radius: 7px; color: var(--s500); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; }
 .seg button.on { background: #fff; color: var(--s900); box-shadow: 0 1px 2px rgba(15,23,42,.1); }
 .seg button i { font-size: 15px; }
-.addr { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 10px; border-radius: 8px; background: var(--s100); color: var(--s600); font-size: 12.5px; }
-.addr b { color: var(--s900); font-weight: 500; }
-.pv .stage { flex: 1; overflow: auto; padding: 16px; position: relative; }
-.frame { max-width: 1100px; margin: 0 auto; background: #fff; border-radius: 12px; box-shadow: var(--sh-2); overflow: clip; transition: max-width .3s ease; }
-.frame.phone { max-width: 390px; }
+.urlbar { flex: 1; max-width: 460px; min-width: 200px; margin: 0 12px; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 4px; border-radius: 9px; background: var(--s100); color: var(--s500); font-size: 12.5px; }
+.urlbar .st { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 6px; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.08); font-weight: 600; font-size: 11.5px; color: var(--s700); white-space: nowrap; flex-shrink: 0; }
+.urlbar .st .dot { background: var(--s400); }
+.urlbar .st.live .dot { background: var(--brand); animation: pulse 1.8s ease-in-out infinite; }
+.urlbar .st.edited { color: var(--s700); }
+.urlbar .st.edited .dot { background: #d97706; animation: none; }
+.urlbar .u { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.urlbar .u b { color: var(--s900); font-weight: 500; }
+.urlbar .icon-btn { width: 26px; height: 26px; }
+.urlbar .icon-btn i { font-size: 15px; }
+.urlbar .icon-btn:disabled { opacity: .35; cursor: default; background: none; }
+.pv .stage { flex: 1; overflow: auto; padding: 0; position: relative; display: flex; flex-direction: column; }
+.pv .stage > .pane { margin: 16px auto; }
+.frame { background: #fff; overflow: clip; flex: 1 0 auto; display: flex; flex-direction: column; }
+.frame > * { flex: 1 0 auto; }
+.frame.phone { width: 390px; max-width: calc(100% - 32px); flex: 0 0 auto; margin: 16px auto; min-height: 0; border-radius: 22px; box-shadow: var(--sh-2); }
 .togglechat { height: 30px; padding: 0 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; color: var(--s600); font-weight: 500; font-size: 13px; box-shadow: var(--sh-1); background: #fff; margin-right: 4px; }
 .togglechat:hover { background: var(--s50); }
 
@@ -345,7 +356,7 @@ input, textarea { font: inherit; color: inherit; }
 .cr .later:hover { color: var(--s900); }
 
 /* toast */
-.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--s900); color: #fff; height: 42px; padding: 0 16px 0 12px; border-radius: 12px; display: flex; align-items: center; gap: 10px; box-shadow: var(--sh-3); z-index: 60; animation: rise .2s ease-out; font-weight: 500; }
+.toast { position: fixed; left: 50%; bottom: 70px; transform: translateX(-50%); background: var(--s900); color: #fff; height: 42px; padding: 0 16px 0 12px; border-radius: 12px; display: flex; align-items: center; gap: 10px; box-shadow: var(--sh-3); z-index: 60; animation: rise .2s ease-out; font-weight: 500; }
 .toast i { color: var(--brand); font-size: 18px; }
 
 /* ── the bakery website inside the preview (its own brand, not Personaas chrome) ── */
@@ -662,10 +673,11 @@ function paintSite() {
   const f = $('#site'); if (!f) return;
   f.innerHTML = ({ home: siteHome, menu: siteMenu, order: siteOrder, visit: siteVisit })[sitePage]() + `<button class="sitefab"><span class="av"><i class="ph-fill ph-chat-circle-dots"></i></span>Ask Crumb &amp; Co</button>`;
   const a = $('#addrPath'); if (a) a.textContent = sitePage === 'home' ? '' : '/' + sitePage;
+
 }
 
 /* ── editor ── */
-let tab = 'app', chatOpen = true, navOpen = true, msgs = [];
+let tab = 'app', chatOpen = true, navOpen = true, msgs = [], published = false, dirty = false;
 const SUGG = ['Make the website look like this screenshot', 'Add a page to the website that shows', 'Add these records', 'Always answer in short bullet points'];
 function wsNav(recent = 'Website for Crumb &amp; Co') {
   return `<nav class="ws">
@@ -682,8 +694,7 @@ function wsNav(recent = 'Website for Crumb &amp; Co') {
 function topEditor(name = 'Crumb &amp; Co') {
   return `<div class="top line">${logo()}<span class="sp"></span>
     <button class="btn btn-line" onclick="openMore(this)" aria-label="More options" style="width:36px;padding:0"><i class="ph-bold ph-dots-three"></i></button>
-    <button class="pill-sel"><span class="face"></span>${name}<i class="ph ph-caret-down"></i></button>
-    <button class="btn btn-primary" onclick="openHost()"><i class="ph ph-globe-simple"></i>Host</button>
+    ${published && !dirty ? `<button class="btn btn-line" onclick="openHost()"><i class="ph-bold ph-check" style="color:var(--brand)"></i>Published</button>` : `<button class="btn btn-primary" onclick="openHost()"><i class="ph ph-globe-simple"></i>${published ? 'Publish changes' : 'Publish'}</button>`}
     <span class="avatar">M</span></div>`;
 }
 function chatHTML() {
@@ -707,15 +718,22 @@ async function ask() {
   msgs.push({ w: `<div class="wd"><i class="ph-fill ph-check-circle"></i>Read the website's pages</div><div class="wd"><i class="ph-fill ph-check-circle"></i>Changed the home page</div><div><i class="ph ph-circle-notch"></i>Checking it on a phone</div>` }); render();
   await new Promise((r) => setTimeout(r, 1100));
   msgs[msgs.length - 1].w = msgs[msgs.length - 1].w.replace('<div><i class="ph ph-circle-notch"></i>Checking it on a phone</div>', '<div class="wd"><i class="ph-fill ph-check-circle"></i>Checked it on a phone</div>');
-  msgs.push({ t: "Done. It's in version 2, and you can go back to version 1 from Versions." }); render();
+  if (published) dirty = true;
+  msgs.push({ t: published ? "Done. It's in version 2. Visitors still see the published version until you publish the changes." : "Done. It's in version 2, and you can go back to version 1 from Versions." }); render();
+}
+function urlbar(slug = 'crumb-and-co', path = true) {
+  const st = !published ? ['', 'Draft'] : dirty ? ['edited', 'Unpublished edits'] : ['live', 'Live'];
+  const tip = !published ? 'Only you can see this until you publish' : dirty ? 'Visitors see the last published version' : 'This is what visitors see';
+  return `<div class="urlbar" title="${tip}"><span class="st ${st[0]}"><span class="dot"></span>${st[1]}</span>
+    <span class="u">mitra.personaas.ai/a/<b>${slug}</b>${path ? '<b id="addrPath"></b>' : ''}</span>
+    <button class="icon-btn" aria-label="Open the live site" ${published ? '' : 'disabled'}><i class="ph ph-arrow-square-out"></i></button></div>`;
 }
 function tabsHTML() {
   return `<div class="tabs">
     ${chatOpen ? '' : `<button class="togglechat" onclick="chatOpen=true;render()"><i class="ph ph-pencil-simple-line"></i>Make changes</button>`}
-    ${[['app', 'ph-app-window', 'Website'], ['int', 'ph-plugs', 'Integrations'], ['files', 'ph-folder-simple', 'Files']].map(([k, i, n]) => `<button class="tab ${tab === k ? 'on' : ''}" onclick="tab='${k}';render()"><i class="ph ${i}"></i>${n}</button>`).join('')}
-    <span class="sp"></span>
-    ${tab === 'app' ? `<span class="addr"><i class="ph ph-lock-simple"></i>Preview<b id="addrPath"></b></span>
-    <div class="seg">${[['desktop', 'ph-desktop'], ['phone', 'ph-device-mobile']].map(([k, i]) => `<button class="${device === k ? 'on' : ''}" aria-label="${k}" onclick="device='${k}';render()"><i class="ph ${i}"></i></button>`).join('')}</div>` : ''}
+    ${[['app', 'ph-app-window', 'Website'], ['int', 'ph-plugs', 'Integrations'], ['files', 'ph-folder-simple', 'Files']].map(([k, i, n]) => `<button class="tab ${tab === k ? 'on' : ''}" onclick="tab='${k}';render()">${n}</button>`).join('')}
+    ${urlbar()}
+    ${tab === 'app' ? `<div class="seg">${[['desktop', 'ph-desktop'], ['phone', 'ph-device-mobile']].map(([k, i]) => `<button class="${device === k ? 'on' : ''}" aria-label="${k}" onclick="device='${k}';render()"><i class="ph ${i}"></i></button>`).join('')}</div>` : ''}
     <button class="btn btn-ghost" style="height:30px;font-size:13px" onclick="openVersions(this)"><i class="ph ph-clock-counter-clockwise"></i>Version ${msgs.some((m) => m.u) ? 2 : 1}<i class="ph ph-caret-down" style="font-size:12px"></i></button>
     <button class="icon-btn" aria-label="Full screen" onclick="navOpen=!navOpen;render()"><i class="ph ph-arrows-out-simple"></i></button>
   </div>`;
@@ -736,14 +754,14 @@ S['editor-app'] = () => `
 <div class="screen"><div class="ed nochat">
   ${topEditor('Support Desk')}
   <div class="body">${wsNav('Support Desk')}<div></div><section class="pv">
-    <div class="tabs"><button class="togglechat" onclick="chatOpen=true;go('editor')"><i class="ph ph-pencil-simple-line"></i>Make changes</button><button class="tab on"><i class="ph ph-app-window"></i>App</button><button class="tab"><i class="ph ph-plugs"></i>Integrations</button><button class="tab"><i class="ph ph-folder-simple"></i>Files</button><span class="sp"></span><span class="addr"><i class="ph ph-lock-simple"></i>Preview</span><button class="btn btn-ghost" style="height:30px;font-size:13px"><i class="ph ph-clock-counter-clockwise"></i>Version 1<i class="ph ph-caret-down" style="font-size:12px"></i></button></div>
-    <div class="stage"><div class="frame" style="max-width:none">${supportApp()}</div></div>
+    <div class="tabs"><button class="togglechat" onclick="chatOpen=true;go('editor')"><i class="ph ph-pencil-simple-line"></i>Make changes</button><button class="tab on">App</button><button class="tab">Integrations</button><button class="tab">Files</button>${urlbar('support-desk', false)}<button class="btn btn-ghost" style="height:30px;font-size:13px"><i class="ph ph-clock-counter-clockwise"></i>Version 1<i class="ph ph-caret-down" style="font-size:12px"></i></button></div>
+    <div class="stage"><div class="frame">${supportApp()}</div></div>
   </section></div>
 </div></div>`;
 function supportApp() {
   const nav = [['ph-squares-four', 'Dashboard', '', 1], ['ph-tray', 'Inbox', 13], ['ph-user', 'My tickets', 3], ['ph-warning', 'Needs attention', 18], ['ph-list', 'All tickets', 39], ['ph-buildings', 'Customers', 40], ['ph-chart-bar', 'Reports', ''], ['ph-book-open', 'Knowledge base', 12]];
   const kp = [['Open tickets', '39', '19 more than last week'], ['Unassigned', '6', '6 more than last week'], ['At risk or overdue', '5 / 3', '6 more than last week'], ['First reply today', '1h 12m', '2h 33m faster'], ['Resolved today', '3', '3 more'], ['Satisfaction', '100%', '4 ratings today']];
-  return `<div style="display:grid;grid-template-columns:210px 1fr;min-height:620px">
+  return `<div style="display:grid;grid-template-columns:210px 1fr">
     <div style="border-right:1px solid var(--s200);padding:14px 10px;background:var(--s50)"><div style="font-weight:600;padding:4px 10px 12px">Support Desk</div>
       ${nav.map(([i, n, c, on]) => `<div style="display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:8px;${on ? 'background:#fff;box-shadow:var(--sh-1);color:var(--s900)' : 'color:var(--s600)'};font-weight:500"><i class="ph ${i}" style="font-size:16px"></i>${n}<span style="margin-left:auto;font-size:12px;color:${n === 'Needs attention' ? 'var(--danger)' : 'var(--s400)'}" class="tnum">${c}</span></div>`).join('')}</div>
     <div style="padding:20px 24px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:18px"><div class="search" style="width:280px;height:36px">Search tickets</div><span style="flex:1"></span><button class="btn btn-primary"><i class="ph-bold ph-plus"></i>New ticket</button></div>
@@ -769,12 +787,12 @@ function openHost() {
   const s = document.createElement('div'); s.className = 'scrim'; s.id = 'scrim';
   s.onclick = (e) => { if (e.target === s) closeModal(); };
   s.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="hostT">
-    <div class="mh"><span class="ic"><i class="ph ph-globe-simple"></i></span><div style="flex:1"><h3 id="hostT">Host Crumb &amp; Co</h3><p>Give it its own link, and choose who can open it.</p></div><button class="icon-btn" aria-label="Close" onclick="closeModal()"><i class="ph ph-x"></i></button></div>
+    <div class="mh"><span class="ic"><i class="ph ph-globe-simple"></i></span><div style="flex:1"><h3 id="hostT">${published ? 'Publish changes to' : 'Publish'} Crumb &amp; Co</h3><p>Give it its own link, and choose who can open it.</p></div><button class="icon-btn" aria-label="Close" onclick="closeModal()"><i class="ph ph-x"></i></button></div>
     <div class="mb"><p class="lbl">Link</p><label class="slug"><span>mitra.personaas.ai/a/</span><input value="crumb-and-co" aria-label="Link name"></label><div class="ok"><i class="ph-fill ph-check-circle"></i>Available</div>
       <p class="lbl">Who can open it</p>
       ${[['me', 'Only me', 'Anyone else sees “This app isn’t available”.'], ['people', 'People I choose', 'Only the people you add, signed in with that email.'], ['anyone', 'Anyone with the link', 'Right for a public website. Customers can chat with it too.']].map(([k, b, d]) => `<div class="opt ${hostWho === k ? 'on' : ''}" onclick="hostWho='${k}';openHost()"><span class="rd"></span><div><b>${b}</b><span>${d}</span></div></div>`).join('')}
     </div>
-    <div class="mf"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="closeModal();toast('Crumb &amp; Co is live at mitra.personaas.ai/a/crumb-and-co')">Turn on</button></div></div>`;
+    <div class="mf"><button class="btn btn-ghost" onclick="closeModal()">Cancel</button><button class="btn btn-primary" onclick="closeModal();published=true;dirty=false;render();toast('Crumb &amp; Co is live at mitra.personaas.ai/a/crumb-and-co')">Publish</button></div></div>`;
   document.body.appendChild(s);
 }
 function openCredits() {
@@ -791,13 +809,14 @@ function closeModal() { $('#scrim')?.remove(); }
 function toast(t) { $$('.toast').forEach((x) => x.remove()); const d = document.createElement('div'); d.className = 'toast'; d.innerHTML = `<i class="ph-fill ph-check-circle"></i>${t}`; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
 
 /* ── router ── */
-const ORDER = [['login', 'Log in'], ['create', 'Create'], ['build', 'Building'], ['stopped', 'Out of credits'], ['editor', 'Website editor'], ['host', 'Host'], ['editor-app', 'App template']];
+const ORDER = [['login', 'Log in'], ['create', 'Create'], ['build', 'Building'], ['stopped', 'Out of credits'], ['editor', 'Website editor'], ['publish', 'Publish'], ['editor-app', 'App template']];
 let cur = 'create';
 function setURL(st) { history.replaceState(null, '', '?s=' + st + (green !== 'current' ? '&g=' + green : '')); }
 function go(s) {
   closeModal(); closePops();
   if (s === 'stopped') { buildStopped = true; cur = 'build'; render(); setURL('stopped'); return paintBar('stopped'); }
-  if (s === 'host') { cur = 'editor'; render(); openHost(); setURL('host'); return paintBar('host'); }
+  if (s === 'host') s = 'publish';
+  if (s === 'publish') { cur = 'editor'; render(); openHost(); setURL('publish'); return paintBar('publish'); }
   if (s === 'build') { buildStopped = false; buildStep = 2; }
   cur = s; render(); setURL(s); paintBar(s);
   if (s === 'build') runBuild();
@@ -859,7 +878,7 @@ function toggleRules() {
 }
 const q = new URLSearchParams(location.search).get('s');
 { let g0 = new URLSearchParams(location.search).get('g'); if (!g0) { try { g0 = localStorage.getItem('pa-green'); } catch (e) {} } if (g0) setGreen(g0); }
-go(ORDER.some(([k]) => k === q) ? q : 'create');
+go(q === 'host' ? 'publish' : ORDER.some(([k]) => k === q) ? q : 'create');
 </script>
 </body>
 </html>
