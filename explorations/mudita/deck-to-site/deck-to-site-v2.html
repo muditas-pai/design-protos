@@ -1,0 +1,877 @@
+<!DOCTYPE html>
+<!-- exploration · mudita · deck-to-site v2 · 3 Dec 2026 · forked from deck-to-site.html (26 Nov 2026)
+     v1 offered "build a landing page or app from this deck" (editor nudge, Export menu, dashboard card) but left the build flow as a toast.
+     v2 designs that build flow: presentations.ai opens the Mitra app (Personaas) inside an iframe, in a large sheet over the deck.
+     P.ai hands over the deck (slides, photos, brand kit), the workspace and its credits; Personaas does the build, the edits and
+     the publish, then posts the live link back to P.ai, which shows it on the deck. The iframe is a real <iframe srcdoc>, so its
+     styles are fully separate from the host, as they would be in the product.
+     Editor and dashboard shells measured from the live app (app.presentations.ai, 26 Nov 2026).
+     Example brand is fictional. States: see the Proto bar (?screen=…&state=…). -->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔵</text></svg>" />
+<title>Deck to landing page v2</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" />
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
+<style>
+  :root {
+    --bg-1: #fff; --bg-2: #f5f5f5; --bg-4: #e6e6e6;
+    --brand: #0d99ff; --brand-h: #007be5; --brand-inv: #e5f4ff; --t-brand: #007be5;
+    --t: #1a1a1a; --t2: #7f7f7f; --t4: #b2b2b2;
+    --line: #e6e6e6; --line-2: rgba(26,26,26,.3);
+    --ok: #009951; --ok-inv: #e0f6e5;
+    --orange: #ff5500;
+    --r6: 6px; --r12: 12px; --r16: 16px;
+    --menu: 0 1px 2px 0 rgb(0 0 0 / .06), 0 8px 24px -6px rgb(0 0 0 / .16);
+    --dialog: 0 2px 6px 0 rgb(0 0 0 / .08), 0 24px 64px -12px rgb(0 0 0 / .28);
+    --btn: 0 1px 2px 0 rgb(0 0 0 / .08), inset 0 1px 0 0 rgb(255 255 255 / .12);
+    --std: cubic-bezier(.2,0,0,1);
+    --font: -apple-system, system-ui, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 14px/20px var(--font); color: var(--t); background: var(--bg-2); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: var(--r6);
+    font-weight: 500; white-space: nowrap; border: 1px solid transparent; background: none; transition: background .15s var(--std), border-color .15s, transform .1s; }
+  .btn:active { transform: scale(.97); }
+  .btn i { font-size: 16px; }
+  .btn-sm { height: 32px; padding: 0 12px; font-size: 13px; gap: 6px; }
+  .btn-primary { background: var(--brand); color: #fff; box-shadow: var(--btn); }
+  .btn-primary:hover { background: var(--brand-h); }
+  .btn-secondary { background: #fff; border-color: var(--line); }
+  .btn-secondary:hover { border-color: var(--line-2); background: var(--bg-2); }
+  .btn-ghost { color: var(--t2); }
+  .btn-ghost:hover { color: var(--t); background: var(--bg-2); }
+  .icon-btn { width: 36px; height: 36px; display: inline-grid; place-items: center; border: 0; background: none; border-radius: var(--r6); color: var(--t2); font-size: 20px; }
+  .icon-btn:hover { background: var(--bg-2); color: var(--t); }
+  .new-tag { font-size: 10px; font-weight: 700; letter-spacing: .04em; color: #fff; background: var(--orange); padding: 1px 6px; border-radius: 99px; line-height: 16px; }
+
+  /* ── editor (live: 56px top bar, 208px slide rail, grey canvas, floating bottom toolbar) ── */
+  .editor { display: flex; flex-direction: column; height: 100vh; }
+  .ebar { height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #fff; border-bottom: 1px solid var(--line); }
+  .ebar .sep { width: 1px; height: 24px; background: var(--line); margin: 0 6px; }
+  .ebar .title { font-size: 15px; font-weight: 500; }
+  .ebar .sp { flex: 1; }
+  .split { display: flex; }
+  .split .btn-primary:first-child { border-radius: 6px 0 0 6px; }
+  .split .btn-primary + .btn-primary { border-radius: 0 6px 6px 0; width: 32px; padding: 0; border-left: 1px solid rgba(255,255,255,.35); }
+  .ebody { flex: 1; min-height: 0; display: flex; }
+  .rail { width: 208px; flex-shrink: 0; background: #fff; border-right: 1px solid var(--line); padding: 8px; overflow-y: auto; scrollbar-width: none; }
+  .rail .btn { width: 100%; }
+  .thumbs { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .th { display: flex; gap: 6px; }
+  .th span { width: 14px; font-size: 12px; color: var(--t2); text-align: right; flex-shrink: 0; }
+  .th .sl { flex: 1; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
+  .th.on .sl { box-shadow: 0 0 0 2px var(--brand); }
+  .th.on span { color: var(--brand); }
+  .canvas { flex: 1; min-width: 0; position: relative; display: grid; place-items: center; padding: 40px 18px 88px; }
+  .canvas .sl { width: 100%; max-width: 1200px; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  .tools { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; background: #fff; box-shadow: var(--menu); }
+  .tools button { height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px; border: 0; background: none; border-radius: 6px; color: var(--t2); }
+  .tools button:hover { background: var(--bg-2); color: var(--t); }
+  .tools button i { font-size: 16px; }
+  .tools .ai i { color: var(--brand); }
+
+  /* the slides (Orbit launch pitch) */
+  .sl { position: relative; aspect-ratio: 16 / 9; container-type: inline-size; overflow: hidden; background: #f3ece2; color: #2a1d0c; }
+  .sl img { position: absolute; object-fit: cover; }
+  .sl .tx { position: absolute; display: flex; flex-direction: column; gap: 1.4cqw; }
+  .sl .tx > * { position: static !important; }
+  .sl .k { position: absolute; font-size: 1.5cqw; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #9a5d27; }
+  .sl .h { position: absolute; font-family: "Fraunces", Georgia, serif; font-weight: 600; line-height: 1.05; letter-spacing: -.01em; }
+  .sl .p { position: absolute; font-size: 1.9cqw; line-height: 1.4; opacity: .75; }
+  .sl .by { position: absolute; left: 6cqw; top: 5cqw; font-size: 1.5cqw; font-weight: 700; letter-spacing: .06em; display: flex; gap: .8cqw; align-items: center; }
+  .sl .cols { position: absolute; left: 6cqw; right: 6cqw; bottom: 9cqw; display: grid; grid-template-columns: repeat(3, 1fr); gap: 3cqw; }
+  .sl .cols b { display: block; font-size: 2.2cqw; margin-bottom: .8cqw; }
+  .sl .cols span { font-size: 1.6cqw; opacity: .7; line-height: 1.35; display: block; }
+  .sl .price { position: absolute; font-family: "Fraunces", Georgia, serif; font-weight: 600; }
+
+  /* the nudge card (editor) */
+  .nudge { position: absolute; right: 16px; bottom: 16px; width: 340px; border-radius: var(--r12); background: #fff; box-shadow: var(--dialog);
+    overflow: hidden; transform: translateY(12px); opacity: 0; transition: transform .35s var(--std), opacity .25s var(--std); z-index: 20; }
+  .nudge.on { transform: none; opacity: 1; }
+  .nudge .pv { position: relative; height: 158px; overflow: hidden; background: radial-gradient(120% 100% at 85% 0%, #5a3a1c 0%, #2a1d0c 62%); }
+  .nudge .pv .browser { border: 1px solid rgba(0,0,0,.2) !important; box-shadow: 0 14px 30px -10px rgba(0,0,0,.6) !important; }
+  .nudge .pv .browser { position: absolute; left: 20px; right: 20px; top: 18px; border-radius: 8px 8px 0 0; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.06), 0 8px 20px -8px rgba(0,0,0,.25); background: #fff; }
+  .nudge .x { position: absolute; top: 168px; right: 8px; z-index: 2; width: 28px; height: 28px; border-radius: 6px; border: 0; background: none; display: grid; place-items: center; color: var(--t2); }
+  .nudge .x:hover { background: var(--bg-2); }
+  .nudge .x:hover { color: var(--t); }
+  .nudge .bd { padding: 14px 16px 16px; }
+  .nudge .eyebrow { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--t2); }
+  .nudge h3 { margin: 0 32px 4px 0; font-size: 15px; line-height: 20px; font-weight: 600; }
+  .nudge p { margin: 0; font-size: 13px; line-height: 18px; color: var(--t2); }
+  .nudge .acts { display: flex; gap: 8px; margin-top: 14px; }
+
+  /* browser chrome around a page preview */
+  /* browser window: coloured lights, nav arrows, a centred address field with a lock, and a real frame */
+  .chrome { height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 10px; background: linear-gradient(#ececee, #e2e2e5); border-bottom: 1px solid #cfcfd4; }
+  .chrome .lights { display: flex; gap: 5px; flex-shrink: 0; }
+  .chrome .lights i { width: 9px; height: 9px; border-radius: 50%; display: block; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.18); }
+  .chrome .lights i:nth-child(1) { background: #ff5f57; } .chrome .lights i:nth-child(2) { background: #febc2e; } .chrome .lights i:nth-child(3) { background: #28c840; }
+  .chrome .nav-ar { display: flex; gap: 6px; color: #9a9aa0; font-size: 9px; flex-shrink: 0; }
+  .chrome .addr { flex: 1; min-width: 0; max-width: 62%; margin: 0 auto; height: 18px; border-radius: 6px; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.08);
+    display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 9.5px; color: #3a3a3c; white-space: nowrap; overflow: hidden; }
+  .chrome .addr i { font-size: 8px; color: #8e8e93; }
+  .browser { border: 1px solid rgba(0,0,0,.14) !important; box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 18px 36px -12px rgba(0,0,0,.35) !important; }
+  .done-frame, .side .pvbox { border: 1px solid rgba(0,0,0,.14); box-shadow: 0 1px 2px rgba(0,0,0,.08), 0 18px 40px -14px rgba(0,0,0,.3) !important; }
+
+  /* export menu (live: icon tiles, 48px rows) */
+  .menu { position: absolute; z-index: 30; width: 288px; padding: 8px; border-radius: var(--r12); background: #fff; box-shadow: var(--menu); border: 1px solid var(--line); }
+  .menu .mi { display: flex; align-items: center; gap: 12px; width: 100%; padding: 6px 6px; border: 0; background: none; border-radius: 8px; text-align: left; }
+  .menu .mi:hover { background: var(--bg-2); }
+  .menu .mi .tile { width: 36px; height: 36px; border-radius: 8px; display: grid; place-items: center; font-size: 19px; flex-shrink: 0; }
+  .menu .mi small { display: block; font-size: 12px; line-height: 16px; color: var(--t2); }
+  .menu .div { height: 1px; background: var(--line); margin: 6px 4px; }
+  .menu .lbl { padding: 6px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--t2); }
+
+  /* toast (after export) */
+  .toast { position: fixed; left: 50%; bottom: 84px; z-index: 40; transform: translate(-50%, 12px); opacity: 0; pointer-events: none;
+    display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 14px; border-radius: var(--r12); background: #1a1a1a; color: #fff; box-shadow: var(--menu);
+    transition: transform .3s var(--std), opacity .2s; }
+  .toast.on { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+  .toast > i { font-size: 18px; color: #7fe7b0; }
+  .toast .tb { height: 30px; padding: 0 12px; border: 0; border-radius: 6px; background: rgba(255,255,255,.14); color: #fff; font-weight: 500; font-size: 13px; }
+  .toast .tb:hover { background: rgba(255,255,255,.24); }
+  .toast .tb.primary { background: var(--brand); }
+  .toast .tb.primary:hover { background: var(--brand-h); }
+
+  /* ── the landing page itself (built from the deck) ── */
+  .site { width: 1200px; background: #fffaf3; color: #2a1d0c; font-family: var(--font); }
+  .site nav { display: flex; align-items: center; gap: 28px; padding: 22px 56px; font-size: 15px; }
+  .site nav b { font-weight: 700; letter-spacing: .04em; display: flex; align-items: center; gap: 8px; margin-right: auto; }
+  .site nav a { color: #6b5a44; }
+  .site .cta { display: inline-flex; align-items: center; height: 44px; padding: 0 22px; border-radius: 99px; background: #2a1d0c; color: #fffaf3; font-weight: 600; font-size: 15px; }
+  .site .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; padding: 40px 56px 64px; }
+  .site .hero h1 { font-family: "Fraunces", Georgia, serif; font-size: 64px; line-height: 1.02; margin: 12px 0 18px; letter-spacing: -.015em; }
+  .site .hero p { font-size: 19px; line-height: 1.5; color: #6b5a44; margin: 0 0 28px; max-width: 460px; }
+  .site .hero .ph { height: 460px; border-radius: 28px; overflow: hidden; }
+  .site .hero .ph img { width: 100%; height: 100%; object-fit: cover; }
+  .site .kick { font-size: 13px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #9a5d27; }
+  .site .feat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; padding: 32px 56px 64px; }
+  .site .feat div { background: #fff; border-radius: 20px; padding: 28px; }
+  .site .feat i { font-size: 30px; color: #9a5d27; }
+  .site .feat b { display: block; font-size: 20px; margin: 14px 0 6px; }
+  .site .feat span { font-size: 15px; color: #6b5a44; line-height: 1.5; }
+  .site .pricing { margin: 0 56px 64px; border-radius: 28px; background: #2a1d0c; color: #fffaf3; display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 48px 56px; }
+  .site .pricing h2 { font-family: "Fraunces", Georgia, serif; font-size: 44px; margin: 8px 0 8px; }
+  .site .pricing p { margin: 0; color: #d6c6ae; font-size: 17px; }
+  .site .pricing .cta { background: #f08a24; color: #2a1d0c; height: 52px; padding: 0 30px; font-size: 17px; }
+  .site .quote { padding: 0 56px 72px; text-align: center; font-family: "Fraunces", Georgia, serif; font-size: 30px; line-height: 1.3; }
+  .site .quote small { display: block; margin-top: 12px; font-family: var(--font); font-size: 15px; color: #6b5a44; }
+  .mini { position: relative; overflow: hidden; }
+  .mini .site { zoom: var(--z); pointer-events: none; }
+
+  /* ── dashboard (live shell, simplified) ── */
+  .dash { display: flex; height: 100vh; }
+  .side-nav { width: 256px; flex-shrink: 0; background: #fff; border-right: 1px solid var(--line); padding: 12px; display: flex; flex-direction: column; }
+  .wsw { display: flex; align-items: center; gap: 10px; padding: 6px; }
+  .wsw .av { width: 32px; height: 32px; border-radius: 8px; background: #f6e7d6; color: #9a5d27; display: grid; place-items: center; font-size: 17px; }
+  .wsw b { display: block; font-weight: 600; } .wsw small { font-size: 12px; color: var(--t2); }
+  .side-nav .btn-primary { margin-top: 12px; width: 100%; }
+  .nav { margin-top: 16px; display: flex; flex-direction: column; gap: 2px; }
+  .nav a { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 6px; color: var(--t2); }
+  .nav a.on { background: var(--bg-2); color: var(--t); font-weight: 500; }
+  .nav a i { font-size: 20px; }
+  .dmain { flex: 1; min-width: 0; overflow-y: auto; }
+  .dtop { position: sticky; top: 0; z-index: 5; height: 56px; display: flex; align-items: center; gap: 6px; padding: 0 24px; background: rgba(255,255,255,.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  .search { flex: 1; max-width: 448px; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg-2); color: var(--t2); }
+  .me { margin-left: 4px; width: 32px; height: 32px; border-radius: 50%; background: #ff5a1f; color: #fff; display: grid; place-items: center; font-weight: 500; }
+  .dcol { max-width: 1152px; margin: 0 auto; padding: 32px 24px 96px; }
+  .tabs { display: flex; gap: 12px; border-bottom: 1px solid var(--line); margin-top: 8px; }
+  .tab { position: relative; height: 40px; padding: 0 12px; display: inline-flex; align-items: center; color: var(--t2); }
+  .tab.on { color: var(--t); font-weight: 500; }
+  .tab.on::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 99px; background: var(--brand); }
+  .grid { margin-top: 20px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .card { border-radius: 12px; border: 1px solid var(--line); background: #fff; overflow: hidden; transition: box-shadow .2s var(--std); position: relative; }
+  .card:hover { box-shadow: var(--menu); }
+  .card .cv { border-bottom: 1px solid var(--line); position: relative; }
+  .card .cb { padding: 14px; display: flex; gap: 8px; align-items: flex-start; }
+  .card .cb > div { flex: 1; min-width: 0; }
+  .card .ct { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card .cm { font-size: 13px; line-height: 18px; color: var(--t2); }
+  .card .more { color: var(--t2); font-size: 20px; margin: -4px -6px 0 0; }
+  .card .build { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .card .build .lk { color: var(--t-brand); font-weight: 500; border: 0; background: none; padding: 0; display: inline-flex; align-items: center; gap: 4px; }
+  .card .build .lk:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .card .build .why { color: var(--t2); display: inline-flex; align-items: center; gap: 6px; }
+  .card .build .x { margin-left: auto; border: 0; background: none; color: var(--t4); padding: 2px; display: grid; place-items: center; opacity: 0; transition: opacity .15s; }
+  .card:hover .build .x { opacity: 1; }
+  .card .build .x:hover { color: var(--t); }
+  .live { position: absolute; left: 10px; top: 10px; z-index: 2; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 99px; background: rgba(255,255,255,.94);
+    font-size: 12px; font-weight: 500; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #14ae5c; }
+
+  /* dashboard Home (live): heading, composer, shortcut tiles */
+  .dhero { padding-top: 12px; }
+  .dhero h1 { margin: 0; text-align: center; font-size: 32px; line-height: 40px; font-weight: 600; letter-spacing: -.02em; }
+  .composer { max-width: 720px; margin: 20px auto 0; border-radius: var(--r16); border: 1px solid var(--line); background: #fff; box-shadow: var(--menu); }
+  .composer .ta { padding: 18px 18px 0; min-height: 84px; font-size: 16px; line-height: 24px; color: var(--t4); }
+  .composer .cbar { display: flex; align-items: center; gap: 4px; padding: 8px 10px 10px; }
+  .composer .sq { width: 32px; padding: 0; }
+  .composer .send { margin-left: auto; width: 32px; height: 32px; padding: 0; opacity: .35; }
+  .dtiles { margin: 24px 0 0; display: flex; justify-content: center; gap: 20px; }
+  .dtiles span { width: 96px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; line-height: 18px; text-align: center; }
+  .dtiles b { width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center; font-size: 22px; font-weight: 400; }
+  .dtiles .t1 { background: #ffe2e0; color: #dc3412; } .dtiles .t2 { background: #e0f6e5; color: #009951; } .dtiles .t3 { background: #f1e6ff; color: #8a38f5; } .dtiles .t4 { background: #e5f4ff; color: #007be5; }
+  .tabs { margin-top: 40px; }
+
+  /* live sidebar extras */
+  .side-nav { overflow-y: auto; scrollbar-width: none; }
+  .grp { margin-top: 16px; padding: 0 10px; display: flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--t2); }
+  .grp i { font-size: 12px; } .grp .plus { margin-left: auto; font-size: 16px; }
+  .gold { font-size: 12px; font-weight: 600; color: #b86200; background: #fff1c2; padding: 0 8px; border-radius: 99px; line-height: 20px; }
+  .side-foot { margin-top: auto; padding-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+  /* 1 · sidebar card, bottom left, above Invite members */
+  /* sidebar card: the deck's cover sits tilted behind a browser window showing the page. Static: no motion. */
+  .spromo { position: relative; border-radius: var(--r12); overflow: hidden; color: var(--t); isolation: isolate;
+    background: #fff; border: 1px solid var(--line); animation: fadeUp .35s var(--std) both; }
+  .spromo::before { display: none; content: ""; position: absolute; inset: 0; z-index: -1; opacity: .5;
+    background: radial-gradient(circle at 1px 1px, rgba(255,255,255,.18) 1px, transparent 1.2px) 0 0 / 12px 12px;
+    -webkit-mask-image: linear-gradient(to bottom, #000, transparent 70%); mask-image: linear-gradient(to bottom, #000, transparent 70%); }
+  /* the art sits on the deck's brand: deep brown from the Perch & Paw covers, with a soft amber glow */
+  .spromo .art { position: relative; height: 120px; overflow: hidden; background: radial-gradient(120% 100% at 85% 0%, #5a3a1c 0%, #2a1d0c 62%); }
+  .spromo .deckbk { position: absolute; left: 14px; top: 26px; width: 112px; border-radius: 5px; overflow: hidden; transform: rotate(-6deg);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.2), 0 8px 18px -6px rgba(0,0,0,.55); }
+  .spromo .art .browser { position: absolute; left: 52px; right: 12px; top: 18px; height: 124px; border-radius: 7px 7px 0 0; overflow: hidden; background: #fffaf3;
+    transform: rotate(2deg); transform-origin: bottom left; border: 1px solid rgba(0,0,0,.1) !important; box-shadow: 0 12px 26px -10px rgba(0,0,0,.6) !important; }
+  .spromo .art .chrome { height: 18px; gap: 5px; padding: 0 6px; } .spromo .art .chrome .lights i { width: 5px; height: 5px; } .spromo .art .chrome .nav-ar { display: none; }
+  .spromo .art .chrome .addr { height: 11px; font-size: 6px; border-radius: 3px; max-width: 80%; } .spromo .art .chrome .addr i { font-size: 5px; }
+  .spromo .viewport { position: relative; height: calc(100% - 18px); overflow: hidden; }
+  .spromo .chrome { position: relative; z-index: 1; }
+  .spromo .bd { position: relative; padding: 12px 12px 12px; background: #fff; }
+  .spromo .tagrow { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+
+  .spromo b { display: block; margin: 0; font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: -.005em; text-wrap: balance; }
+  .spromo .sub { margin: 2px 0 10px; font-size: 12px; line-height: 16px; color: var(--t2); }
+  /* the CTA is a link: blue text and arrow, no box */
+  .spromo .go { margin-top: 8px; height: 24px; padding: 0; border: 0; background: none; color: var(--t-brand); font-weight: 500; font-size: 13px;
+    display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; }
+  .spromo .go:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .spromo .go:focus-visible { outline: 2px solid rgba(13,153,255,.35); outline-offset: 2px; }
+  .spromo .go i { font-size: 13px; transition: transform .2s var(--std); }
+  .spromo .go:hover i { transform: translateX(2px); }
+  .spromo .x { position: absolute; top: 8px; right: 8px; z-index: 3; width: 24px; height: 24px; border-radius: 50%; border: 0; background: rgba(255,255,255,.92);
+    box-shadow: 0 1px 3px rgba(0,0,0,.12); display: grid; place-items: center; color: var(--t2); font-size: 11px; opacity: 0; transition: opacity .15s; }
+  .spromo:hover .x, .spromo .x:focus-visible { opacity: 1; }
+
+
+  /* 1 · banner (older version, kept for comparison) */
+  .sbanner { position: relative; margin-top: 40px; display: grid; grid-template-columns: 400px 1fr; border-radius: var(--r16); border: 1px solid var(--line); background: #fff; overflow: hidden; }
+  .sbanner .art { position: relative; height: 196px; background: radial-gradient(120% 90% at 20% 0%, #eaf3ff 0%, #f1ece4 70%); overflow: hidden; }
+  .sbanner .art .browser { position: absolute; left: 92px; right: 22px; top: 24px; border-radius: 8px 8px 0 0; overflow: hidden; background: #fff; }
+  .sbanner .art .deckchip { position: absolute; left: 18px; bottom: 22px; width: 104px; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 2px #fff, 0 6px 16px -4px rgba(0,0,0,.3); z-index: 2; }
+  .sbanner .copy { padding: 24px 28px; display: flex; flex-direction: column; justify-content: center; }
+  .sbanner .eb { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--t2); }
+  .sbanner h3 { margin: 6px 0 6px; font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: -.005em; }
+  .sbanner p { margin: 0; color: var(--t2); max-width: 460px; }
+  .sbanner .acts { display: flex; gap: 8px; margin-top: 16px; }
+  .sbanner .x { position: absolute; top: 10px; right: 10px; }
+
+  /* 2 · on the card: a browser window peeks out of the deck cover */
+  .card .cv { overflow: hidden; }
+  .peek { position: absolute; right: 14px; bottom: -52px; width: 38%; border-radius: 6px 6px 0 0; overflow: hidden; background: #fff; z-index: 2;
+    transition: transform .3s var(--std); transform: translateY(6px); }
+  .peek .chrome { height: 18px; gap: 5px; padding: 0 6px; } .peek .chrome .lights i { width: 5px; height: 5px; } .peek .chrome .nav-ar { display: none; }
+  .peek .chrome .addr { height: 11px; font-size: 6px; border-radius: 3px; } .peek .chrome .addr i { font-size: 5px; }
+  .card:hover .peek { transform: translateY(-14px); }
+  .flag { position: absolute; left: 10px; top: 10px; z-index: 3; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 99px;
+    background: rgba(255,255,255,.95); font-size: 12px; font-weight: 500; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .flag i { font-size: 13px; color: #8a38f5; }
+  .flag.live i { display: none; }
+  /* live: a solid green tag with a white dot and halo, so it reads from across the grid */
+  .flag.live { height: 28px; padding: 0 12px 0 10px; gap: 8px; background: #0f8a4a; color: #fff; font-weight: 600; font-size: 12px; letter-spacing: .04em; text-transform: uppercase;
+    box-shadow: 0 2px 8px -2px rgba(15,138,74,.5); }
+  .flag.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px rgba(255,255,255,.3); }
+  /* the site line takes the place of "Edited …", so the card stays the height of the others */
+  .siteline { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+  .siteline a { display: inline-flex; align-items: center; gap: 4px; color: #0f8a4a; font-weight: 500; text-decoration: none; min-width: 0; overflow: hidden; }
+  .siteline a:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .siteline a i { font-size: 13px; flex-shrink: 0; } .siteline a i.ph-arrow-up-right { font-size: 11px; }
+  .siteline a .u { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .siteline > span { flex-shrink: 0; }
+  .siteline b { color: var(--t); font-weight: 600; font-variant-numeric: tabular-nums; }
+  /* (old) site panel under the title */
+  .sitebox { margin-top: 10px; border-radius: 8px; background: #f2faf5; border: 1px solid #cdeedb; padding: 8px 10px; }
+  .sitebox .nums { display: flex; align-items: baseline; gap: 12px; margin-top: 4px; padding-left: 21px; font-size: 12px; color: var(--t2); }
+  .sitebox .nums b { font-size: 13px; font-weight: 600; color: var(--t); font-variant-numeric: tabular-nums; }
+  .sitebox .nums .since { margin-left: auto; }
+  .sitebox .row1 { display: flex; align-items: center; gap: 8px; }
+  .sitebox .url { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; color: var(--t); font-weight: 500; font-size: 13px; text-decoration: none; }
+  .sitebox .url span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sitebox .url i.ph-globe-simple { color: #0f8a4a; font-size: 15px; }
+  .sitebox .url i.ph-arrow-up-right { color: var(--t2); font-size: 12px; }
+  .sitebox .url:hover span { text-decoration: underline; text-underline-offset: 2px; }
+  .sitebox .open { height: 28px; padding: 0 10px; font-size: 12px; }
+  .sitebox .stats { display: flex; margin-top: 10px; padding-top: 10px; border-top: 1px solid #d9f0e2; }
+  .sitebox .stats div { flex: 1; } .sitebox .stats div + div { padding-left: 12px; border-left: 1px solid #d9f0e2; margin-left: 12px; }
+  .sitebox .stats b { display: block; font-size: 15px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sitebox .stats span { font-size: 12px; line-height: 16px; color: var(--t2); }
+  .card .cfoot { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+  .card .cfoot .stat { font-size: 13px; color: var(--t2); }
+
+
+  .proto { position: fixed; left: 224px; bottom: 76px; z-index: 45; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 99px; border: 1px solid var(--line);
+    background: rgba(255,255,255,.95); backdrop-filter: blur(8px); box-shadow: var(--menu); font-size: 12px; flex-wrap: wrap; max-width: calc(100vw - 32px); }
+  .proto b { padding: 0 6px 0 8px; color: var(--t2); font-weight: 500; }
+  .proto a { padding: 4px 10px; border-radius: 99px; color: var(--t); text-decoration: none; }
+  .proto a:hover { background: var(--bg-2); }
+  .proto a.on { background: #1a1a1a; color: #fff; }
+  .proto .sep { width: 1px; height: 16px; background: var(--line); margin: 0 4px; }
+  .proto, .proto-show { touch-action: none; user-select: none; }
+  .proto { cursor: grab; } .proto a, .proto button { cursor: pointer; }
+  .proto.dragging, .proto-show.dragging { cursor: grabbing; box-shadow: 0 12px 32px -8px rgba(0,0,0,.3); }
+  .proto-hide { width: 24px; height: 24px; border: 0; border-radius: 50%; background: none; color: var(--t2); display: grid; place-items: center; font-size: 11px; }
+  .proto-hide:hover { background: var(--bg-2); color: var(--t); }
+  .proto-show { position: fixed; left: 224px; bottom: 76px; z-index: 45; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line);
+    background: rgba(255,255,255,.95); box-shadow: var(--menu); color: var(--t2); display: grid; place-items: center; font-size: 16px; opacity: .55; transition: opacity .15s; }
+  .proto-show:hover { opacity: 1; color: var(--t); }
+
+  /* ── v2: the build sheet. P.ai chrome around a Personaas iframe ── */
+  .bsheet { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 24px; background: rgba(15,15,15,.46); backdrop-filter: blur(2px); animation: bfade .18s var(--std); }
+  @keyframes bfade { from { opacity: 0; } }
+  .bsheet .panel { width: min(1320px, 100%); height: min(860px, 100%); background: #fff; border-radius: 16px; box-shadow: var(--dialog); display: flex; flex-direction: column; overflow: hidden; animation: brise .24s var(--std); }
+  @keyframes brise { from { opacity: 0; transform: translateY(10px) scale(.99); } }
+  .bsheet .bh { height: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--line); }
+  .bsheet .bh .dthumb { width: 44px; border-radius: 4px; overflow: hidden; box-shadow: 0 0 0 1px var(--line); flex-shrink: 0; }
+  .bsheet .bh .crumbs { display: flex; align-items: center; gap: 8px; font-size: 14px; min-width: 0; }
+  .bsheet .bh .crumbs b { font-weight: 600; white-space: nowrap; }
+  .bsheet .bh .crumbs span { color: var(--t2); white-space: nowrap; }
+  .bsheet .bh .crumbs i { color: var(--t4); font-size: 12px; }
+  .bsheet .bh .sp { flex: 1; }
+  .bsheet .bh .powered { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 99px; background: var(--bg-2); color: var(--t2); font-size: 12px; font-weight: 500; }
+  .bsheet .bh .powered b { color: var(--t); font-weight: 600; }
+  .bsheet .bh .powered .pd { width: 6px; height: 6px; border-radius: 2px; background: #1f8a69; }
+  .bsheet .bh .cred { font-size: 12.5px; color: var(--t2); display: inline-flex; align-items: center; gap: 6px; }
+  .bsheet .frame { flex: 1; position: relative; background: #fafafa; }
+  .bsheet iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
+  .bsheet .loading { position: absolute; inset: 0; display: grid; place-items: center; background: #fafafa; color: var(--t2); font-size: 14px; transition: opacity .25s; }
+  .bsheet .loading div { display: grid; justify-items: center; gap: 12px; }
+  .bsheet .loading .sp2 { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--bg-4); border-top-color: #1f8a69; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  /* after publish: the deck knows about its website */
+  .livechip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px 0 8px; border-radius: 99px; background: var(--ok-inv); color: #0b6b3a; font-size: 13px; font-weight: 500; margin-left: 10px; text-decoration: none; animation: fadeUp .3s var(--std) both; }
+  .livechip .ld { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(0,153,81,.18); }
+  .livechip:hover { background: #cdeed6; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } }
+  .fade-up { animation: fadeUp .28s var(--std) both; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════ EDITOR ═══════════════ -->
+<section class="editor" id="editor">
+  <header class="ebar">
+    <button class="icon-btn" aria-label="Home"><i class="ph ph-house"></i></button>
+    <span class="sep"></span>
+    <span class="title">Orbit launch pitch</span><span id="liveSlot"></span>
+    <span class="sp"></span>
+    <button class="icon-btn" aria-label="Undo"><i class="ph ph-arrow-counter-clockwise"></i></button>
+    <button class="icon-btn" aria-label="Theme"><i class="ph ph-sun"></i></button>
+    <button class="btn btn-secondary"><i class="ph ph-share-network"></i>Share</button>
+    <button class="btn btn-secondary"><i class="ph ph-play"></i>Present</button>
+    <div class="split" id="exportSplit">
+      <button class="btn btn-primary" id="exportBtn"><i class="ph ph-download-simple"></i>Export as PPT</button>
+      <button class="btn btn-primary" id="exportCaret" aria-label="More export options" aria-haspopup="menu"><i class="ph ph-caret-down"></i></button>
+    </div>
+    <button class="icon-btn" aria-label="More" style="border:1px solid var(--line)"><i class="ph ph-dots-three"></i></button>
+  </header>
+  <div class="ebody">
+    <aside class="rail">
+      <button class="btn btn-secondary"><i class="ph ph-plus"></i>New slide</button>
+      <div class="thumbs" id="thumbs"></div>
+    </aside>
+    <main class="canvas">
+      <div id="bigSlide" style="width:100%;max-width:1200px"></div>
+      <div class="tools">
+        <button><i class="ph ph-plus"></i>Insert</button>
+        <button><i class="ph ph-swatches"></i>Style</button>
+        <button class="ai"><i class="ph-fill ph-sparkle"></i>Edit with AI</button>
+        <button aria-label="More" style="padding:0 8px"><i class="ph ph-dots-three-vertical"></i></button>
+      </div>
+
+      <!-- Nudge: appears once, at a "this deck is done" moment. -->
+      <div class="nudge" id="nudge" role="dialog" aria-labelledby="nudgeTitle">
+        <button class="x" id="nudgeX" aria-label="Not now"><i class="ph ph-x"></i></button>
+        <div class="pv"><div class="browser"><div class="chrome"><span class="lights"><i></i><i></i><i></i></span><span class="nav-ar"><i class="ph-bold ph-caret-left"></i><i class="ph-bold ph-caret-right"></i></span><span class="addr"><i class="ph-fill ph-lock-simple"></i>orbit.perchandpaw.site</span><span class="nav-ar" style="visibility:hidden"><i class="ph-bold ph-caret-left"></i><i class="ph-bold ph-caret-right"></i></span></div><div class="mini" data-mini="308"></div></div></div>
+        <div class="bd">
+          <h3 id="nudgeTitle">Turn this deck into a landing page</h3>
+          <p>We'll build a page from your slides, with a pre-order button. You can edit it before it goes live.</p>
+          <div class="acts">
+            <button class="btn btn-primary btn-sm" id="nudgeGo">Build the page</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- Export menu (live has PowerPoint / Google Slides / PDF / Images; the last group is new) -->
+<div class="menu" id="exportMenu" role="menu" hidden>
+  <button class="mi" role="menuitem"><span class="tile" style="background:#ffe2e0;color:#dc3412"><i class="ph-fill ph-microsoft-powerpoint-logo"></i></span>PowerPoint</button>
+  <button class="mi" role="menuitem"><span class="tile" style="background:#fff3c4;color:#c58b00"><i class="ph-fill ph-presentation"></i></span>Google Slides</button>
+  <button class="mi" role="menuitem"><span class="tile" style="background:#ffe2e0;color:#dc3412"><i class="ph-fill ph-file-pdf"></i></span>PDF</button>
+  <button class="mi" role="menuitem"><span class="tile" style="background:#e5f4ff;color:#007be5"><i class="ph-fill ph-image"></i></span>Images</button>
+  <div class="div"></div>
+  <div class="lbl">Build from this deck</div>
+  <button class="mi" role="menuitem" data-build="page"><span class="tile" style="background:#f1e6ff;color:#8a38f5"><i class="ph-fill ph-globe-simple"></i></span>
+    <span style="flex:1"><span style="display:flex;align-items:center;gap:6px">Landing page <span class="new-tag">NEW</span></span><small>A page that sells Orbit</small></span></button>
+  <button class="mi" role="menuitem" data-build="app"><span class="tile" style="background:#e0f6e5;color:#009951"><i class="ph-fill ph-app-window"></i></span>
+    <span style="flex:1"><span style="display:flex;align-items:center;gap:6px">App <span class="new-tag">NEW</span></span><small>A working prototype people can click</small></span></button>
+</div>
+
+<div class="toast" id="toast" role="status"><i class="ph-fill ph-check-circle"></i><span id="toastText"></span><button class="tb" id="toastAlt"></button><button class="tb primary" id="toastGo"></button></div>
+
+<!-- ═══════════════ DASHBOARD ═══════════════ -->
+<section class="dash" id="dash" hidden>
+  <aside class="side-nav">
+    <div class="wsw"><span class="av"><i class="ph-fill ph-paw-print"></i></span><span style="flex:1"><b>Perch &amp; Paw</b><small>Pro plan · 6 members</small></span><i class="ph ph-caret-up-down" style="color:var(--t2)"></i></div>
+    <button class="btn btn-primary"><i class="ph ph-plus"></i>New deck</button>
+    <nav class="nav">
+      <a class="on"><i class="ph ph-house"></i>Home</a><a><i class="ph ph-cards"></i>Templates</a><a><i class="ph ph-database"></i>Data sources</a>
+      <a><i class="ph ph-swatches"></i>Brand Kit</a><a><i class="ph ph-pen-nib"></i>Hire an expert</a><a><i class="ph ph-gift"></i>Refer and earn</a>
+    </nav>
+    <div class="grp"><i class="ph-bold ph-caret-down"></i>Projects<i class="ph ph-plus plus"></i></div>
+    <nav class="nav" style="margin-top:4px"><a><i class="ph ph-plus"></i><span style="flex:1">Create project</span><span class="gold">Gold</span></a></nav>
+    <div class="grp"><i class="ph-bold ph-caret-down"></i>Folders<i class="ph ph-plus plus"></i></div>
+    <nav class="nav" style="margin-top:4px"><a><i class="ph ph-folder" style="color:#6d5ce8"></i><span style="flex:1">Campaign assets</span><i class="ph ph-buildings" style="font-size:16px"></i></a></nav>
+    <div class="side-foot">
+      <div id="sidePromo"></div>
+      <nav class="nav" style="margin-top:0">
+        <a><i class="ph ph-user-plus"></i><span style="flex:1">Invite members</span><span class="gold">Gold</span></a>
+        <a><i class="ph ph-gear-six"></i>Settings</a>
+      </nav>
+    </div>
+  </aside>
+  <div class="dmain">
+    <header class="dtop"><div class="search"><i class="ph ph-magnifying-glass"></i>Search decks, settings and actions</div><span style="flex:1"></span>
+      <button class="icon-btn"><i class="ph ph-sun"></i></button><button class="icon-btn"><i class="ph ph-question"></i></button><button class="icon-btn"><i class="ph ph-bell"></i></button><span class="me">S</span></header>
+    <div class="dcol">
+      <section class="dhero">
+        <h1>What are you presenting next?</h1>
+        <div class="composer"><div class="ta">A launch plan for our new modular cat wall</div>
+          <div class="cbar"><button class="btn btn-secondary btn-sm sq" aria-label="Add"><i class="ph ph-plus"></i></button>
+            <button class="btn btn-secondary btn-sm"><i class="ph ph-link"></i>Connected apps</button>
+            <button class="btn btn-secondary btn-sm"><i class="ph-fill ph-paw-print" style="color:#9a5d27"></i>Perch &amp; Paw<i class="ph ph-caret-down"></i></button>
+            <button class="btn btn-secondary btn-sm"><i class="ph ph-sliders-horizontal"></i>Options</button>
+            <button class="btn btn-primary send" aria-label="Send"><i class="ph-bold ph-arrow-up"></i></button></div></div>
+        <div class="dtiles">
+          <span><b class="t1"><i class="ph ph-microsoft-powerpoint-logo"></i></b>Import PowerPoint</span><span><b class="t2"><i class="ph ph-squares-four"></i></b>Choose a template</span>
+          <span><b class="t3"><i class="ph ph-pen-nib"></i></b>Hire an expert</span><span><b class="t4"><i class="ph ph-arrows-clockwise"></i></b>Update a deck</span></div>
+      </section>
+      <div id="dbanner"></div>
+      <nav class="tabs"><span class="tab on">Recent</span><span class="tab">Created by me</span><span class="tab">Starred</span><span class="tab">Shared with me</span><span class="tab">Downloads</span><span class="tab">Trash</span></nav>
+      <div class="grid" id="dgrid"></div>
+    </div>
+  </div>
+</section>
+
+<nav class="proto" aria-label="Prototype states"><b>Editor</b>
+  <a href="?screen=editor&state=nudge">Nudge card</a><a href="?screen=editor&state=menu">Export menu</a>
+  <span class="sep"></span><b>Build (iframe)</b><a href="?screen=build&state=start">Start</a><a href="?screen=build&state=building">Building</a><a href="?screen=build&state=editor">Edit</a><a href="?screen=editor&state=live">Live on the deck</a>
+  <span class="sep"></span><b>Dashboard</b><a href="?screen=dash&state=banner">Sidebar card</a>
+  <span class="sep"></span><button class="proto-hide" id="protoHide" aria-label="Hide prototype controls" title="Hide (press H)"><i class="ph-bold ph-x"></i></button>
+</nav>
+<button class="proto-show" id="protoShow" aria-label="Show prototype controls" title="Show prototype controls (press H)" hidden><i class="ph ph-sliders-horizontal"></i></button>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const IMG = (id, w = 1200) => `https://images.unsplash.com/photo-${id}?w=${w}&q=70&auto=format&fit=crop`;
+const P = { tree: '1628783592539-cef32fec57e8', perch: '1642394443976-974f8f6186b6', room: '1586023492125-27b2c045efd7', kittens: '1599907370087-e0955afcb920' };
+const BY = '<div class="by"><i class="ph-fill ph-paw-print"></i>PERCH &amp; PAW</div>';
+
+/* ── the deck: a product pitch (title, problem, product, features, how it works, pricing, proof, call to action) ── */
+const SLIDES = [
+  { name: 'Title', sec: 'Hero', html: `<img src="${IMG(P.tree)}" style="right:0;top:0;width:48%;height:100%">${BY}
+      <div class="tx" style="left:6cqw;bottom:8cqw;width:40cqw"><div class="k">Launching March 2027</div><div class="h" style="font-size:5.2cqw">Orbit: the cat tree that grows with your home</div>
+      <div class="p">Modular perches that click together. Start small, add on.</div></div>` },
+  { name: 'The problem', sec: null, html: `${BY}<div class="tx" style="left:6cqw;top:16cqw;width:70cqw"><div class="k">The problem</div><div class="h" style="font-size:5cqw">Most cat trees are ugly, wobbly, and outgrown in a year</div>
+      <div class="p" style="width:60cqw">6 in 10 owners we surveyed hide their cat tree when guests come over.</div></div>` },
+  { name: 'Meet Orbit', sec: 'Product', html: `<img src="${IMG(P.perch)}" style="left:0;top:0;width:46%;height:100%"><div class="by" style="left:52cqw"><i class="ph-fill ph-paw-print"></i>PERCH &amp; PAW</div>
+      <div class="tx" style="left:52cqw;top:22cqw;width:40cqw"><div class="k">Meet Orbit</div><div class="h" style="font-size:4.6cqw">Solid oak, wool felt, zero tools</div>
+      <div class="p">Each module locks in with a twist. Rearrange it in a minute.</div></div>` },
+  { name: 'Features', sec: 'Features', html: `${BY}<div class="tx" style="left:6cqw;top:16cqw;width:70cqw"><div class="k">Why owners love it</div><div class="h" style="font-size:4.4cqw">Built to look good and last</div></div>
+      <div class="cols"><div><b>Grows with you</b><span>Add perches, beds and scratch posts any time</span></div><div><b>Steady at the top</b><span>Weighted base, tested to 18 kg</span></div><div><b>Washable felt</b><span>Covers zip off and go in the machine</span></div></div>` },
+  { name: 'Pricing', sec: 'Pricing', html: `${BY}<div class="tx" style="left:6cqw;top:18cqw;width:60cqw"><div class="k">Pricing</div><div class="h" style="font-size:4.6cqw">Starter set, three modules</div>
+      <div class="price" style="font-size:9cqw;line-height:1">$249</div><div class="p">Add-on modules from $49. Free shipping in the US.</div></div>` },
+  { name: 'What owners say', sec: 'Testimonial', html: `<img src="${IMG(P.room)}" style="right:0;top:0;width:40%;height:100%">${BY}
+      <div class="tx" style="left:6cqw;top:22cqw;width:48cqw"><div class="h" style="font-size:4cqw">"It's the first cat tree I haven't wanted to hide."</div><div class="p">Dana, beta tester, Portland</div></div>` },
+  { name: 'Pre-order', sec: 'Call to action', html: `<img src="${IMG(P.kittens)}" style="left:0;top:0;width:100%;height:100%;opacity:.25">${BY}
+      <div class="tx" style="left:6cqw;top:24cqw;width:70cqw"><div class="h" style="font-size:5.6cqw">Pre-order now, ships in March</div><div class="p" style="width:60cqw">The first 500 orders get a free sisal post.</div></div>` },
+];
+const slide = (s) => `<div class="sl"${s.bg ? ` style="background:${s.bg}"` : ''}>${s.html}</div>`;
+
+/* ── the landing page, built from those slides ── */
+function siteHTML() {
+  return `<div class="site">
+    <nav><b><i class="ph-fill ph-paw-print"></i>PERCH &amp; PAW</b><a>How it works</a><a>Pricing</a><a>Reviews</a><span class="cta">Pre-order</span></nav>
+    <section class="hero"><div><span class="kick">Launching March 2027</span><h1>The cat tree that grows with your home</h1>
+      <p>Modular perches in solid oak and wool felt. They click together with a twist, so you can start small and add on.</p><span class="cta">Pre-order for $249</span></div>
+      <div class="ph"><img src="${IMG(P.tree, 900)}" alt=""></div></section>
+    <section class="feat"><div><i class="ph ph-stack-plus"></i><b>Grows with you</b><span>Add perches, beds and scratch posts any time.</span></div>
+      <div><i class="ph ph-anchor"></i><b>Steady at the top</b><span>Weighted base, tested to 18 kg.</span></div>
+      <div><i class="ph ph-washing-machine"></i><b>Washable felt</b><span>Covers zip off and go in the machine.</span></div></section>
+    <section class="pricing"><div><span class="kick" style="color:#f0b47a">Starter set</span><h2>$249 for three modules</h2><p>Add-ons from $49 · free US shipping · ships March 2027</p></div><span class="cta">Pre-order now</span></section>
+    <section class="quote">"It's the first cat tree I haven't wanted to hide."<small>Dana, beta tester, Portland</small></section>
+  </div>`;
+}
+function mountMinis(root = document) {
+  root.querySelectorAll('[data-mini]').forEach((m) => {
+    m.style.setProperty('--z', (m.clientWidth || +m.dataset.mini) / 1200);
+    if (!m.innerHTML) m.innerHTML = siteHTML();
+  });
+}
+/* ── editor ── */
+$('#thumbs').innerHTML = SLIDES.map((s, i) => `<div class="th ${i === 0 ? 'on' : ''}"><span>${i + 1}</span><div class="sl-wrap" style="flex:1">${slide(s).replace('class="sl"', 'class="sl" style="border-radius:6px;box-shadow:0 0 0 ' + (i === 0 ? '2px var(--brand)' : '1px var(--line)') + '"')}</div></div>`).join('');
+$('#bigSlide').innerHTML = slide(SLIDES[0]).replace('class="sl"', 'class="sl" style="border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.08)"');
+
+function showNudge() { mountMinis($('#nudge')); $('#nudge').classList.add('on'); }
+function hideNudge() { $('#nudge').classList.remove('on'); }
+$('#nudgeX').onclick = () => { hideNudge(); toast('Got it. You can build it any time from Export.', null, null); };
+$('#nudgeGo').onclick = () => { hideNudge(); openBuild('choose'); };
+
+// Export menu, anchored under the caret
+function placeMenu() {
+  const r = $('#exportSplit').getBoundingClientRect(), m = $('#exportMenu');
+  m.style.top = r.bottom + 6 + 'px'; m.style.left = (r.right - 288) + 'px';
+}
+$('#exportCaret').onclick = (e) => { e.stopPropagation(); const m = $('#exportMenu'); m.hidden = !m.hidden; placeMenu(); };
+document.addEventListener('click', (e) => { if (!e.target.closest('#exportMenu')) $('#exportMenu').hidden = true; });
+$('#exportMenu').addEventListener('click', (e) => { const b = e.target.closest('[data-build]'); if (!b) return; $('#exportMenu').hidden = true; hideNudge(); openBuild('choose', b.dataset.build); });
+// Export: the strongest "done" moment, so the nudge card appears right after it.
+$('#exportBtn').onclick = async () => {
+  hideNudge();
+  toast('Exporting Orbit launch pitch…', null, null, true);
+  await wait(1300);
+  // The export toast only confirms the export. The offer comes as the nudge card, which stays until dismissed.
+  toast('Exported Orbit launch pitch as PowerPoint', null, null);
+  await wait(900); showNudge();
+};
+
+let tt;
+function toast(text, alt, go, sticky, onGo) {
+  $('#toastText').textContent = text;
+  $('#toastAlt').hidden = !alt; $('#toastAlt').textContent = alt || '';
+  $('#toastGo').hidden = !go; $('#toastGo').textContent = go || '';
+  $('#toastAlt').onclick = () => $('#toast').classList.remove('on');
+  $('#toastGo').onclick = () => { $('#toast').classList.remove('on'); onGo && onGo(); };
+  $('#toast').classList.add('on'); clearTimeout(tt);
+  if (!sticky) tt = setTimeout(() => $('#toast').classList.remove('on'), go ? 9000 : 3500);
+}
+
+
+/* ── build: presentations.ai opens Personaas in an iframe ──
+   Host (P.ai) owns: the sheet, the deck breadcrumb, credits, Close. It hands the app a payload: deck, slides, brand, kind.
+   Guest (Personaas, embed mode) owns: describe → build → edit → publish. It posts back { type: 'published', url } or { type: 'close' }. */
+const DECK = { title: 'Orbit launch pitch', slides: SLIDES.map((s) => s.name), photos: 4, brand: 'Perch & Paw', workspace: 'Perch & Paw', credits: 2480 };
+function embedDoc(kind, stage) {
+  const site = siteHTML().replace(/`/g, '\\`');
+  const siteCSS = [...document.querySelectorAll('style')].map((st) => st.textContent).join('\n').split('\n').filter((l) => /^\s*\.site\b/.test(l)).join('\n');
+  return `<!doctype html><html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css"><link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css"><link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css">
+<style>
+:root { --g: #1f8a69; --gh: #18735a; --gs: #e7f4ee; --n50: #fafafa; --n100: #f5f5f5; --n150: #efefef; --n200: #e5e5e5; --n300: #d4d4d4; --n400: #a3a3a3; --n500: #737373; --n600: #525252; --n700: #404040; --n800: #262626; --n900: #171717;
+  --sh1: 0 1px 2px rgba(23,23,23,.06), 0 0 0 1px rgba(23,23,23,.07); --sh2: 0 1px 2px rgba(23,23,23,.05), 0 10px 28px -8px rgba(23,23,23,.16), 0 0 0 1px rgba(23,23,23,.06); --font: Geist, system-ui, sans-serif; }
+* { box-sizing: border-box; } html, body { margin: 0; height: 100%; }
+body { font-family: var(--font); color: var(--n900); background: var(--n50); -webkit-font-smoothing: antialiased; font-size: 14px; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: 10px; font-weight: 500; }
+.btn-p { background: var(--g); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.18), 0 1px 2px rgba(0,0,0,.12); } .btn-p:hover { background: var(--gh); }
+.btn-l { background: #fff; box-shadow: var(--sh1); } .btn-l:hover { background: var(--n50); }
+.btn i { font-size: 16px; }
+.stage { height: 100%; overflow: auto; }
+/* start */
+.start { max-width: 760px; margin: 0 auto; padding: 44px 24px 60px; }
+.eyeb { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; color: var(--n600); background: #fff; box-shadow: var(--sh1); height: 28px; padding: 0 10px; border-radius: 99px; }
+.eyeb i { color: var(--g); }
+h1 { font-size: 34px; letter-spacing: -.03em; line-height: 1.1; margin: 16px 0 8px; font-weight: 600; }
+.lede { color: var(--n500); margin: 0 0 24px; font-size: 15px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 11px; background: var(--n150); margin-bottom: 16px; }
+.seg button { height: 34px; padding: 0 14px; border-radius: 8px; color: var(--n600); font-weight: 500; display: inline-flex; align-items: center; gap: 7px; }
+.seg button.on { background: #fff; color: var(--n900); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+.box { background: #fff; border-radius: 16px; box-shadow: var(--sh2); padding: 16px; }
+.box textarea { width: 100%; border: 0; outline: none; resize: none; height: 66px; font: inherit; font-size: 15.5px; line-height: 1.55; }
+.box:focus-within { box-shadow: 0 0 0 1px var(--g), 0 0 0 4px rgba(31,138,105,.2); }
+.from { margin-top: 12px; border-top: 1px solid var(--n150); padding-top: 12px; }
+.from .l { font-size: 12.5px; color: var(--n500); margin-bottom: 8px; display: flex; justify-content: space-between; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; background: var(--n100); font-size: 12.5px; color: var(--n700); }
+.chip i { font-size: 14px; color: var(--n500); }
+.chip.off { opacity: .45; text-decoration: line-through; }
+.chip input { accent-color: var(--g); margin: 0; }
+.row { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+.row .note { flex: 1; color: var(--n500); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+/* building */
+.build { max-width: 440px; margin: 0 auto; padding: 64px 24px; text-align: center; }
+.build h2 { font-size: 20px; margin: 14px 0 6px; font-weight: 600; letter-spacing: -.02em; }
+.build p { color: var(--n500); margin: 0 0 22px; }
+.mas { width: 64px; height: 64px; margin: 0 auto; border-radius: 18px; background: var(--gs); display: grid; place-items: center; font-size: 30px; color: var(--g); }
+.segs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 14px; }
+.segs i { height: 4px; border-radius: 2px; background: var(--n200); transition: background .3s; } .segs i.on { background: var(--g); }
+.steps { text-align: left; background: #fff; border-radius: 14px; box-shadow: var(--sh1); padding: 6px; }
+.steps div { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: 8px; color: var(--n400); font-weight: 500; }
+.steps .ck { width: 18px; height: 18px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--n300); flex-shrink: 0; display: grid; place-items: center; }
+.steps .done { color: var(--n700); } .steps .done .ck { background: var(--n900); box-shadow: none; color: #fff; font-size: 11px; }
+.steps .now { background: var(--n50); color: var(--n900); } .steps .now .ck { box-shadow: none; border: 2px solid var(--n200); border-top-color: var(--g); animation: spin .8s linear infinite; }
+.steps small { margin-left: auto; font-weight: 400; color: var(--n400); font-size: 12px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* editor */
+.ed { display: grid; grid-template-columns: 340px 1fr; height: 100%; }
+.chat { border-right: 1px solid var(--n200); background: var(--n50); display: flex; flex-direction: column; min-height: 0; }
+.chat .h { height: 52px; display: flex; align-items: center; gap: 8px; padding: 0 14px; border-bottom: 1px solid var(--n200); background: #fff; font-weight: 600; flex-shrink: 0; }
+.chat .h i { color: var(--n500); }
+.log { flex: 1; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.bm { line-height: 1.6; color: var(--n800); }
+.used { background: #fff; border-radius: 12px; box-shadow: var(--sh1); padding: 10px 12px; font-size: 13px; color: var(--n600); display: grid; gap: 6px; }
+.used div { display: flex; gap: 8px; align-items: baseline; } .used b { color: var(--n900); font-weight: 500; min-width: 78px; }
+.um { align-self: flex-end; max-width: 85%; background: var(--n200); padding: 8px 12px; border-radius: 14px 14px 4px 14px; }
+.comp { padding: 12px; } .comp .in { background: #fff; border-radius: 14px; box-shadow: var(--sh1); padding: 10px 10px 10px 12px; display: flex; align-items: flex-end; gap: 8px; }
+.comp textarea { flex: 1; border: 0; outline: none; resize: none; height: 42px; font: inherit; }
+.send { width: 32px; height: 32px; border-radius: 9px; background: var(--g); color: #fff; display: grid; place-items: center; flex-shrink: 0; }
+.pv { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--n100); }
+.tabs { height: 52px; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: #fff; border-bottom: 1px solid var(--n200); flex-shrink: 0; }
+.tabs .t { font-weight: 500; color: var(--n900); padding: 0 6px; height: 52px; display: flex; align-items: center; box-shadow: inset 0 -2px 0 var(--n900); }
+.tabs .t.o { color: var(--n500); box-shadow: none; }
+.url { flex: 1; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 4px; border-radius: 9px; background: var(--n100); color: var(--n500); font-size: 12.5px; min-width: 0; }
+.url .st { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px; border-radius: 6px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.08); font-weight: 600; font-size: 11.5px; color: var(--n700); white-space: nowrap; }
+.url .st i { width: 6px; height: 6px; border-radius: 50%; background: var(--n400); } .url .st.live i { background: var(--g); }
+.url b { color: var(--n900); font-weight: 500; }
+.view { flex: 1; overflow: auto; }
+.view .site { zoom: var(--z, .7); }
+/* publish dialog */
+.scrim { position: fixed; inset: 0; background: rgba(23,23,23,.3); display: grid; place-items: center; animation: f .15s; } @keyframes f { from { opacity: 0; } }
+.dlg { width: 440px; background: #fff; border-radius: 16px; box-shadow: 0 24px 60px -12px rgba(0,0,0,.3); padding: 22px; }
+.dlg h3 { margin: 0 0 4px; font-size: 18px; font-weight: 600; } .dlg p { margin: 0 0 16px; color: var(--n500); }
+.slug { display: flex; align-items: center; height: 42px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--n200); padding: 0 12px; color: var(--n400); }
+.slug b { color: var(--n900); font-weight: 500; }
+.ok { font-size: 12.5px; color: var(--n600); margin: 8px 0 18px; display: flex; gap: 6px; align-items: center; } .ok i { color: var(--g); }
+.acts { display: flex; justify-content: flex-end; gap: 8px; }
+${siteCSS}
+.site { font-family: var(--font); }
+</style></head><body><div class="stage" id="app"></div>
+<script>
+const KIND0 = ${JSON.stringify(kind)}, STAGE0 = ${JSON.stringify(stage)}, DECK = ${JSON.stringify(DECK)};
+const SITE = \`${site}\`;
+const $ = (s) => document.querySelector(s);
+const host = (m) => parent.postMessage(m, '*');
+let kind = KIND0 || 'page', step = 0, timer;
+const STEPS = [['Reading your ' + DECK.slides.length + ' slides', 'Title to Pre-order'], ['Picking photos and the price', DECK.photos + ' photos, $249'], ['Writing the page', 'Hero, features, pricing, reviews'], ['Adding pre-orders', 'Form and confirmation email'], ['Checking it on a phone', '']];
+function start() {
+  const page = kind === 'page';
+  $('#app').innerHTML = \`<div class="start">
+    <span class="eyeb"><i class="ph-fill ph-presentation"></i>From your deck · \${DECK.title}</span>
+    <h1>What should we build from it?</h1><p class="lede">We read your slides, photos and brand, then build it. You can change anything before it goes live.</p>
+    <div class="seg" role="radiogroup"><button role="radio" class="\${page ? 'on' : ''}" onclick="kind='page';start()"><i class="ph ph-globe-simple"></i>Landing page</button><button role="radio" class="\${page ? '' : 'on'}" onclick="kind='app';start()"><i class="ph ph-app-window"></i>App</button></div>
+    <div class="box"><textarea aria-label="What it should do">\${page ? 'A landing page that sells Orbit and takes pre-orders for the March launch.' : 'A product finder app that asks about the cat and the room, then suggests an Orbit set to pre-order.'}</textarea>
+      <div class="from"><div class="l"><span>Using from your deck</span><span>Untick anything to leave out</span></div>
+        <div class="chips">\${DECK.slides.map((n) => \`<label class="chip"><input type="checkbox" checked onchange="this.parentElement.classList.toggle('off',!this.checked)">\${n}</label>\`).join('')}
+        <span class="chip"><i class="ph ph-images"></i>\${DECK.photos} photos</span><span class="chip"><i class="ph ph-palette"></i>\${DECK.brand} brand kit</span></div></div></div>
+    <div class="row"><span class="note"><i class="ph ph-coins"></i>About \${page ? 40 : 60} credits from your presentations.ai plan</span><button class="btn btn-p" onclick="build()">Build the \${page ? 'page' : 'app'}<i class="ph-bold ph-arrow-right"></i></button></div>
+  </div>\`;
+}
+function build() {
+  step = 0; paintBuild(); clearInterval(timer);
+  timer = setInterval(() => { step++; if (step >= STEPS.length) { clearInterval(timer); return setTimeout(editor, 500); } paintSteps(); }, 1100);
+}
+function paintBuild() {
+  $('#app').innerHTML = \`<div class="build"><div class="mas"><i class="ph-fill ph-sparkle"></i></div><h2>Building Orbit's \${kind === 'page' ? 'landing page' : 'app'}</h2><p>About a minute. You can close this and keep working on your deck.</p>
+    <div class="segs" id="segs"></div><div class="steps" id="steps"></div></div>\`; paintSteps();
+}
+function paintSteps() {
+  const s = $('#steps'); if (!s) return;
+  $('#segs').innerHTML = STEPS.map((_, i) => \`<i class="\${i <= step ? 'on' : ''}"></i>\`).join('');
+  s.innerHTML = STEPS.map(([t, d], i) => \`<div class="\${i < step ? 'done' : i === step ? 'now' : ''}"><span class="ck">\${i < step ? '<i class="ph-bold ph-check"></i>' : ''}</span>\${t}<small>\${d}</small></div>\`).join('');
+  host({ type: 'progress', step, of: STEPS.length });
+}
+let live = false;
+function editor() {
+  host({ type: 'built' });
+  $('#app').innerHTML = \`<div class="ed">
+    <aside class="chat"><div class="h"><i class="ph ph-pencil-simple-line"></i>Make changes</div>
+      <div class="log" id="log"><div class="bm">Orbit's landing page is ready. Here's where each part came from:</div>
+        <div class="used"><div><b>Hero</b>Slide 1, Title</div><div><b>Features</b>Slide 4, Features</div><div><b>Pricing</b>Slide 5, $249 starter set</div><div><b>Review</b>Slide 6, Dana in Portland</div><div><b>Button</b>Slide 7, Pre-order now</div></div>
+        <div class="bm">Tell me what to change, or publish it when you're happy.</div></div>
+      <div class="comp"><div class="in"><textarea id="cin" placeholder="What should change?" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();say()}"></textarea><button class="send" aria-label="Send" onclick="say()"><i class="ph-bold ph-arrow-up"></i></button></div></div></aside>
+    <section class="pv"><div class="tabs"><span class="t">Page</span><span class="t o">Responses</span><span class="t o">Settings</span>
+      <span class="url"><span class="st \${live ? 'live' : ''}" id="st"><i></i>\${live ? 'Live' : 'Draft'}</span><b>orbit</b>.perchandpaw.site</span>
+      <button class="btn btn-p" onclick="pub()"><i class="ph ph-globe-simple"></i>Publish</button></div>
+      <div class="view" id="view">\${SITE}</div></section></div>\`;
+  const v = $('#view'); const fit = () => v.style.setProperty('--z', Math.min(1, (v.clientWidth - 0) / 1200)); fit(); addEventListener('resize', fit);
+}
+function say() { const i = $('#cin'), t = i.value.trim(); if (!t) return; i.value = ''; const l = $('#log');
+  l.insertAdjacentHTML('beforeend', \`<div class="um">\${t.replace(/</g, '&lt;')}</div>\`); setTimeout(() => { l.insertAdjacentHTML('beforeend', '<div class="bm">Done. It\\'s on the page now.</div>'); l.scrollTop = l.scrollHeight; }, 900); l.scrollTop = l.scrollHeight; }
+function pub() {
+  document.body.insertAdjacentHTML('beforeend', \`<div class="scrim" id="scrim"><div class="dlg"><h3>Publish Orbit's page</h3><p>Anyone with the link can see it and pre-order.</p>
+    <div class="slug">https://<b>orbit.perchandpaw.site</b></div><div class="ok"><i class="ph-fill ph-check-circle"></i>Available. Publishing and hosting are free.</div>
+    <div class="acts"><button class="btn btn-l" onclick="$('#scrim').remove()">Cancel</button><button class="btn btn-p" onclick="done()">Publish</button></div></div></div>\`);
+}
+function done() { $('#scrim').remove(); live = true; $('#st').classList.add('live'); $('#st').innerHTML = '<i></i>Live'; host({ type: 'published', url: 'orbit.perchandpaw.site' }); }
+if (STAGE0 === 'building') build(); else if (STAGE0 === 'editor') editor(); else start();
+<\/script></body></html>`;
+}
+let sheetKind = 'page';
+function openBuild(_, kind = 'page', stage = 'start') {
+  hideNudge(); $('#exportMenu').hidden = true; sheetKind = kind;
+  const d = document.createElement('div'); d.className = 'bsheet'; d.id = 'bsheet';
+  d.innerHTML = `<div class="panel" role="dialog" aria-modal="true" aria-label="Build from this deck">
+    <header class="bh"><span class="dthumb">${slide(SLIDES[0])}</span>
+      <span class="crumbs"><b>${DECK.title}</b><i class="ph-bold ph-caret-right"></i><span id="bkind">${kind === 'app' ? 'App' : 'Landing page'}</span></span>
+      <span class="sp"></span>
+      <span class="cred"><i class="ph ph-coins"></i>${DECK.credits.toLocaleString()} credits</span>
+      <span class="powered"><span class="pd"></span>Built with <b>Personaas</b></span>
+      <button class="icon-btn" aria-label="Close" id="bclose"><i class="ph ph-x"></i></button></header>
+    <div class="frame"><iframe title="Personaas, building from Orbit launch pitch" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>
+      <div class="loading" id="bload"><div><span class="sp2"></span>Opening Personaas…</div></div></div></div>`;
+  document.body.appendChild(d);
+  const f = d.querySelector('iframe');
+  f.addEventListener('load', () => { const l = $('#bload'); if (l) { l.style.opacity = 0; setTimeout(() => l.remove(), 250); } });
+  setTimeout(() => { f.srcdoc = embedDoc(kind, stage); }, 450);
+  $('#bclose').onclick = closeBuild;
+  d.addEventListener('click', (e) => { if (e.target === d) closeBuild(); });
+}
+let building = false;
+function closeBuild() {
+  const d = $('#bsheet'); if (!d) return; d.remove();
+  if (building) toast("Still building Orbit's page. We'll let you know when it's ready.", null, null);
+}
+addEventListener('message', (e) => {
+  const m = e.data || {};
+  if (m.type === 'progress') building = true;
+  if (m.type === 'built') building = false;
+  if (m.type === 'published') { building = false; setTimeout(() => { $('#bsheet')?.remove(); showLive(m.url); toast(`Orbit's page is live at ${m.url}`, null, 'Open', false, () => {}); }, 1100); }
+});
+function showLive(url) { $('#liveSlot').innerHTML = `<a class="livechip" href="#" onclick="event.preventDefault();openBuild(null,'page','editor')"><span class="ld"></span>Website live<i class="ph ph-arrow-up-right" style="font-size:12px"></i></a>`; }
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('#bsheet')) closeBuild(); });
+
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('#exportMenu').hidden = true; });
+
+/* ── dashboard ── */
+const CHROME = (url) => `<div class="chrome"><span class="lights"><i></i><i></i><i></i></span><span class="nav-ar"><i class="ph-bold ph-caret-left"></i><i class="ph-bold ph-caret-right"></i></span><span class="addr"><i class="ph-fill ph-lock-simple"></i>${url}</span><span class="nav-ar" style="visibility:hidden"><i class="ph-bold ph-caret-left"></i><i class="ph-bold ph-caret-right"></i></span></div>`;
+const URL_ = 'orbit.perchandpaw.site';
+function renderDash(mode) {
+  // 1 · banner: one wide card between the shortcuts and Recent
+  $('#sidePromo').innerHTML = mode === 'banner' ? `<div class="spromo">
+      <button class="x" data-dismiss aria-label="Not now"><i class="ph-bold ph-x"></i></button>
+      <div class="art"><div class="deckbk">${slide(SLIDES[0])}</div>
+        <div class="browser">${CHROME(URL_)}<div class="viewport"><div class="scrollpage"><div class="mini" data-mini="180"></div></div></div></div></div>
+      <div class="bd"><div class="tagrow"><span class="new-tag">NEW</span></div>
+        <b>Turn your Orbit pitch into a website</b>
+        <button class="go" data-offer>Build the website<i class="ph-bold ph-arrow-right"></i></button></div></div>` : '';
+  $('#dbanner').innerHTML = false ? `<section class="sbanner" aria-labelledby="sbTitle">
+      <div class="art"><div class="browser">${CHROME(URL_)}<div class="mini" data-mini="284"></div></div><div class="deckchip">${slide(SLIDES[0])}</div></div>
+      <div class="copy"><div class="eb"><i class="ph ph-globe-simple"></i>From your deck · Orbit launch pitch</div>
+        <h3 id="sbTitle">Orbit is ready for its own landing page</h3>
+        <p>Your pitch already has the story, the photos and the price. We turn it into a page that takes pre-orders.</p>
+        <div class="acts"><button class="btn btn-primary btn-sm" data-offer>Build the page</button><button class="btn btn-ghost btn-sm" data-dismiss>Not now</button></div></div>
+      <button class="icon-btn x" data-dismiss aria-label="Don't suggest for this deck"><i class="ph ph-x"></i></button></section>` : '';
+
+  const deck = { t: 'Orbit launch pitch', m: 'Edited 1 hour ago', s: SLIDES[0] };
+  // Every thumbnail is that deck's cover slide, all in the Perch & Paw brand: cream and deep brown,
+  // Fraunces headlines, the amber kicker, the paw logo. Layouts vary; only some use a photo.
+  const INK = '#2a1d0c', CREAM = '#f3ece2', AMBER = '#c98a4b';
+  const BYD = `<div class="by" style="color:${CREAM}"><i class="ph-fill ph-paw-print"></i>PERCH &amp; PAW</div>`;
+  const others = [
+    { t: 'Retail partner pitch: modular cat furniture', m: 'Edited 5 days ago', s: { bg: INK, html: `${BYD}
+        <span style="position:absolute;right:-10cqw;top:-14cqw;width:52cqw;height:52cqw;border-radius:50%;border:9cqw solid ${AMBER}"></span>
+        <div class="tx" style="left:6cqw;bottom:8cqw;width:56cqw;color:${CREAM}"><div class="k" style="color:#e6b98a">Retail partners · 2027</div><div class="h" style="font-size:5.6cqw">Modular cat furniture for your stores</div><div class="p">Partner pitch · wholesale pricing inside</div></div>` } },
+    { t: 'Holiday campaign recap', m: 'Edited 1 week ago', s: { bg: CREAM, html: `${BY}
+        <div style="position:absolute;right:6cqw;top:9cqw;text-align:right;color:${INK}"><b style="display:block;font-family:Fraunces,Georgia,serif;font-weight:600;font-size:9cqw;line-height:1">$184k</b><span style="font-size:1.8cqw;opacity:.7">early-access sales</span></div>
+        <div style="position:absolute;right:6cqw;bottom:8cqw;width:40cqw;height:16cqw;display:flex;align-items:flex-end;gap:1.2cqw">${[30,36,33,41,38,46,58,92].map((h, i) => `<i style="flex:1;height:${h}%;border-radius:.5cqw .5cqw 0 0;background:${i > 5 ? INK : AMBER};opacity:${i > 5 ? 1 : .45}"></i>`).join('')}</div>
+        <div class="tx" style="left:6cqw;bottom:8cqw;width:42cqw"><div class="k">Holiday 2026</div><div class="h" style="font-size:5.6cqw">Campaign recap</div><div class="p">Black Friday to Cyber Monday</div></div>` } },
+    { t: 'Q1 2027 marketing plan', m: 'Edited 2 weeks ago', s: { bg: CREAM, html: `${BY}
+        <div style="position:absolute;left:6cqw;right:40cqw;top:13cqw;display:grid;grid-template-columns:repeat(3,1fr);gap:1.6cqw;font-size:1.6cqw;font-weight:700;letter-spacing:.12em;color:${INK}">
+          <div style="border-top:.6cqw solid ${INK};padding-top:1.2cqw">JAN</div><div style="border-top:.6cqw solid ${AMBER};padding-top:1.2cqw">FEB</div><div style="border-top:.6cqw solid ${INK};opacity:.35;padding-top:1.2cqw">MAR</div></div>
+        <div class="tx" style="left:6cqw;bottom:8cqw;width:62cqw"><div class="k">Marketing plan</div><div class="h" style="font-size:6.2cqw">Q1 2027: goals, budget and launches</div><div class="p">January to March 2027</div></div>` } },
+    { t: 'Brand guidelines 2026', m: 'Edited 3 weeks ago', s: { bg: '#fffaf3', html: `${BY}
+        <div style="position:absolute;right:6cqw;top:12cqw;display:grid;grid-template-columns:repeat(2,9cqw);gap:1.4cqw">${[INK, AMBER, '#f08a24', CREAM].map((c) => `<span style="height:9cqw;border-radius:1cqw;background:${c};box-shadow:inset 0 0 0 1px rgba(42,29,12,.1)"></span>`).join('')}</div>
+        <div class="tx" style="left:6cqw;bottom:8cqw;width:56cqw"><div class="k">Brand</div><div class="h" style="font-size:6.4cqw">Brand guidelines 2026</div><div class="p">Logo, colour, type and photography</div></div>` } },
+  ];
+  const plain = (c) => `<article class="card"><div class="cv">${slide(c.s)}</div><div class="cb"><div><div class="ct">${c.t}</div><div class="cm">${c.m}</div></div><i class="ph ph-dots-three more"></i></div></article>`;
+
+  let first = plain(deck);
+
+  $('#dgrid').innerHTML = first + others.map(plain).join('');
+  mountMinis($('#dash'));
+  $('#dash').querySelectorAll('[data-offer]').forEach((b) => b.addEventListener('click', (e) => { if (e.target.closest('[data-dismiss]')) return; openBuild('choose'); }));
+  $('#dash').querySelectorAll('[data-dismiss]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation(); const box = b.closest('.spromo, .sbanner, .card'); box.style.transition = 'opacity .2s'; box.style.opacity = 0;
+    setTimeout(() => renderDash('none'), 200); toast("Got it. You can still build it from the deck's Export menu.", null, null);
+  }));
+}
+
+/* proto controls: hide with the × or the H key; remembered per browser */
+function setProto(hide) {
+  $('.proto').hidden = hide; $('#protoShow').hidden = !hide;
+  const el = hide ? $('#protoShow') : $('.proto');
+  if (el.style.left) { const x = parseFloat(el.style.left), w = el.offsetWidth; if (x + w > innerWidth - 8) el.style.left = Math.max(8, innerWidth - w - 8) + 'px'; }
+  try { localStorage.setItem('deckToSiteProtoHidden', hide ? '1' : ''); } catch (e) {}
+}
+$('#protoHide').onclick = () => setProto(true);
+$('#protoShow').onclick = () => setProto(false);
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'h' || e.key === 'H') && !e.metaKey && !e.ctrlKey && !e.altKey && !/input|textarea|select/i.test(e.target.tagName)) setProto(!$('.proto').hidden);
+});
+try { if (localStorage.getItem('deckToSiteProtoHidden')) setProto(true); } catch (e) {}
+
+/* proto controls are draggable, open or collapsed; both share one remembered position.
+   A press that moves more than 4px is a drag and doesn't click the link or button under it. */
+(function dragProto() {
+  const els = [$('.proto'), $('#protoShow')];
+  const KEY = 'deckToSiteProtoPos';
+  const place = (x, y) => els.forEach((el) => {
+    const w = el.offsetWidth || 32, h = el.offsetHeight || 32;
+    el.style.left = Math.max(8, Math.min(innerWidth - w - 8, x)) + 'px';
+    el.style.top = Math.max(8, Math.min(innerHeight - h - 8, y)) + 'px';
+    el.style.bottom = 'auto'; el.style.right = 'auto';
+  });
+  try { const p = JSON.parse(localStorage.getItem(KEY) || 'null'); if (p) requestAnimationFrame(() => place(p.x, p.y)); } catch (e) {}
+  els.forEach((el) => {
+    let sx, sy, ox, oy, moved = false, down = false;
+    // Follow the pointer on the window, so a quick drag that leaves the control still moves it.
+    const move = (e) => {
+      if (!down) return;
+      const dx = e.clientX - sx, dy = e.clientY - sy;
+      if (!moved && Math.hypot(dx, dy) < 4) return;
+      if (!moved) { moved = true; el.classList.add('dragging'); }
+      e.preventDefault(); place(ox + dx, oy + dy);
+    };
+    const up = () => {
+      if (!down) return; down = false; el.classList.remove('dragging');
+      removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      if (moved) { const r = el.getBoundingClientRect(); try { localStorage.setItem(KEY, JSON.stringify({ x: r.left, y: r.top })); } catch (e) {} }
+    };
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      const r = el.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; ox = r.left; oy = r.top; moved = false; down = true;
+      addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+    });
+    el.addEventListener('click', (e) => { if (moved) { e.preventDefault(); e.stopPropagation(); moved = false; } }, true);
+  });
+  addEventListener('resize', () => { const r = els[0].hidden ? els[1].getBoundingClientRect() : els[0].getBoundingClientRect(); if (els[0].style.left) place(r.left, r.top); });
+})();
+
+/* ── states ── */
+const q = new URLSearchParams(location.search);
+const screen = q.get('screen') || 'editor', state = q.get('state') || 'nudge';
+document.querySelectorAll('.proto a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === `?screen=${screen}&state=${state}`));
+if (screen === 'dash') { $('#editor').hidden = true; $('#dash').hidden = false; renderDash('banner'); }
+else if (screen === 'build') setTimeout(() => openBuild(null, 'page', state), 200);
+else if (state === 'live') showLive('orbit.perchandpaw.site');
+else {
+  if (state === 'nudge') setTimeout(showNudge, 900);     // e.g. first open after generation
+  if (state === 'menu') setTimeout(() => { $('#exportMenu').hidden = false; placeMenu(); }, 300);
+}
+window.addEventListener('resize', () => { if (!$('#exportMenu').hidden) placeMenu(); });
+</script>
+</body>
+</html>
