@@ -360,6 +360,25 @@
   .livechip .ld { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 3px rgba(0,153,81,.18); }
   .livechip:hover { background: #cdeed6; }
 
+
+  .bcard { position: fixed; right: 16px; bottom: 16px; z-index: 50; width: 340px; padding: 14px; border-radius: var(--r12); background: #fff; box-shadow: var(--dialog); border: 1px solid var(--line); }
+  .bcard.in { animation: fadeUp .28s var(--std) both; }
+  .bcard .x { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border: 0; border-radius: 6px; background: none; color: var(--t2); display: grid; place-items: center; }
+  .bcard .x:hover { background: var(--bg-2); color: var(--t); }
+  .bc-h { display: flex; gap: 10px; padding-right: 24px; }
+  .bc-h b { display: block; font-size: 14px; font-weight: 600; line-height: 20px; }
+  .bc-h small { display: block; font-size: 12.5px; line-height: 17px; color: var(--t2); margin-top: 2px; }
+  .bc-ic { width: 32px; height: 32px; border-radius: 8px; background: var(--brand-inv); display: grid; place-items: center; flex-shrink: 0; }
+  .bc-ic.ok { background: var(--ok-inv); color: var(--ok); }
+  .bc-ic .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #cfe8ff; border-top-color: var(--brand); animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .bc-bar { height: 4px; border-radius: 2px; background: var(--bg-2); margin: 14px 0 8px; overflow: hidden; }
+  .bc-bar i { display: block; height: 100%; background: var(--brand); border-radius: 2px; transition: width .6s var(--std); }
+  .bc-step { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--t); }
+  .bc-step small { color: var(--t2); }
+  .bc-pv { margin: 12px 0 12px; border-radius: 8px; overflow: hidden; background: linear-gradient(180deg, #f7f3ec, #efe7da); padding: 10px 10px 0; height: 132px; }
+  .bc-pv .browser { border-radius: 6px 6px 0 0; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.08); height: 100%; }
+  .bc-go { width: 100%; }
   /* v3 */
   .nudge .tpl { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: var(--t-brand); background: var(--brand-inv); padding: 2px 8px; border-radius: 4px; margin-bottom: 8px; }
   .menu .fit { white-space: nowrap; font-size: 10.5px; font-weight: 600; color: #0b6b3a; background: var(--ok-inv); padding: 1px 6px; border-radius: 4px; }
@@ -500,7 +519,7 @@
 
 <nav class="proto" aria-label="Prototype states"><b>1 Entry points</b>
   <a href="?screen=editor&state=nudge">Nudge</a><a href="?screen=editor&state=menu">Export menu</a><a href="?screen=dash&state=banner">Dashboard card</a>
-  <span class="sep"></span><b>2 Build</b><a href="?screen=build&state=building">Building</a><a href="?screen=build&state=editor">Edit and publish</a>
+  <span class="sep"></span><b>2 Build</b><a href="?screen=editor&state=building">Building</a><a href="?screen=build&state=editor">Edit and publish</a>
   <span class="sep"></span><b>3 Where it lives</b><a href="?screen=editor&state=draft">Deck, draft</a><a href="?screen=editor&state=live">Deck, live</a><a href="?screen=dash&state=live">Dashboard</a>
   <span class="sep"></span><button class="proto-hide" id="protoHide" aria-label="Hide prototype controls" title="Hide (press H)"><i class="ph-bold ph-x"></i></button>
 </nav>
@@ -842,7 +861,9 @@ if (STAGE0 === 'editor') editor(); else build();
 let from = 'deck';
 function openBuild(_, kind = 'page', stage, src) {
   hideNudge(); $('#exportMenu').hidden = true;
-  if (!stage) stage = site === 'none' ? 'building' : site === 'building' ? 'building' : 'editor';
+  /* building takes a couple of minutes, so it never blocks: it runs in a card in the corner, and the full-screen view opens only to edit */
+  if (!stage) { if (site === 'none') return startBuild(); if (site === 'building') return showBuildCard(); stage = 'editor'; }
+  $('#bcard')?.remove();
   from = src || ($('#dash').hidden ? 'deck' : 'dash');
   if (stage === 'building' && site === 'none') setSite('building');
   const d = document.createElement('div'); d.className = 'bsheet'; d.id = 'bsheet';
@@ -860,6 +881,36 @@ function openBuild(_, kind = 'page', stage, src) {
   f.addEventListener('load', () => { const l = $('#bload'); if (l) { l.style.opacity = 0; setTimeout(() => l.remove(), 250); } });
   setTimeout(() => { f.srcdoc = embedDoc(kind, stage, site === 'none' || site === 'building' ? 'draft' : site); }, 450);
   $('#bback').onclick = closeBuild;
+}
+
+/* ── the build card: bottom right, where the nudge was. Shows progress, then turns into "Open website" ── */
+const BSTEPS = [['Reading your 7 slides', 'Profile to Get samples'], ['Picking photos and numbers', '3 photos, 2.4 million boxes'], ['Writing the website', 'Home, products, capacity, case study'], ['Adding the samples form', 'Replies go to sales@brightline.in'], ['Checking it on a phone', '']];
+let bstep = 0, btimer = null, bcardHidden = false;
+function startBuild() {
+  setSite('building'); bstep = 0; bcardHidden = false; showBuildCard(true);
+  clearInterval(btimer);
+  btimer = setInterval(() => {
+    bstep++;
+    if (bstep >= BSTEPS.length) { clearInterval(btimer); setSite('draft'); if (bcardHidden) toast("Brightline's website is ready", null, 'Open', false, () => openBuild()); }
+    paintBuildCard();
+  }, 1700);
+}
+function showBuildCard(fresh) {
+  bcardHidden = false;
+  if (!$('#bcard')) { const c = document.createElement('div'); c.className = 'bcard' + (fresh ? ' in' : ''); c.id = 'bcard'; c.setAttribute('role', 'status'); document.body.appendChild(c); }
+  paintBuildCard();
+}
+function paintBuildCard() {
+  const c = $('#bcard'); if (!c) return;
+  const ready = site !== 'building';
+  c.innerHTML = `<button class="x" aria-label="Hide" onclick="bcardHidden=true;this.parentElement.remove()"><i class="ph ph-x"></i></button>
+    <div class="bc-h"><span class="bc-ic ${ready ? 'ok' : ''}">${ready ? '<i class="ph-bold ph-check"></i>' : '<span class="spin"></span>'}</span>
+      <div><b>${ready ? "Brightline's website is ready" : "Building Brightline's website"}</b><small>${ready ? 'A draft, from your company profile. Nobody can see it until you publish.' : 'Company profile site template · about 2 minutes. Keep working, we’ll tell you here.'}</small></div></div>
+    ${ready ? `<div class="bc-pv"><div class="browser">${CHROME(SITE_URL)}<div class="mini" data-mini="300"></div></div></div>
+      <button class="btn btn-primary bc-go" onclick="openBuild()">Open website<i class="ph-bold ph-arrow-right"></i></button>`
+    : `<div class="bc-bar"><i style="width:${Math.round((bstep + .5) / BSTEPS.length * 100)}%"></i></div>
+      <div class="bc-step"><span>${BSTEPS[Math.min(bstep, BSTEPS.length - 1)][0]}</span><small>Step ${Math.min(bstep + 1, BSTEPS.length)} of ${BSTEPS.length}</small></div>`}`;
+  mountMinis(c);
 }
 let bt;
 function closeBuild() {
@@ -1023,14 +1074,16 @@ try { if (localStorage.getItem('deckToSiteProtoHidden')) setProto(true); } catch
 const q = new URLSearchParams(location.search);
 const screen = q.get('screen') || 'editor', state = q.get('state') || 'nudge';
 document.querySelectorAll('.proto a').forEach((a) => a.classList.toggle('on', a.getAttribute('href') === `?screen=${screen}&state=${state}`));
-if (['nudge', 'menu', 'banner'].includes(state)) setSite('none');
+if (['nudge', 'menu', 'banner', 'building'].includes(state)) setSite('none');
 if (state === 'draft') setSite('draft');
 if (state === 'live') setSite('live');
 if (screen === 'build') { if (state === 'building') setSite('none'); else if (site === 'none' || site === 'building') setSite('draft'); }
+if (site === 'building') setSite('draft');
 paintWhere();
 if (screen === 'dash') { $('#editor').hidden = true; $('#dash').hidden = false; renderDash(state === 'banner' ? 'banner' : 'live'); }
 else if (screen === 'build') setTimeout(() => openBuild(null, 'page', state), 200);
 else if (state === 'draft' || state === 'live') {}
+else if (state === 'building') setTimeout(startBuild, 500);
 else {
   if (state === 'nudge') setTimeout(showNudge, 900);     // e.g. first open after generation
   if (state === 'menu') setTimeout(() => { $('#exportMenu').hidden = false; placeMenu(); }, 300);
