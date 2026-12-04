@@ -2,7 +2,7 @@
 <!-- exploration · mudita · deck-to-site v4 · 4 Dec 2026 · forked from deck-to-site-v3.html
      v4 changes one thing: the build takes 5 to 10 seconds, not minutes, so there is no corner card. Every entry point opens
      Mitra full screen straight away, and the website builds inside the editor itself: the chat lists what it's doing
-     while the preview fills in from the top. Everything after that (edit, publish, dashboard) is as in v3.
+     while the preview shows an empty state; the website appears once it's built. Everything after that (edit, publish, dashboard) is as in v3.
      v3 notes below.
      The whole journey for one template, Company profile site (from the 1 Dec 2026 template list: company profile site,
      proposal page, monthly report page are the office-team templates). A company profile deck → entry points (editor nudge
@@ -768,13 +768,22 @@ ${siteCSS}
 [hidden] { display: none !important; }
 /* v4: building inside the editor */
 .wrap { position: relative; }
-.veil { position: absolute; left: 0; right: 0; bottom: 0; background: #fdfaf5; transition: top 1.1s cubic-bezier(.23,1,.32,1), opacity .4s ease; padding: 40px 56px; display: flex; flex-wrap: wrap; gap: 16px 2%; align-content: flex-start; overflow: hidden; z-index: 3; }
-.veil i { height: 22px; border-radius: 8px; background: linear-gradient(90deg, var(--n100) 0%, var(--n150) 40%, var(--n100) 80%) 0 0 / 300% 100%; animation: shim 1.4s linear infinite; }
-.veil br { content: ''; flex-basis: 100%; height: 18px; }
-.veil .edge { position: absolute; left: 0; right: 0; top: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--g) 30%, var(--g) 70%, transparent); box-shadow: 0 0 18px 2px rgba(13,153,255,.45); }
+.veil { position: absolute; inset: 0; z-index: 3; background: var(--n100); display: grid; place-items: center; transition: opacity .45s ease; }
+.veil.out { opacity: 0; }
+.es { display: grid; justify-items: center; gap: 6px; text-align: center; }
+.es strong { font-size: 15px; font-weight: 600; color: var(--n800); margin-top: 18px; }
+.es-now { font-size: 13px; color: var(--n500); min-height: 18px; }
+.es-pg { width: 300px; border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px var(--n200), 0 12px 32px -16px rgb(0 0 0 / .18); overflow: hidden; }
+.es-bar { height: 22px; display: flex; gap: 5px; align-items: center; padding: 0 10px; border-bottom: 1px solid var(--n150); background: var(--n50); }
+.es-bar i { width: 7px; height: 7px; border-radius: 50%; background: var(--n200); }
+.es-body { padding: 18px 18px 20px; display: grid; gap: 10px; }
+.es-body b, .es-row b { display: block; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--n100) 0%, var(--n150) 40%, var(--n100) 80%) 0 0 / 300% 100%; animation: shim 1.4s linear infinite; }
+.es-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 6px; } .es-row b { height: 44px; border-radius: 6px; }
 @keyframes shim { from { background-position: 100% 0; } to { background-position: -50% 0; } }
+@media (prefers-reduced-motion: reduce) { .es-body b, .es-row b { animation: none; } }
 .ed.is-building .tabs .t.o, .ed.is-building .ver, .ed.is-building #openlive, .ed.is-building .bar, .ed.is-building .comp .in { opacity: .45; pointer-events: none; }
 .ed.is-building .view { overflow: hidden; }
+.ed.is-building .bar { display: none; }
 .url .st.bld i { background: var(--g); animation: pulse 1s ease-in-out infinite alternate; } @keyframes pulse { to { opacity: .3; } }
 .bbox { background: #fff; border-radius: 10px; box-shadow: var(--sh1); padding: 12px; display: grid; gap: 10px; }
 .bh2 { display: flex; align-items: center; gap: 8px; font-size: 13.5px; } .bh2 .muted { margin-left: auto; color: var(--n500); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -856,8 +865,7 @@ const $ = (s) => document.querySelector(s);
 const host = (m) => parent.postMessage(m, '*');
 let kind = KIND0 || 'page', step = 0, timer;
 const STEPS = [['Reading your ' + DECK.slides.length + ' slides', 'Company profile to Get samples'], ['Applying your brand kit', 'Brightline colours, logo and fonts'], ['Writing the pages', 'Hero, products, capacity, case study'], ['Adding the samples form', 'Replies go to sales@brightline.in']];
-/* how far down the page is built after each step (the veil's top edge) */
-const REVEAL = [0, 16, 48, 76, 100];
+
 function start() {
   const page = kind === 'page';
   $('#app').innerHTML = \`<div class="start">
@@ -875,18 +883,18 @@ let building = false;
 function build() {
   building = true; step = 0; editor(); clearInterval(timer);
   setTimeout(() => paintBuildSteps(), 60);
-  timer = setInterval(() => { step++; paintBuildSteps(); if (step >= STEPS.length) { clearInterval(timer); setTimeout(finishBuild, 700); } }, 1900);
+  timer = setInterval(() => { step++; paintBuildSteps(); if (step >= STEPS.length) { clearInterval(timer); setTimeout(finishBuild, 600); } }, 2350);
 }
 function paintBuildSteps() {
   const l = $('#bsteps'); if (!l) return;
   l.innerHTML = STEPS.map(([t, d], i) => \`<li class="\${i < step ? 'done' : i === step ? 'now' : ''}"><span class="ck">\${i < step ? '<i class="ph-bold ph-check"></i>' : ''}</span><span><b>\${t}</b><small>\${d}</small></span></li>\`).join('');
-  const v = $('#veil'); if (v) v.style.top = REVEAL[Math.min(step + 1, REVEAL.length - 1)] + '%';
+  const n = $('#esnow'); if (n) n.textContent = step < STEPS.length ? STEPS[step][0] + '…' : 'Putting it together…';
   const c = $('#bcount'); if (c) c.textContent = \`\${Math.min(step + 1, STEPS.length)} of \${STEPS.length}\`;
   host({ type: 'progress', step, of: STEPS.length });
 }
 function finishBuild() {
   building = false;
-  const v = $('#veil'); if (v) { v.style.opacity = 0; setTimeout(() => v.remove(), 400); }
+  const v = $('#veil'); if (v) { v.classList.add('out'); setTimeout(() => v.remove(), 500); }
   $('#ed').classList.remove('is-building');
   $('#cin').disabled = false; $('#cin').placeholder = 'What should change?';
   const st = $('#st'); st.className = 'st'; st.innerHTML = '<i></i>Draft';
@@ -913,7 +921,7 @@ function editor() {
       <div class="log" id="log">\${building ? \`<div class="um">Build a website from my deck, \${DECK.title}</div>
         <div class="bm"><span class="tplb"><i class="ph-fill ph-squares-four"></i>Company profile site template</span></div>
         <div class="bbox"><div class="bh2"><span class="sp3"></span><b>Building your website</b><span class="muted" id="bcount">1 of \${STEPS.length}</span></div><ol class="bsteps" id="bsteps"></ol></div>
-        <div class="bm muted2">Takes a few seconds. You can edit and publish once it's done.</div>\` : STAGE0 === 'editor' && live ? \`<div class="bm">This is Brightline's website, live at \${'brightline.presentations.site'}. Ask for a change, or point at the page with Annotate. Changes stay private until you publish them.</div>\` : \`<div class="bm">Brightline's website is ready. Here's where each part came from:</div>
+        <div class="bm muted2">Takes about 10 seconds. You can edit and publish once it's done.</div>\` : STAGE0 === 'editor' && live ? \`<div class="bm">This is Brightline's website, live at \${'brightline.presentations.site'}. Ask for a change, or point at the page with Annotate. Changes stay private until you publish them.</div>\` : \`<div class="bm">Brightline's website is ready. Here's where each part came from:</div>
         <div class="used"><div><b>Hero</b>Slide 1, Company profile</div><div><b>Products</b>Slide 3, What we make</div><div><b>Capacity</b>Slide 2, In numbers</div><div><b>Case study</b>Slides 5 and 6, Meridian Foods</div><div><b>Form</b>Slide 7, Get samples</div></div>
         <div class="bm">It's saved as a draft on your dashboard. Tell me what to change, or publish it when you're happy.</div>\`}</div>
       <div class="comp"><div class="in"><div class="nchips" id="nchips"></div><textarea id="cin" \${building ? 'disabled' : ''} placeholder="\${building ? 'You can ask for changes in a moment' : 'What should change?'}" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();say()}"></textarea><div class="crow"><span class="cic"><i class="ph ph-paperclip"></i></span><span class="cic"><i class="ph ph-image"></i></span><span style="flex:1"></span><button class="send" aria-label="Send" onclick="say()"><i class="ph-bold ph-arrow-up"></i></button></div></div></div></aside>
@@ -922,7 +930,9 @@ function editor() {
       <span class="url"><span class="st \${building ? 'bld' : STATUS0 === 'edited' ? 'edit' : live ? 'live' : ''}" id="st"><i></i>\${building ? 'Building' : STATUS0 === 'edited' ? 'Unpublished edits' : live ? 'Live' : 'Draft'}</span><span class="u"><b>brightline</b>.presentations.site</span><button class="ib" aria-label="Open the live site" \${live ? '' : 'disabled'} id="openlive"><i class="ph ph-arrow-square-out"></i></button></span>
       <button class="ver" id="ver"><i class="ph ph-clock-counter-clockwise"></i><span id="vn">Version 1</span><i class="ph ph-caret-down" style="font-size:11px"></i></button></div>
       <div class="pane" id="pane" hidden></div>
-      <div style="position:relative;flex:1;min-height:0;display:flex"><div class="view" id="view"><div class="wrap">\${SITE}</div></div>\${building ? \`<div class="veil" id="veil" style="top:0%"><span class="edge"></span>\${[22, 0, 0, 48, 30, 0, 70, 52, 0, 30, 0, 0, 30, 30, 30, 0, 70, 52].map((w) => w ? \`<i style="width:\${w}%"></i>\` : '<br>').join('')}</div>\` : ''}<div class="bar" id="bar"></div></div></section></div>\`;
+      <div style="position:relative;flex:1;min-height:0;display:flex"><div class="view" id="view"><div class="wrap">\${SITE}</div></div>\${building ? \`<div class="veil" id="veil"><div class="es">
+        <div class="es-pg" aria-hidden="true"><div class="es-bar"><i></i><i></i><i></i></div><div class="es-body"><b style="width:38%"></b><b style="width:64%;height:18px"></b><b style="width:52%;height:18px"></b><span class="es-row"><b></b><b></b><b></b></span></div></div>
+        <strong>Your website will appear here</strong><span class="es-now" id="esnow">\${STEPS[0][0]}…</span></div></div>\` : ''}<div class="bar" id="bar"></div></div></section></div>\`;
   paintBar(); wireAnno(); status();
   fit(); addEventListener('resize', fit);
 }
