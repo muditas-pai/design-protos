@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <!-- exploration · mudita · deck-to-site v5 · 7 Dec 2026 · forked from deck-to-site-v4.html
-     v5: the build takes 4 to 5 minutes, so Build opens Mitra in a NEW browser tab. That tab shows the loading state:
+     v5: the build takes 4 to 5 minutes. The loader shows one Hairline figure per step (./hairline/*.js, built with the
+     hairline-detailed skill: slide carousel, swatch fan, loupe on prints, pen plotter, rising columns, sample carton,
+     chat bubbles off a phone, laptop and phone). The engine and figures are bundled into #hl-src and run in the iframe.
+     Also: the build takes 4 to 5 minutes, so Build opens Mitra in a NEW browser tab. That tab shows the loading state:
      a segmented bar (8 steps, the current one filling slowly) says "this is long" without a number, and a
      "Back to your deck" button closes the tab. The deck tab gets a dark pill that follows the build (shared
      through localStorage) and turns into "Open" when it's done. The prototype runs the 8 steps in about 30 seconds.
@@ -590,6 +593,1781 @@
 </nav>
 <button class="proto-show" id="protoShow" aria-label="Show prototype controls" title="Show prototype controls (press H)" hidden><i class="ph ph-sliders-horizontal"></i></button>
 
+<!-- Hairline engine (kernel + detail, unchanged, from the hairline-detailed skill) and the eight loader figures in ./hairline/. Run inside the Mitra iframe. -->
+<script type="text/plain" id="hl-src">
+/* hairline kernel sha256:346b48bdef2cdfafd5343eba01494255cf75f9c078e6fcd1aafc62bab62980a1 */
+/*
+ * HL: everything a figure may call. Read this index; the code under it is the
+ * package's src/core, unchanged, and a figure should not need to read it.
+ *
+ * Every figure is drawn in a 400 × 320 viewBox. World space is x/y on the
+ * ground and z up. Plates are filled with the ground colour and painted back
+ * to front, so a nearer one covers a farther one: append in that order. At
+ * the default camera, Cam(45, 0.5, S), +x runs down to the right and +y down
+ * to the left, so the corner with the largest x and y is nearest the viewer:
+ * append by ascending x + y, from the far corner (smallest x and y) to it.
+ *
+ * Camera
+ *   Cam(azDeg, k, S)                       a camera: azimuth in degrees, k = sin(elevation) (0.5 is the 2:1 view), S = scale
+ *   fit(C, points, cx, cy)                 centres the box of [x, y, z] points on (cx, cy); call it once, before proj
+ *                                          it only centres, it never scales: choose S by trying values, with the most extreme pose in points.
+ *                                          The six figures use S 1.42 to 2.12; the boxes they fit come out 230 to 310 wide and 180 to 245 tall
+ *   proj(C)                                returns P(x, y, z), which gives [sx, sy]
+ *   unproj(C, sx, sy, z)                   the world [x, y] under a screen point, on the plane at height z
+ *   facing(C)                              returns front(sample): whether a ring sample faces the camera
+ * Rounded solids
+ *   rrect(u0, v0, u1, v1, r, n)            a rounded rectangle, as a ring of samples {u, v, nu, nv}
+ *   circ(R, n)                             a circle, as a ring
+ *   rings(x0, y0, x1, y1, r, b)            [ring, inner]: a rounded footprint and its crease ring, inset by b
+ *                                          r, the corner radius, is cut to half the shorter side. b, the crease's inset in world units
+ *                                          (0.6 to 2.2 in the figures), must stay under half the shorter side or the crease turns inside out
+ *   prism(P, front, ring, inner, z0, z1)   {sil, crease}: a solid standing from z0 to z1, as two path strings
+ *   ringAt(P, ring, z)                     the ring's points, projected at height z
+ *   run(ring, keep)                        the one cyclic run of samples that pass keep
+ *   hull(points)                           the convex hull of screen points
+ *   extremes(P, ring)                      [left, right, nearest] samples: where dashed drops fall from
+ *   fillet(points, radii, n)               rounds every vertex of a closed polygon; returns the new points
+ *                                          radii is an array, one radius per vertex, each cut to half its shorter edge; a single number gives NaN.
+ *                                          n is the steps round each corner, default 4: each vertex becomes n + 1 points
+ *   ghost(P, front, ring, z0, depth)       a reflection's path {d, y0, y1}; reflect() draws it for you
+ * Paths and numbers
+ *   poly(points)                           a closed path string
+ *   open(points)                           an open polyline string
+ *   seg(a, b)                              one segment between two screen points [sx, sy], as its own subpath; project world points with P first
+ *   clamp(v, a, b)
+ *   lerp(a, b, t)
+ *   rad(deg)
+ *   r2(n)                                  two decimals
+ * The continuous clock: one spring per moving number
+ *   spring(x, opts)                        at rest on x; write .t to retarget; opts {k, c, m, eps}, default k 100, c 18, m 1
+ *   stepS(sp, dt)                          advances by dt seconds; returns whether it is still moving
+ * The discrete clock: a 700ms tween on (.32, .72, 0, 1)
+ *   tween(v, dur)                          at rest on v; dur defaults to 700 (ms)
+ *   tset(tw, to, now, delay)               retargets from where it is, after delay ms: the stagger
+ *                                          the same target again does nothing, so calling it on every pointer move is safe
+ *   tval(tw, now)                          its value at now
+ *   tdone(tw, now)                         whether it has landed
+ *   bezier(x1, y1, x2, y2)                 a CSS cubic-bezier, as a function of progress
+ *   EASE_LIFT                              the lift curve itself
+ *   reducedMotion()                        true when the reader asked for less motion; springs and tweens already land at once
+ *   setReducedMotion(on)                   the loop's business, not a figure's
+ * Drawing
+ *   mk(tag, attrs, parent)                 one svg element: the only way a figure makes a node
+ *   solid(parent)                          {g, sil, cr}: a group holding a silhouette path and a crease path
+ *   put(solid, paths)                      writes prism()'s {sil, crease} into solid()'s {sil, cr}: sil into sil, crease into cr
+ *   flatDot(parent, C, r, cls)             a dot lying on the ground plane; cls is "dot", "dot m" or "dot off"
+ *   place(el, point)                       moves a dot or a circle to [sx, sy]
+ *   reflect(svg, parent, P, front, ring, z0, depth)   a fading mirror under a solid
+ *   fade(svg, y0, y1, a0)                  a vertical fade, as a mask; returns the value for a mask attribute
+ * Life
+ *   register(stage, tick)                  joins the one frame loop; tick(dt in seconds, now in ms) returns true to ask for another frame; gives {wake, unregister}
+ *   pointer(stage, handlers)               {move(point), down(point), leave()}, points in viewBox units; returns its disposer
+ *   disposer()                             {add, on, dispose}: collects tear-down, so destroy is bag.dispose
+ * The bench's business, not a figure's
+ *   css(lightDark)
+ *   inject(root)
+ *   tour(stage, stops, onStop)             an unseen pointer that walks the stops, [x, y] in viewBox units or null to leave, and gives way to a real one; onStop(i) on each arrival; returns {stop}
+ *   LAP                                    the default stops: a diamond around the centre, then a leave
+ *
+ * Classes, on path, polygon, ellipse and line. They are the whole palette; a
+ * figure sets no colour, width or fill of its own.
+ *     (none)   filled with the ground colour, medium stroke
+ *     sil      the silhouette's stroke        hi    the bright stroke: the only highlight
+ *     lo       the dim stroke                 nf    no fill        fo   fill only, no stroke
+ *     dash     a dashed guide
+ *     dot      a bright dot                   dot m   a medium dot     dot off   a dim dot
+ */
+var HL = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // packages/hairline/src/core/kernel.ts
+  var kernel_exports = {};
+  __export(kernel_exports, {
+    Cam: () => Cam,
+    EASE_LIFT: () => EASE_LIFT,
+    LAP: () => LAP,
+    bezier: () => bezier,
+    circ: () => circ,
+    clamp: () => clamp,
+    css: () => css,
+    disposer: () => disposer,
+    extremes: () => extremes,
+    facing: () => facing,
+    fade: () => fade,
+    fillet: () => fillet,
+    fit: () => fit,
+    flatDot: () => flatDot,
+    ghost: () => ghost,
+    hull: () => hull,
+    inject: () => inject,
+    lerp: () => lerp,
+    mk: () => mk,
+    open: () => open,
+    place: () => place,
+    pointer: () => pointer,
+    poly: () => poly,
+    prism: () => prism,
+    proj: () => proj,
+    put: () => put,
+    r2: () => r2,
+    rad: () => rad,
+    reducedMotion: () => reducedMotion,
+    reflect: () => reflect,
+    register: () => register,
+    ringAt: () => ringAt,
+    rings: () => rings,
+    rrect: () => rrect,
+    run: () => run,
+    seg: () => seg,
+    setReducedMotion: () => setReducedMotion,
+    solid: () => solid,
+    spring: () => spring,
+    stepS: () => stepS,
+    tdone: () => tdone,
+    tour: () => tour,
+    tset: () => tset,
+    tval: () => tval,
+    tween: () => tween,
+    unproj: () => unproj
+  });
+
+  // packages/hairline/src/core/iso.ts
+  var clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  var lerp = (a, b, t) => a + (b - a) * t;
+  var rad = (d) => d * Math.PI / 180;
+  var r2 = (n) => Math.round(n * 100) / 100;
+  var poly = (pts) => "M" + pts.map((p) => r2(p[0]) + " " + r2(p[1])).join("L") + "Z";
+  var seg = (a, b) => `M${r2(a[0])} ${r2(a[1])}L${r2(b[0])} ${r2(b[1])}`;
+  var open = (pts) => pts.length < 2 ? "" : "M" + pts.map((p) => r2(p[0]) + " " + r2(p[1])).join("L");
+  var Cam = (azDeg, k, S) => ({ az: rad(azDeg), k, S, ox: 0, oy: 0 });
+  function proj(C) {
+    const c = Math.cos(C.az), s = Math.sin(C.az), zf = Math.sqrt(1 - C.k * C.k);
+    return (x, y, z) => {
+      const X = x * c - y * s, Y = x * s + y * c;
+      return [C.ox + C.S * X, C.oy + C.S * (Y * C.k - z * zf)];
+    };
+  }
+  function unproj(C, sx, sy, z) {
+    const c = Math.cos(C.az), s = Math.sin(C.az), zf = Math.sqrt(1 - C.k * C.k);
+    const X = (sx - C.ox) / C.S, Y = ((sy - C.oy) / C.S + z * zf) / C.k;
+    return [X * c + Y * s, -X * s + Y * c];
+  }
+  function fit(C, pts, cx, cy) {
+    C.ox = 0;
+    C.oy = 0;
+    const P = proj(C);
+    let a = 1e9, b = -1e9, c = 1e9, d = -1e9;
+    for (const p of pts) {
+      const q = P(p[0], p[1], p[2]);
+      a = Math.min(a, q[0]);
+      b = Math.max(b, q[0]);
+      c = Math.min(c, q[1]);
+      d = Math.max(d, q[1]);
+    }
+    C.ox = cx - (a + b) / 2;
+    C.oy = cy - (c + d) / 2;
+  }
+  function rrect(u0, v0, u1, v1, r, n = 4) {
+    r = Math.max(0, Math.min(r, (u1 - u0) / 2, (v1 - v0) / 2));
+    const out = [];
+    for (const [cu, cv, a0] of [[u1 - r, v1 - r, 0], [u0 + r, v1 - r, 90], [u0 + r, v0 + r, 180], [u1 - r, v0 + r, 270]])
+      for (let k = 0; k <= n; k++) {
+        const a = rad(a0 + 90 * k / n), ca = Math.cos(a), sa = Math.sin(a);
+        out.push({ u: cu + r * ca, v: cv + r * sa, nu: ca, nv: sa });
+      }
+    return out;
+  }
+  function circ(R, n = 96) {
+    const out = [];
+    for (let k = 0; k < n; k++) {
+      const a = k / n * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      out.push({ u: R * ca, v: R * sa, nu: ca, nv: sa });
+    }
+    return out;
+  }
+  function hull(input) {
+    const pts = input.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const x = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lo = [], up = [];
+    for (const p of pts) {
+      while (lo.length > 1 && x(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop();
+      lo.push(p);
+    }
+    for (let i = pts.length - 1; i >= 0; i--) {
+      const p = pts[i];
+      while (up.length > 1 && x(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop();
+      up.push(p);
+    }
+    lo.pop();
+    up.pop();
+    return lo.concat(up);
+  }
+  var ringAt = (P, ring, z) => ring.map((q) => P(q.u, q.v, z));
+  var facing = (C) => {
+    const s = Math.sin(C.az), c = Math.cos(C.az);
+    return (q) => q.nu * s + q.nv * c >= -1e-6;
+  };
+  function run(ring, keep) {
+    const n = ring.length;
+    let s = -1;
+    for (let i = 0; i < n; i++) if (keep(ring[i]) && !keep(ring[(i + n - 1) % n])) {
+      s = i;
+      break;
+    }
+    if (s < 0) return keep(ring[0]) ? ring.slice() : [];
+    const out = [];
+    for (let k = 0; k < n && keep(ring[(s + k) % n]); k++) out.push(ring[(s + k) % n]);
+    return out;
+  }
+  function prism(P, front, ring, inner, z0, z1) {
+    return {
+      sil: poly(hull(ringAt(P, ring, z1).concat(ringAt(P, ring, z0)))),
+      crease: inner ? open(ringAt(P, run(inner, front), z1)) : ""
+    };
+  }
+  var rings = (x0, y0, x1, y1, r, b) => [
+    rrect(x0, y0, x1, y1, r),
+    rrect(x0 + b, y0 + b, x1 - b, y1 - b, Math.max(0.3, r - b))
+  ];
+  function extremes(P, ring) {
+    const pr = ring.map((q) => P(q.u, q.v, 0));
+    let a = 0, b = 0, c = 0;
+    pr.forEach((p, k) => {
+      if (p[0] < pr[a][0]) a = k;
+      if (p[0] > pr[b][0]) b = k;
+      if (p[1] > pr[c][1]) c = k;
+    });
+    return [ring[a], ring[b], ring[c]];
+  }
+  function fillet(pts, rs, n = 4) {
+    const m = pts.length, out = [];
+    for (let i = 0; i < m; i++) {
+      const a = pts[(i + m - 1) % m], p = pts[i], b = pts[(i + 1) % m];
+      const la = Math.hypot(a[0] - p[0], a[1] - p[1]), lb = Math.hypot(b[0] - p[0], b[1] - p[1]);
+      const t = Math.min(rs[i], la / 2, lb / 2);
+      const p1 = [p[0] + (a[0] - p[0]) / la * t, p[1] + (a[1] - p[1]) / la * t];
+      const p2 = [p[0] + (b[0] - p[0]) / lb * t, p[1] + (b[1] - p[1]) / lb * t];
+      for (let k = 0; k <= n; k++) {
+        const s = k / n, w = 1 - s;
+        out.push([w * w * p1[0] + 2 * w * s * p[0] + s * s * p2[0], w * w * p1[1] + 2 * w * s * p[1] + s * s * p2[1]]);
+      }
+    }
+    return out;
+  }
+  function ghost(P, front, ring, z0, depth) {
+    const f = run(ring, front), lowP = ringAt(P, f, z0 - depth);
+    return {
+      d: open(lowP) + [f[0], f[f.length - 1]].map((q) => seg(P(q.u, q.v, z0), P(q.u, q.v, z0 - depth))).join(""),
+      y0: Math.min(...ringAt(P, f, z0).map((p) => p[1])),
+      y1: Math.max(...lowP.map((p) => p[1])) + 2
+    };
+  }
+
+  // packages/hairline/src/core/motion.ts
+  var reduced = false;
+  var setReducedMotion = (on) => {
+    reduced = on;
+  };
+  var reducedMotion = () => reduced;
+  function spring(x, o = {}) {
+    return { x, v: 0, t: x, k: o.k ?? 100, c: o.c ?? 18, m: o.m ?? 1, eps: o.eps ?? 0.01 };
+  }
+  function stepS(sp, dt) {
+    if (reduced) {
+      sp.x = sp.t;
+      sp.v = 0;
+      return false;
+    }
+    const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
+    for (let i = 0; i < n; i++) {
+      const a = (-sp.k * (sp.x - sp.t) - sp.c * sp.v) / sp.m;
+      sp.v += a * h;
+      sp.x += sp.v * h;
+    }
+    if (Math.abs(sp.x - sp.t) < sp.eps && Math.abs(sp.v) < sp.eps * 10) {
+      sp.x = sp.t;
+      sp.v = 0;
+      return false;
+    }
+    return true;
+  }
+  function bezier(x1, y1, x2, y2) {
+    const cx = 3 * x1, bx = 3 * (x2 - x1) - cx, ax = 1 - cx - bx;
+    const cy = 3 * y1, by = 3 * (y2 - y1) - cy, ay = 1 - cy - by;
+    const X = (u) => ((ax * u + bx) * u + cx) * u;
+    const Y = (u) => ((ay * u + by) * u + cy) * u;
+    const dX = (u) => (3 * ax * u + 2 * bx) * u + cx;
+    return (t) => {
+      if (t <= 0) return 0;
+      if (t >= 1) return 1;
+      let u = t;
+      for (let i = 0; i < 8; i++) {
+        const e = X(u) - t;
+        if (Math.abs(e) < 1e-5) break;
+        const d = dX(u);
+        if (Math.abs(d) < 1e-6) break;
+        u -= e / d;
+      }
+      if (!(u >= 0 && u <= 1) || Math.abs(X(u) - t) > 1e-4) {
+        let lo = 0, hi = 1;
+        u = t;
+        for (let i = 0; i < 24; i++) {
+          if (X(u) < t) lo = u;
+          else hi = u;
+          u = (lo + hi) / 2;
+        }
+      }
+      return Y(u);
+    };
+  }
+  var EASE_LIFT = bezier(0.32, 0.72, 0, 1);
+  var tween = (v, dur = 700) => ({ from: v, to: v, t0: -1e9, dur });
+  var tval = (tw, now) => {
+    const p = clamp((now - tw.t0) / tw.dur, 0, 1);
+    return tw.from + (tw.to - tw.from) * (reduced ? 1 : EASE_LIFT(p));
+  };
+  var tset = (tw, to, now, delay) => {
+    if (tw.to === to) return;
+    tw.from = tval(tw, now);
+    tw.to = to;
+    tw.t0 = now + delay;
+  };
+  var tdone = (tw, now) => reduced || now >= tw.t0 + tw.dur;
+
+  // packages/hairline/src/core/stage.ts
+  var NS = "http://www.w3.org/2000/svg";
+  function mk(tag, attrs, parent) {
+    const e = document.createElementNS(NS, tag);
+    if (attrs) for (const k in attrs) e.setAttribute(k, String(attrs[k]));
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function solid(parent) {
+    const g = mk("g", {}, parent);
+    return { g, sil: mk("path", { class: "sil" }, g), cr: mk("path", { class: "nf lo" }, g) };
+  }
+  var put = (el, s) => {
+    el.sil.setAttribute("d", s.sil);
+    el.cr.setAttribute("d", s.crease);
+  };
+  var flatDot = (parent, C, r, cls) => mk("ellipse", { rx: r2(r * C.S), ry: r2(r * C.S * C.k), class: cls }, parent);
+  var place = (el, q) => {
+    el.setAttribute("cx", String(r2(q[0])));
+    el.setAttribute("cy", String(r2(q[1])));
+  };
+  var fid = 0;
+  function fade(svg, y0, y1, a0 = 0.7) {
+    const id = "hl-fd" + ++fid, defs = mk("defs", {}, svg);
+    const lg = mk("linearGradient", { id: id + "g", gradientUnits: "userSpaceOnUse", x1: 0, y1: r2(y0), x2: 0, y2: r2(y1) }, defs);
+    mk("stop", { offset: 0, "stop-color": "#fff", "stop-opacity": a0 }, lg);
+    mk("stop", { offset: 1, "stop-color": "#fff", "stop-opacity": 0 }, lg);
+    const m = mk("mask", { id, maskUnits: "userSpaceOnUse", x: 0, y: 0, width: 400, height: 320 }, defs);
+    mk("rect", { x: 0, y: 0, width: 400, height: 320, fill: `url(#${id}g)` }, m);
+    return `url(#${id})`;
+  }
+  function reflect(svg, parent, P, front, ring, z0, depth) {
+    const r = ghost(P, front, ring, z0, depth);
+    const gh = mk("g", { class: "ghost", mask: fade(svg, r.y0, r.y1) }, parent);
+    mk("path", { d: r.d }, gh);
+  }
+  var boards = [];
+  var byStage = /* @__PURE__ */ new Map();
+  var raf = 0;
+  var last = 0;
+  var io = null;
+  var rm = null;
+  function frame() {
+    const now = performance.now();
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1e3));
+    last = now;
+    let any = false;
+    for (const b of boards.slice()) if (b.vis && b.awake) {
+      try {
+        b.awake = !!b.tick(dt, now);
+      } catch (err) {
+        b.awake = false;
+        setTimeout(() => {
+          throw err;
+        });
+      }
+      any = any || b.awake;
+    }
+    raf = any ? requestAnimationFrame(frame) : 0;
+  }
+  function wake(b) {
+    b.awake = true;
+    if (!raf) {
+      last = performance.now();
+      raf = requestAnimationFrame(frame);
+    }
+  }
+  var onMotion = () => {
+    setReducedMotion(!!rm?.matches);
+    boards.forEach(wake);
+  };
+  function start() {
+    if (io) return;
+    io = new IntersectionObserver((es) => {
+      for (const e of es) {
+        const set = byStage.get(e.target);
+        if (!set) continue;
+        for (const b of set) {
+          b.vis = e.isIntersecting;
+          if (b.vis) wake(b);
+        }
+      }
+    }, { rootMargin: "80px" });
+    rm = matchMedia("(prefers-reduced-motion: reduce)");
+    setReducedMotion(rm.matches);
+    rm.addEventListener("change", onMotion);
+  }
+  function stop() {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    io?.disconnect();
+    io = null;
+    rm?.removeEventListener("change", onMotion);
+    rm = null;
+  }
+  function register(stage, tick) {
+    start();
+    const b = { stage, tick, vis: false, awake: true };
+    boards.push(b);
+    const peers = byStage.get(stage);
+    if (peers) {
+      for (const p of peers) b.vis = p.vis;
+      peers.add(b);
+      if (b.vis) wake(b);
+    } else {
+      byStage.set(stage, /* @__PURE__ */ new Set([b]));
+      io.observe(stage);
+    }
+    tick(0, performance.now());
+    let gone = false;
+    return {
+      wake: () => {
+        if (!gone) wake(b);
+      },
+      unregister: () => {
+        if (gone) return;
+        gone = true;
+        boards = boards.filter((x) => x !== b);
+        const set = byStage.get(stage);
+        if (set) {
+          set.delete(b);
+          if (!set.size) {
+            byStage.delete(stage);
+            io?.unobserve(stage);
+          }
+        }
+        if (!boards.length) stop();
+      }
+    };
+  }
+  var handlers = /* @__PURE__ */ new WeakMap();
+  var touring = /* @__PURE__ */ new WeakMap();
+  function pointer(stage, on) {
+    handlers.set(stage, on);
+    let tm = 0;
+    const pt = (e) => {
+      const r = stage.getBoundingClientRect();
+      return [(e.clientX - r.left) / r.width * 400, (e.clientY - r.top) / r.height * 320];
+    };
+    const move = (e) => {
+      clearTimeout(tm);
+      touring.get(stage)?.hold();
+      on.move(pt(e), e);
+    };
+    const down = (e) => {
+      clearTimeout(tm);
+      touring.get(stage)?.hold();
+      if (e.pointerType !== "mouse") stage.releasePointerCapture?.(e.pointerId);
+      if (on.down) on.down(pt(e), e);
+      else on.move(pt(e), e);
+    };
+    const leave = (e) => {
+      clearTimeout(tm);
+      tm = window.setTimeout(() => {
+        on.leave(e);
+        touring.get(stage)?.release();
+      }, e.pointerType === "mouse" ? 0 : 1400);
+    };
+    stage.addEventListener("pointermove", move);
+    stage.addEventListener("pointerdown", down);
+    stage.addEventListener("pointerleave", leave);
+    return () => {
+      clearTimeout(tm);
+      if (handlers.get(stage) === on) handlers.delete(stage);
+      stage.removeEventListener("pointermove", move);
+      stage.removeEventListener("pointerdown", down);
+      stage.removeEventListener("pointerleave", leave);
+    };
+  }
+  var LAP = [[128, 150], [200, 118], [272, 150], [200, 206], null];
+  var TRAVEL = 900;
+  var DWELL = 1200;
+  var REST = 1800;
+  var RESUME = 1200;
+  var STAGGER = 450;
+  var GHOST = { pointerType: "ghost" };
+  var started = 0;
+  function entry([x, y]) {
+    const dx = x - 200, dy = y - 160;
+    if (!dx && !dy) return [200, 320];
+    const k = Math.min(dx ? (dx > 0 ? 200 : -200) / dx : Infinity, dy ? (dy > 0 ? 160 : -160) / dy : Infinity);
+    return [200 + dx * k, 160 + dy * k];
+  }
+  function tour(stage, stops, onStop) {
+    let i = 0;
+    let wait = RESUME + STAGGER * (started++ % 4);
+    let t = -1;
+    let at = null;
+    let origin = [200, 320];
+    let hand = false, keys = stage.contains(stage.ownerDocument.activeElement);
+    let gone = false;
+    const leave = () => {
+      at = null;
+      t = -1;
+      handlers.get(stage)?.leave(GHOST);
+    };
+    const tick = (dt) => {
+      if (hand || keys || !stops.length) return false;
+      if (reducedMotion()) {
+        if (at) leave();
+        return false;
+      }
+      if (wait > 0) {
+        wait -= dt * 1e3;
+        return true;
+      }
+      const stop2 = stops[i];
+      if (stop2 === null) {
+        if (at) leave();
+        onStop?.(i);
+        i = (i + 1) % stops.length;
+        wait = REST;
+        return true;
+      }
+      const h = handlers.get(stage);
+      if (!h) return true;
+      if (t < 0) {
+        origin = at ?? entry(stop2);
+        t = 0;
+      }
+      t = Math.min(TRAVEL, t + dt * 1e3);
+      const k = EASE_LIFT(t / TRAVEL);
+      at = [origin[0] + (stop2[0] - origin[0]) * k, origin[1] + (stop2[1] - origin[1]) * k];
+      h.move(at, GHOST);
+      if (t < TRAVEL) return true;
+      onStop?.(i);
+      i = (i + 1) % stops.length;
+      t = -1;
+      wait = DWELL;
+      return true;
+    };
+    const take = () => {
+      at = null;
+      t = -1;
+    };
+    const give = () => {
+      if (hand || keys) return;
+      i = 0;
+      t = -1;
+      wait = RESUME;
+      board.wake();
+    };
+    const me = {
+      hold: () => {
+        hand = true;
+        take();
+      },
+      release: () => {
+        if (!hand) return;
+        hand = false;
+        give();
+      }
+    };
+    const focusIn = () => {
+      keys = true;
+      take();
+    };
+    const focusOut = (e) => {
+      if (keys && !stage.contains(e.relatedTarget)) {
+        keys = false;
+        give();
+      }
+    };
+    stage.addEventListener("focusin", focusIn);
+    stage.addEventListener("focusout", focusOut);
+    touring.set(stage, me);
+    const board = register(stage, tick);
+    return {
+      stop: () => {
+        if (gone) return;
+        gone = true;
+        board.unregister();
+        stage.removeEventListener("focusin", focusIn);
+        stage.removeEventListener("focusout", focusOut);
+        if (touring.get(stage) === me) touring.delete(stage);
+        if (at) leave();
+      }
+    };
+  }
+  function disposer() {
+    let fns = [];
+    return {
+      add: (fn) => {
+        fns.push(fn);
+      },
+      on: (target, type, fn, opts) => {
+        const h = fn;
+        target.addEventListener(type, h, opts);
+        fns.push(() => target.removeEventListener(type, h, opts));
+      },
+      dispose: () => {
+        const run2 = fns;
+        fns = [];
+        for (let i = run2.length - 1; i >= 0; i--) run2[i]();
+      }
+    };
+  }
+
+  // packages/hairline/src/core/styles.ts
+  var LIGHT = { plate: "#ffffff", hi: "#232327", edge: "#a4a4ac", mid: "#c3c3c9", lo: "#e0e0e4" };
+  var DARK = { plate: "#08090a", hi: "#d0d6e0", edge: "#5b5d64", mid: "#3e3e44", lo: "#29292d" };
+  var KEYS = ["plate", "hi", "edge", "mid", "lo"];
+  var vars = (p) => KEYS.map((k) => `--hl-${k}:var(--hairline-${k},${p[k]});`).join("");
+  var EASE = "cubic-bezier(0.5,0,0.1,1)";
+  var SVG = ":where([data-hairline]>svg)";
+  function css(lightDark) {
+    const both = Object.fromEntries(KEYS.map((k) => [k, `light-dark(${LIGHT[k]},${DARK[k]})`]));
+    return [
+      // the box, and the palette: light unless something below says otherwise
+      `:where([data-hairline]){display:block;position:relative;aspect-ratio:5/4;touch-action:pan-y;user-select:none;-webkit-user-select:none;--hl-sw:var(--hairline-stroke,0.9);${vars(LIGHT)}}`,
+      // the page's color-scheme
+      lightDark ? `:where([data-hairline]){${vars(both)}}` : "",
+      // an ancestor that says dark
+      `:where(.dark,[data-theme="dark"]) :where([data-hairline]){${vars(DARK)}}`,
+      // the figure's own theme option
+      `:where([data-hairline][data-hairline-theme="light"]){${vars(LIGHT)}}`,
+      `:where([data-hairline][data-hairline-theme="dark"]){${vars(DARK)}}`,
+      `:where([data-hairline]:focus-visible){outline:1.5px solid var(--hl-hi);outline-offset:2px}`,
+      `${SVG}{position:absolute;inset:0;width:100%;height:100%;display:block}`,
+      // Riffle's live region: read, not seen
+      `:where([data-hairline]>[data-hairline-live]){position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}`,
+      // the drawing: plates are filled with the plate colour and painted back to front
+      `${SVG} :where(path,polygon,ellipse,line){fill:var(--hl-plate);stroke:var(--hl-mid);stroke-width:var(--hl-sw);vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round;transition:stroke 260ms ${EASE}}`,
+      `${SVG} :where(.nf){fill:none}`,
+      `${SVG} :where(.fo){stroke:none}`,
+      `${SVG} :where(.sil){stroke:var(--hl-edge)}`,
+      `${SVG} :where(.hi){stroke:var(--hl-hi)}`,
+      `${SVG} :where(.lo){stroke:var(--hl-lo)}`,
+      `${SVG} :where(.dash){stroke-dasharray:1 3}`,
+      `${SVG} :where(.dot){stroke:none;fill:var(--hl-hi);transition:fill 260ms ${EASE}}`,
+      `${SVG} :where(.dot.m){fill:var(--hl-edge)}`,
+      `${SVG} :where(.dot.off){fill:var(--hl-lo)}`,
+      `${SVG} :where(.ghost path){fill:none;stroke:var(--hl-mid)}`
+    ].join("");
+  }
+  var done = /* @__PURE__ */ new WeakSet();
+  function inject(root) {
+    if (done.has(root)) return;
+    done.add(root);
+    const doc = root.nodeType === 9 ? root : root.ownerDocument;
+    const win = doc.defaultView;
+    const text = css(!!win?.CSS?.supports?.("color", "light-dark(#000,#fff)"));
+    if (win && "adoptedStyleSheets" in root) {
+      try {
+        const sheet = new win.CSSStyleSheet();
+        sheet.replaceSync(text);
+        root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
+        return;
+      } catch {
+      }
+    }
+    const style = doc.createElement("style");
+    style.setAttribute("data-hairline-style", "");
+    style.textContent = text;
+    (root.nodeType === 9 ? doc.head ?? doc.documentElement : root).appendChild(style);
+  }
+  return __toCommonJS(kernel_exports);
+})();
+/* /hairline kernel */
+/* hairline detail sha256:8db0c4d561867273ddef311b00932ec6a7a69b2e20b8277219177f7aa45b8683 */
+/*
+ * The detail layer: what hairline-detailed adds on top of HL. It is fixed like
+ * the kernel: a figure calls it and never edits it. Everything below is added
+ * to HL, so a figure takes it with the same `const { … } = HL`.
+ *
+ * World axes as in the kernel: x and y on the ground, z up. At the default
+ * camera, Cam(45, 0.5, S), the +x, +y and +z sides of anything face the viewer.
+ *
+ * Depth
+ *   view(C)                                 the unit vector from the scene toward the viewer
+ *   near(C)                                 returns depth(x, y, z): larger is nearer; sort parts by it, ascending, to paint back to front
+ *   seen(C)                                 returns (normal) => whether a surface with that normal faces the viewer
+ *   lit(normal)                             whether a face is turned toward the light (up, and toward −x / +y). A face that is not lit is in shade
+ * Turned forms: cylinders, cones and stepped profiles round one axis
+ *   ax is "x", "y" or "z". t runs along the axis from `at` [x, y, z]; build from low t to high t, so the +ax end, nearest the viewer, comes last
+ *   tube(P, C, at, ax, t0, t1, R0, R1, n)   {sil, crease}: one section, a cylinder (R1 = R0) or a cone; feed it to put(solid(g), …)
+ *                                           the crease is the front half of the near rim: where the end face meets the visible side
+ *   lathe(P, C, at, ax, prof, n)            an array of tube()s from a profile [[t, R], …], t ascending; two points at one t make a step
+ *                                           paint one solid per section, in the array's order
+ *   band(P, C, at, ax, t, R, n)             the visible half of a ring round a tube at t: a seam, a groove, an index line
+ *   knurl(P, C, at, ax, t0, t1, R, count, rot)   short lines along the axis on the visible side: grip on a ring. rot (radians) turns them with the ring
+ *   disc(P, at, ax, t, R, n)                a full circle across the axis at t, as a closed path: glass, a lid, an end cap
+ * Faces: details lying flat on one face of a solid
+ *   face(P, o, a, b, n)                     F: a face's own coordinates. o is a world point, a and b unit directions (u along a, v along b, in world units), n its outward normal
+ *     F.at(u, v)                            the screen point
+ *     F.line(u0, v0, u1, v1)                a seam or a panel line
+ *     F.rect(u0, v0, u1, v1, r)             a rounded rectangle: a window, a panel, a recess
+ *     F.ring(u, v, r, n)                    a circle on the face: a button, a socket, a rivet
+ *     F.screw(u, v, r)                      a screw head: a ring with its slot
+ *     F.slots(u0, v0, u1, v1, count)        a vent: count rounded slots side by side along u
+ *     F.hatch(u0, v0, u1, v1, gap, deg)     parallel lines inside the rectangle, at deg to u: shade, or a material the object has
+ *   boxFaces(P, x0, y0, z0, x1, y1, z1)     {top, front, side}: the three faces of a box that face the default camera
+ *                                           top is +z (u = x, v = y), front is +y (u = x, v down from the top), side is +x (u = y, v down from the top)
+ *
+ * Relief: low-poly land, one texture for hills, mountains, plains and icebergs
+ *   LAND.hill(cx, cy, r, h, seed)           a rounded rise; LAND.mountain a ridged peak; LAND.plain low, uneven ground;
+ *   LAND.berg(cx, cy, r, h, seed)           a flat-topped block with steep sides. Each is a height field (x, y) => height,
+ *                                           0 outside its footprint. Combine with Math.max: a range is several mountains
+ *   relief(P, C, { x0, y0, x1, y1, cell, height, base, seed, jitter, light })   the field as a jittered triangle mesh:
+ *                                           { faces }, back to front, each { d, edges: { sil, mid, faint }, n, z, slope, shade, side }.
+ *                                           Paint each in order: d with class fo, then its edges: sil "nf sil", mid "fine", faint "fine lo".
+ *                                           No hatching: the light shows in the edges. Each edge is drawn once, by the nearer of its two
+ *                                           facets; flat folds are not drawn, soft folds only in shade. cell is the facet size (3 to 8
+ *                                           world units); land cut by the box's +x and +y edges gets a section wall down to base
+ *                                           It also returns { edges, V, W } for crest()
+ *   crest(R, { near, r, down })             the summit ridge of a relief R, as one open path: from the highest vertex (or the highest
+ *                                           within r of near, [x, y]) down its skyline both ways, always downhill, to down × its
+ *                                           height. Draw it "nf hi": the one highlight
+ *   shadeOf(n, light)                       0 lit, 1 half, 2 shade: how a facet with normal n sits to the light, a unit vector.
+ *                                           LIGHT is the default light
+ *   noise(x, y, seed), fbm(x, y, seed)      smooth value noise in 0..1, and three octaves of it
+ *
+ * Classes, added to the kernel's. Detail is never drawn in sil or lo.
+ *     fine     a thin line in the middle tone, no fill: seams, screws, windows, knurl, rings
+ *     hatch    a thinner line, no fill: hatching only
+ *     fine hi  a detail line that carries the one highlight
+ *     facet    a relief facet: filled with the ground, a thin edge. facet hi: the one facet that carries the highlight
+ */
+(() => {
+  const { hull, poly, open, seg, rrect } = HL;
+  const AX = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] };
+  const BASIS = { x: [[0, 1, 0], [0, 0, 1]], y: [[1, 0, 0], [0, 0, 1]], z: [[1, 0, 0], [0, 1, 0]] };
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const unit = (v) => { const l = Math.hypot(v[0], v[1], v[2]); return [v[0] / l, v[1] / l, v[2] / l]; };
+  const LIGHT = unit([-0.45, 0.55, 0.7]);
+
+  const view = (C) => {
+    const s = Math.sin(C.az), c = Math.cos(C.az), zf = Math.sqrt(1 - C.k * C.k);
+    return [s * zf, c * zf, C.k];
+  };
+  const near = (C) => { const v = view(C); return (x, y, z) => x * v[0] + y * v[1] + z * v[2]; };
+  const seen = (C) => { const v = view(C); return (n) => dot(n, v) > 1e-6; };
+  const lit = (n) => dot(n, LIGHT) > 0;
+
+  /* the samples of a circle across the axis: world point and outward normal */
+  function circle(at, ax, t, R, n, rot = 0) {
+    const d = AX[ax], [e1, e2] = BASIS[ax], out = [];
+    for (let k = 0; k < n; k++) {
+      const a = rot + (k / n) * Math.PI * 2, c = Math.cos(a), s = Math.sin(a);
+      const nr = [e1[0] * c + e2[0] * s, e1[1] * c + e2[1] * s, e1[2] * c + e2[2] * s];
+      out.push({ w: [at[0] + d[0] * t + nr[0] * R, at[1] + d[1] * t + nr[1] * R, at[2] + d[2] * t + nr[2] * R], n: nr });
+    }
+    return out;
+  }
+  /* the one cyclic run of samples that pass keep, as in the kernel's run() */
+  function cyc(ring, keep) {
+    const n = ring.length;
+    let s = -1;
+    for (let i = 0; i < n; i++) if (keep(ring[i]) && !keep(ring[(i + n - 1) % n])) { s = i; break; }
+    if (s < 0) return keep(ring[0]) ? ring.slice() : [];
+    const out = [];
+    for (let k = 0; k < n && keep(ring[(s + k) % n]); k++) out.push(ring[(s + k) % n]);
+    return out;
+  }
+  const scr = (P, q) => P(q.w[0], q.w[1], q.w[2]);
+
+  function tube(P, C, at, ax, t0, t1, R0, R1 = R0, n = 48) {
+    const a = circle(at, ax, t0, R0, n), b = circle(at, ax, t1, R1, n), v = seen(C);
+    const rim = cyc(b, (q) => v(q.n));
+    return { sil: poly(hull(a.map((q) => scr(P, q)).concat(b.map((q) => scr(P, q))))), crease: open(rim.map((q) => scr(P, q))) };
+  }
+  function lathe(P, C, at, ax, prof, n = 48) {
+    const out = [];
+    for (let i = 0; i + 1 < prof.length; i++) {
+      const [t0, R0] = prof[i], [t1, R1] = prof[i + 1];
+      if (t1 > t0) out.push(tube(P, C, at, ax, t0, t1, R0, R1, n));
+    }
+    return out;
+  }
+  function band(P, C, at, ax, t, R, n = 48) {
+    const v = seen(C);
+    return open(cyc(circle(at, ax, t, R, n), (q) => v(q.n)).map((q) => scr(P, q)));
+  }
+  function knurl(P, C, at, ax, t0, t1, R, count, rot = 0) {
+    const v = view(C), a = circle(at, ax, t0, R, count, rot), b = circle(at, ax, t1, R, count, rot);
+    let d = "";
+    for (let k = 0; k < count; k++) if (dot(a[k].n, v) > 0.12) d += seg(scr(P, a[k]), scr(P, b[k]));
+    return d;
+  }
+  const disc = (P, at, ax, t, R, n = 48) => poly(circle(at, ax, t, R, n).map((q) => scr(P, q)));
+
+  function face(P, o, a, b, n) {
+    const at = (u, v) => P(o[0] + a[0] * u + b[0] * v, o[1] + a[1] * u + b[1] * v, o[2] + a[2] * u + b[2] * v);
+    const ring = (u, v, r, k = 20) => {
+      const pts = [];
+      for (let i = 0; i < k; i++) { const t = (i / k) * Math.PI * 2; pts.push(at(u + r * Math.cos(t), v + r * Math.sin(t))); }
+      return poly(pts);
+    };
+    const F = {
+      n, at, ring,
+      line: (u0, v0, u1, v1) => seg(at(u0, v0), at(u1, v1)),
+      rect: (u0, v0, u1, v1, r = 1.5) => poly(rrect(u0, v0, u1, v1, r).map((q) => at(q.u, q.v))),
+      screw: (u, v, r) => ring(u, v, r, 14) + seg(at(u - r * 0.7, v + r * 0.25), at(u + r * 0.7, v - r * 0.25)),
+      slots(u0, v0, u1, v1, count) {
+        const w = (u1 - u0) / count, g = w * 0.35;
+        let d = "";
+        for (let i = 0; i < count; i++) d += F.rect(u0 + i * w + g / 2, v0, u0 + (i + 1) * w - g / 2, v1, (w - g) / 2);
+        return d;
+      },
+      hatch(u0, v0, u1, v1, gap, deg = 45) {
+        const r = (deg * Math.PI) / 180, du = Math.cos(r), dv = Math.sin(r), mu = -dv, mv = du;
+        const cs = [[u0, v0], [u1, v0], [u0, v1], [u1, v1]].map(([u, v]) => u * mu + v * mv);
+        const lo = Math.min(...cs), hi = Math.max(...cs);
+        let d = "";
+        for (let s = lo + gap / 2; s < hi; s += gap) {
+          const bu = mu * s, bv = mv * s;
+          let t0 = -1e9, t1 = 1e9;
+          for (const [p, q, a0, a1] of [[bu, du, u0, u1], [bv, dv, v0, v1]]) {
+            if (Math.abs(q) < 1e-9) { if (p < a0 || p > a1) t0 = 1e9; continue; }
+            const ta = (a0 - p) / q, tb = (a1 - p) / q;
+            t0 = Math.max(t0, Math.min(ta, tb)); t1 = Math.min(t1, Math.max(ta, tb));
+          }
+          if (t1 - t0 > 0.5) d += seg(at(bu + du * t0, bv + dv * t0), at(bu + du * t1, bv + dv * t1));
+        }
+        return d;
+      },
+    };
+    return F;
+  }
+  const boxFaces = (P, x0, y0, z0, x1, y1, z1) => ({
+    top: face(P, [x0, y0, z1], [1, 0, 0], [0, 1, 0], [0, 0, 1]),
+    front: face(P, [x0, y1, z1], [1, 0, 0], [0, 0, -1], [0, 1, 0]),
+    side: face(P, [x1, y0, z1], [0, 1, 0], [0, 0, -1], [1, 0, 0]),
+  });
+
+  /* --- relief: low-poly land --- */
+  function hash(i, j, s) { let h = (i * 374761393 + j * 668265263 + s * 982451653) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; }
+  function noise(x, y, s = 1) {
+    const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const a = hash(i, j, s), b = hash(i + 1, j, s), c = hash(i, j + 1, s), d = hash(i + 1, j + 1, s);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  const fbm = (x, y, s = 1) => noise(x, y, s) * 0.6 + noise(x * 2.1, y * 2.1, s + 7) * 0.28 + noise(x * 4.3, y * 4.3, s + 13) * 0.12;
+  const sm = (t) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+  const rim = (x, y, cx, cy, r, s, wob) => { const a = Math.atan2(y - cy, x - cx); return Math.hypot(x - cx, y - cy) / (r * (1 - wob + 2 * wob * noise(Math.cos(a) * 2 + 5, Math.sin(a) * 2 + 5, s))); };
+  const LAND = {
+    hill: (cx, cy, r, h, s = 1) => (x, y) => { const d = rim(x, y, cx, cy, r, s, 0.12); return d >= 1 ? 0 : h * (1 - d * d) ** 1.6 * (0.8 + 0.4 * fbm(x / r * 2, y / r * 2, s)); },
+    mountain: (cx, cy, r, h, s = 1) => (x, y) => { const d = rim(x, y, cx, cy, r, s, 0.18); if (d >= 1) return 0; const ridge = 1 - Math.abs(fbm(x / r * 3, y / r * 3, s + 3) * 2 - 1); return h * (1 - d) ** 1.2 * (0.6 + 0.55 * ridge); },
+    plain: (cx, cy, r, h, s = 1) => (x, y) => { const d = rim(x, y, cx, cy, r, s, 0.1); return d >= 1 ? 0 : h * (0.35 + 0.65 * fbm(x / r * 4, y / r * 4, s)) * sm((1 - d) / 0.3); },
+    berg: (cx, cy, r, h, s = 1) => (x, y) => { const d = rim(x, y, cx, cy, r, s, 0.22); return d >= 1 ? 0 : h * sm((1 - d) / 0.2) * (0.8 + 0.3 * fbm(x / r * 3, y / r * 3, s + 5)); },
+  };
+  const shadeOf = (n, L = LIGHT) => { const k = dot(n, L); return k > 0.82 ? 0 : k > 0.55 ? 1 : 2; };
+  function relief(P, C, { x0, y0, x1, y1, cell = 6, height, base = 0, seed = 1, jitter = 0.38, light = LIGHT }) {
+    const v = view(C), depth = near(C), nx = Math.ceil((x1 - x0) / cell), ny = Math.ceil((y1 - y0) / cell), V = [];
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+      const edge = i === 0 || j === 0 || i === nx || j === ny;
+      const x = Math.min(x1, x0 + i * cell + (edge ? 0 : (hash(i, j, seed) - 0.5) * 2 * jitter * cell));
+      const y = Math.min(y1, y0 + j * cell + (edge ? 0 : (hash(j, i, seed + 1) - 0.5) * 2 * jitter * cell));
+      V.push([x, y, Math.max(0, height(x, y))]);
+    }
+    const id = (i, j) => j * (nx + 1) + i, W = (q) => P(q[0], q[1], base + q[2]);
+    const faces = [], byEdge = new Map(), key = (p, q) => (p < q ? p + "-" + q : q + "-" + p);
+    function tri(ids) {
+      const [a, b, c] = ids.map((k) => V[k]);
+      if (a[2] < 0.05 && b[2] < 0.05 && c[2] < 0.05) return;
+      const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], w = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+      let n = unit([u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]);
+      if (n[2] < 0) n = n.map((q) => -q);
+      if (!Number.isFinite(n[0]) || dot(n, v) <= 1e-6) return;
+      const m = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3, (a[2] + b[2] + c[2]) / 3];
+      const f = { ids, d: poly([a, b, c].map(W)), n, z: m[2], slope: 1 - n[2], side: false, shade: shadeOf(n, light), depth: depth(m[0], m[1], base + m[2]), edges: { sil: "", mid: "", faint: "" } };
+      faces.push(f);
+      for (let k = 0; k < 3; k++) { const kk = key(ids[k], ids[(k + 1) % 3]); (byEdge.get(kk) || byEdge.set(kk, []).get(kk)).push(f); }
+    }
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const a = id(i, j), b = id(i + 1, j), c = id(i, j + 1), d = id(i + 1, j + 1);
+      for (const t of hash(i, j, seed + 2) < 0.5 ? [[a, b, d], [a, d, c]] : [[a, b, c], [b, d, c]]) tri(t);
+    }
+    // every edge once, owned by its nearer facet (painted later, so nothing covers it): an outline where only one facet shows;
+    // a crease, in the middle tone, or faint where both facets face the light; a soft fold only where a facet is in shade
+    let drawn = [];
+    for (const [kk, on] of byEdge) {
+      const [p, q] = kk.split("-").map(Number);
+      if (on.length < 2) { drawn.push({ p, q, f: on[0], cls: "sil", fold: -1 }); continue; }
+      const [f, o] = on[0].depth > on[1].depth ? on : [on[1], on[0]], fold = dot(f.n, o.n), dark = Math.max(f.shade, o.shade);
+      if (fold < 0.9) drawn.push({ p, q, f, cls: dark === 0 ? "faint" : "mid", fold });
+      else if (fold < 0.985 && dark === 2) drawn.push({ p, q, f, cls: "mid", fold });
+    }
+    // no stray lines: drop a fold drawn alone, and a weak fold with a loose end; outlines always stay
+    for (let pass = 0; pass < 3; pass++) {
+      const deg = new Map();
+      for (const e of drawn) for (const k of [e.p, e.q]) deg.set(k, (deg.get(k) || 0) + 1);
+      drawn = drawn.filter((e) => { if (e.cls === "sil") return true; const a = deg.get(e.p), b = deg.get(e.q); return !(a === 1 && b === 1) && !((a === 1 || b === 1) && e.fold > 0.8); });
+    }
+    for (const e of drawn) e.f.edges[e.cls] += seg(W(V[e.p]), W(V[e.q]));
+    // skirts: where land meets the box's near edges (+x, +y), one wall per run down to the base, so a cut block shows its section
+    const wall = (list, n) => {
+      let run = [];
+      const flush = () => {
+        if (run.length > 1) {
+          const m = run[Math.floor(run.length / 2)], a = run[0], z = run[run.length - 1];
+          faces.push({ d: poly(run.map(W).concat(run.slice().reverse().map((q) => P(q[0], q[1], base)))), n, z: 0, slope: 1, side: true, shade: 0,
+            edges: { sil: open(run.map(W)) + seg(W(a), P(a[0], a[1], base)) + seg(W(z), P(z[0], z[1], base)), mid: "", faint: "" },
+            depth: depth(m[0], m[1], base + m[2] / 2) });
+        }
+        run = [];
+      };
+      for (const q of list) { if (q[2] > 0.05) run.push(q); else { if (run.length) run.push(q); flush(); } }
+      flush();
+    };
+    if (dot([0, 1, 0], v) > 0) wall(Array.from({ length: nx + 1 }, (_, i) => V[id(i, ny)]), [0, 1, 0]);
+    if (dot([1, 0, 0], v) > 0) wall(Array.from({ length: ny + 1 }, (_, j) => V[id(nx, j)]), [1, 0, 0]);
+    return { faces: faces.sort((p, q) => p.depth - q.depth), edges: drawn.map(({ p, q, cls }) => ({ p, q, cls })), V, W };
+  }
+  /*
+   * The crest of a relief: the line a hand would trace along a summit. From the highest drawn vertex (or the highest
+   * within r of near), it follows the drawn edges downhill along the ridge in both directions, always to the highest
+   * neighbour it has not visited, until the ridge falls below down × the summit's height. One path, for the one highlight.
+   */
+  function crest(R, { near: at = null, r = 40, down = 0.45 } = {}) {
+    const V = R.V, graph = (list) => { const m = new Map(); for (const { p, q } of list) { (m.get(p) || m.set(p, []).get(p)).push(q); (m.get(q) || m.set(q, []).get(q)).push(p); } return m; };
+    // the skyline first: walk the outline edges, so the line is the ridge the eye reads; the creases only where it has none
+    const all = graph(R.edges), sky = graph(R.edges.filter((e) => e.cls === "sil"));
+    let adj = all;
+    let top = -1;
+    for (const k of adj.keys()) {
+      if (at && Math.hypot(V[k][0] - at[0], V[k][1] - at[1]) > r) continue;
+      if (top < 0 || V[k][2] > V[top][2]) top = k;
+    }
+    if (top < 0) return "";
+    if ((sky.get(top) || []).length >= 2) adj = sky;
+    const floor = V[top][2] * down, seen = new Set([top]);
+    const walk = (first) => {
+      const out = [first];
+      seen.add(first);
+      for (let cur = first; ;) {
+        const next = (adj.get(cur) || []).filter((k) => !seen.has(k) && V[k][2] >= floor && V[k][2] < V[cur][2]).sort((a, b) => V[b][2] - V[a][2])[0];   // always downhill: no zigzag
+        if (next === undefined) break;
+        out.push(next); seen.add(next); cur = next;
+      }
+      return out;
+    };
+    // the two ways off the summit: its highest neighbour, then the highest one that leaves in another direction
+    const dir = (k) => Math.atan2(V[k][1] - V[top][1], V[k][0] - V[top][0]);
+    const ns = (adj.get(top) || []).filter((k) => V[k][2] >= floor).sort((a, b) => V[b][2] - V[a][2]);
+    if (!ns.length) return "";
+    const a = ns[0], b = ns.find((k) => k !== a && Math.abs(((dir(k) - dir(a) + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) > Math.PI * 0.35);
+    const left = walk(a), right = b === undefined ? [] : walk(b);
+    return open([...left.reverse(), top, ...right].map((k) => R.W(V[k])));
+  }
+
+  const SVG = ":where([data-hairline]>svg)";
+  const CSS = [
+    `${SVG} :where(.fine){fill:none;stroke:var(--hl-mid);stroke-width:calc(var(--hl-sw) * 0.6)}`,
+    `${SVG} :where(.hatch){fill:none;stroke:var(--hl-mid);stroke-width:calc(var(--hl-sw) * 0.42)}`,
+    `${SVG} :where(.fine.hi,.hatch.hi){stroke:var(--hl-hi)}`,
+    `${SVG} :where(.facet){stroke:var(--hl-mid);stroke-width:calc(var(--hl-sw) * 0.55)}`,
+    `${SVG} :where(.facet.hi){stroke:var(--hl-hi);stroke-width:var(--hl-sw)}`,
+  ].join("");
+  function injectDetail(doc) {
+    if (doc.querySelector("style[data-hairline-detail]")) return;
+    const style = doc.createElement("style");
+    style.setAttribute("data-hairline-detail", "");
+    style.textContent = CSS;
+    doc.head.appendChild(style);
+  }
+
+  Object.assign(HL, { view, near, seen, lit, LIGHT, tube, lathe, band, knurl, disc, face, boxFaces, LAND, relief, crest, shadeOf, noise, fbm, injectDetail });
+})();
+/* /hairline detail */
+window.HLF = {};
+(() => {
+const hairline = (fig) => { window.HLF[fig.name] = fig; };
+/**
+ * Carousel: a slide projector's round tray, read one slide at a time. The tray
+ * turns a slot, and the slide that comes to the gate lifts out to be read, then
+ * drops back. It runs on its own, as a loader does; the pointer over it slows
+ * the turn so a slide can be followed, and the read-out names the slide at the
+ * gate. The slider is the pace, in turns per second.
+ *
+ * Ambient motion on one clock: a phase that advances by the pace, eased into
+ * a turn, a lift and a drop. The slides are re-ordered back to front as the
+ * tray turns, by moving their groups.
+ */
+const {
+  Cam, clamp, facing, fit, prism, proj, rings, spring, stepS, rad, EASE_LIFT,
+  mk, pointer, put, register, disposer, solid, reducedMotion,
+  lathe, knurl, band, disc, near, seen, face,
+} = HL;
+
+const N = 16, SLOT = (Math.PI * 2) / N, GATE = rad(18);
+const RIN = 22, ROUT = 54, T = 2.4, Z0 = 9, Z1 = 39, LIFT = 18;
+
+/** A ring turned by a about the tray's centre: samples and their normals both. */
+const turn = (ring, a) => {
+  const c = Math.cos(a), s = Math.sin(a);
+  return ring.map((q) => ({ u: q.u * c - q.v * s, v: q.u * s + q.v * c, nu: q.nu * c - q.nv * s, nv: q.nu * s + q.nv * c }));
+};
+
+function mount({ stage, svg, read }, value) {
+  const bag = disposer();
+  const C = Cam(45, 0.5, 1.72);
+  fit(C, [[-62, -62, 0], [62, 62, 0], [62, -62, 0], [-62, 62, 0], [50, 16, Z1 + LIFT + 4]], 200, 170);
+  const P = proj(C), front = facing(C), depth = near(C), sees = seen(C);
+  const [ring0, inner0] = rings(RIN, -T / 2, ROUT, T / 2, 1.1, 0.5);
+
+  const g = mk("g", {}, svg);
+  // The tray: a knurled base, then its seam. It never moves and sits under everything.
+  const base = lathe(P, C, [0, 0, 0], "z", [[0, 62], [Z0 - 2, 62], [Z0 - 2, 58], [Z0, 58]]);
+  base.forEach((s) => put(solid(g), s));
+  mk("path", { class: "fine", d: knurl(P, C, [0, 0, 0], "z", 1.2, Z0 - 3.4, 62, 120) + band(P, C, [0, 0, 0], "z", Z0 - 2.6, 62) }, g);
+  mk("path", { class: "fine", d: disc(P, [0, 0, 0], "z", Z0, 50) }, g);
+
+  // The hub, one item in the depth order like the slides.
+  const hub = { g: mk("g", {}, g), d: depth(0, 0, 20) };
+  lathe(P, C, [0, 0, 0], "z", [[Z0, 16], [Z1 - 4, 16], [Z1 - 4, 12], [Z1, 12]]).forEach((s) => put(solid(hub.g), s));
+  mk("path", { class: "fine", d: disc(P, [0, 0, 0], "z", Z1, 4.5) + band(P, C, [0, 0, 0], "z", Z0 + 4, 16) }, hub.g);
+
+  const slides = [];
+  for (let i = 0; i < N; i++) {
+    const sg = mk("g", {}, g), el = solid(sg), win = mk("path", { class: "fine" }, sg);
+    slides.push({ g: sg, el, win, d: 0 });
+  }
+
+  function slide(i, th, lift) {
+    const s = slides[i], c = Math.cos(th), sn = Math.sin(th);
+    put(s.el, prism(P, front, turn(ring0, th), turn(inner0, th), Z0 + lift, Z1 + lift));
+    // the film window, on whichever broad face is toward the viewer
+    const nt = [-sn, c, 0], k = sees(nt) ? 1 : -1;
+    const F = face(P, [RIN * c - sn * k * T / 2, RIN * sn + c * k * T / 2, Z1 + lift], [c, sn, 0], [0, 0, -1], nt.map((x) => x * k));
+    s.win.setAttribute("d", F.rect(6, 5, ROUT - RIN - 6, Z1 - Z0 - 6, 1.2) + F.rect(8, 7, ROUT - RIN - 8, Z1 - Z0 - 8, 0.6));
+    s.d = depth((RIN + ROUT) / 2 * c, (RIN + ROUT) / 2 * sn, 20);
+  }
+
+  let pace = value, t = 0, over = false; // starts at the top of its cycle; a still frame shows REST
+  const REST = 0.7, rate = spring(1);
+  const E = EASE_LIFT;
+
+  function draw() {
+    const k = Math.floor(t), f = t - k, j = (k + 1) % N;
+    const rot = -(k + E(clamp(f / 0.42, 0, 1))) * SLOT;
+    const lift = f < 0.46 ? 0 : f < 0.6 ? E((f - 0.46) / 0.14) : f < 0.86 ? 1 : 1 - E((f - 0.86) / 0.14);
+    for (let i = 0; i < N; i++) {
+      slide(i, GATE + i * SLOT + rot, i === j ? lift * LIFT : 0);
+      slides[i].el.sil.classList.toggle("hi", i === j);
+    }
+    [hub, ...slides].sort((a, b) => a.d - b.d).forEach((it) => g.appendChild(it.g));
+    if (over) read.textContent = "slide " + String(j + 1).padStart(2, "0");
+  }
+
+  const B = register(stage, (dt) => {
+    if (reducedMotion()) { t = REST; draw(); return false; }
+    stepS(rate, dt);
+    t += dt * pace * rate.x;
+    draw();
+    return true;
+  });
+  bag.add(B.unregister);
+
+  bag.add(pointer(stage, {
+    move: () => { over = true; rate.t = 0.3; B.wake(); },
+    leave: () => { over = false; rate.t = 1; read.textContent = "rest"; B.wake(); },
+  }));
+  bag.add(() => svg.replaceChildren());
+
+  return { set: (v) => { pace = v; B.wake(); }, destroy: bag.dispose };
+}
+
+hairline({
+  name: "carousel",
+  means: "A slide tray turning one slot at a time; the slide at the gate lifts out to be read.",
+  rules: [5, 6, 7, 9],
+  range: [0.12, 0.28, 0.5],
+  tour: [[250, 140], [180, 200], null],
+  mount,
+});
+})();
+(() => {
+const hairline = (fig) => { window.HLF[fig.name] = fig; };
+/**
+ * Swatches: a paint-chip fan deck, riveted at one end. It fans open from the
+ * top strip down, staggered, holds, and folds shut again: the brand's colours
+ * being laid out. Each strip carries its chips as seams, and the deeper chips
+ * as denser hatching, so the tones read without colour. The pointer over it
+ * slows the fan; the read-out says how open it is. The slider is the pace.
+ */
+const {
+  Cam, clamp, facing, fit, prism, proj, rrect, spring, stepS, rad, EASE_LIFT,
+  mk, pointer, put, register, disposer, solid, reducedMotion, lathe, disc, face,
+} = HL;
+
+const N = 7, L = 92, HW = 10, TK = 1.4, GAP = 1.9, A0 = rad(-34), SPREAD = rad(122);
+
+const turn = (ring, a) => {
+  const c = Math.cos(a), s = Math.sin(a);
+  return ring.map((q) => ({ u: q.u * c - q.v * s, v: q.u * s + q.v * c, nu: q.nu * c - q.nv * s, nv: q.nu * s + q.nv * c }));
+};
+
+function mount({ stage, svg, read }, value) {
+  const bag = disposer();
+  const C = Cam(45, 0.5, 2.3);
+  const pts = [[0, 0, N * GAP + 4]];
+  for (let a = -40; a <= 92; a += 4) pts.push([Math.cos(rad(a)) * (L - 6), Math.sin(rad(a)) * (L - 6), 0], [Math.cos(rad(a)) * 12, Math.sin(rad(a)) * 12, 0]);
+  fit(C, pts, 200, 166);
+  const P = proj(C), front = facing(C);
+  const ring0 = rrect(-9, -HW, L - 9, HW, 6), inner0 = rrect(-8.2, -HW + 0.8, L - 9.8, HW - 0.8, 5.2);
+
+  const g = mk("g", {}, svg);
+  // Bottom strip first: each one above covers the one below, and its own detail goes straight after it.
+  const strips = [];
+  for (let i = 0; i < N; i++) strips.push({ el: solid(g), fine: mk("path", { class: "fine" }, g), hatch: mk("path", { class: "hatch" }, g) });
+  const top = (N - 1) * GAP + TK;
+  lathe(P, C, [0, 0, top], "z", [[0, 5.6], [1.6, 5.6], [1.6, 3.2], [3.4, 3.2]]).forEach((s) => put(solid(g), s));
+  mk("path", { class: "fine", d: disc(P, [0, 0, top], "z", 3.4, 1.6) }, g);
+
+  let pace = value, t = 0, over = false, shown = 0; // starts at the top of its cycle; a still frame shows REST
+  const REST = 0.55, rate = spring(1), E = EASE_LIFT;
+
+  function draw() {
+    const f = t - Math.floor(t);
+    let open = 0;
+    strips.forEach((s, i) => {
+      const d = (N - 1 - i) * 0.035;
+      const o = f < 0.72 ? E(clamp((f - d) / 0.34, 0, 1)) : 1 - E(clamp((f - 0.72 - d * 0.6) / 0.22, 0, 1));
+      const a = A0 + SPREAD * (i / (N - 1)) * o, z0 = i * GAP, z1 = z0 + TK;
+      put(s.el, prism(P, front, turn(ring0, a), turn(inner0, a), z0, z1));
+      const F = face(P, [0, 0, z1], [Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0], [0, 0, 1]);
+      s.fine.setAttribute("d", F.line(14, -HW + 0.8, 14, HW - 0.8) + F.line(34, -HW + 0.8, 34, HW - 0.8) + F.line(54, -HW + 0.8, 54, HW - 0.8) + F.line(72, -HW + 0.8, 72, HW - 0.8) + F.rect(4, -4, 11, 4, 1));
+      s.hatch.setAttribute("d", F.hatch(55, -HW + 1.6, 71, HW - 1.6, 4.2, 62) + F.hatch(73, -HW + 1.6, L - 12, HW - 1.6, 2.6, 62));
+      s.el.sil.classList.toggle("hi", i === N - 1);
+      if (i === N - 1) open = o;
+    });
+    shown = Math.round(open * 100);
+    if (over) read.textContent = "open " + shown + "%";
+  }
+
+  const B = register(stage, (dt) => {
+    if (reducedMotion()) { t = REST; draw(); return false; }
+    stepS(rate, dt);
+    t += dt * pace * rate.x;
+    draw();
+    return true;
+  });
+  bag.add(B.unregister);
+  bag.add(pointer(stage, {
+    move: () => { over = true; rate.t = 0.3; B.wake(); },
+    leave: () => { over = false; rate.t = 1; read.textContent = "rest"; B.wake(); },
+  }));
+  bag.add(() => svg.replaceChildren());
+  return { set: (v) => { pace = v; B.wake(); }, destroy: bag.dispose };
+}
+
+hairline({
+  name: "swatches",
+  means: "A fan deck of colour chips, riveted at one end, opening strip by strip and folding shut.",
+  rules: [2, 5, 7, 9],
+  range: [0.12, 0.28, 0.5],
+  tour: [[220, 150], [160, 190], null],
+  mount,
+});
+})();
+(() => {
+const hairline = (fig) => { window.HLF[fig.name] = fig; };
+/**
+ * Loupe: three photo prints on a desk and a loupe that hops from one to the
+ * next, settling on each to look. The print under it takes the bright edge.
+ * Each print carries its picture as fine lines: a border, a ridge, a sun. The
+ * pointer over it slows the hop; the read-out names the print being looked at.
+ * The slider is the pace.
+ */
+const {
+  Cam, clamp, facing, fit, prism, proj, rrect, spring, stepS, rad, lerp, EASE_LIFT,
+  mk, pointer, put, register, disposer, solid, reducedMotion, lathe, knurl, band, disc, face, seg,
+} = HL;
+
+const PR = [[-46, 4, rad(-9)], [4, -10, rad(6)], [50, 10, rad(-5)]], PW = 26, PH = 20, TK = 1.1;
+
+const turn = (ring, a, x, y) => {
+  const c = Math.cos(a), s = Math.sin(a);
+  return ring.map((q) => ({ u: x + q.u * c - q.v * s, v: y + q.u * s + q.v * c, nu: q.nu * c - q.nv * s, nv: q.nu * s + q.nv * c }));
+};
+
+function mount({ stage, svg, read }, value) {
+  const bag = disposer();
+  const C = Cam(45, 0.5, 2.25);
+  fit(C, [[-76, -24, 0], [80, 36, 0], [-20, -40, 0], [20, 44, 0], [4, -10, 40]], 200, 172);
+  const P = proj(C), front = facing(C);
+  const ring0 = rrect(-PW, -PH, PW, PH, 1.6), inner0 = rrect(-PW + 0.6, -PH + 0.6, PW - 0.6, PH - 0.6, 1);
+
+  const g = mk("g", {}, svg);
+  const prints = PR.map(([x, y, a], i) => {
+    const z0 = i * 1.3, z1 = z0 + TK, el = solid(g);
+    put(el, prism(P, front, turn(ring0, a, x, y), turn(inner0, a, x, y), z0, z1));
+    const F = face(P, [x, y, z1], [Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0], [0, 0, 1]);
+    const ridge = [[-21, 6], [-11, -4], [-4, 2], [6, -9], [14, -1], [21, 4]];
+    let d = F.rect(-22, -16, 22, 9, 0.6) + F.ring(13, -9, 2.6, 16);
+    for (let k = 0; k + 1 < ridge.length; k++) d += F.line(ridge[k][0], ridge[k][1], ridge[k + 1][0], ridge[k + 1][1]);
+    mk("path", { class: "fine", d }, g);
+    mk("path", { class: "hatch", d: F.hatch(-21, -1, 21, 8.4, 3.2, 20) }, g);
+    return { el, x, y, z: z1 };
+  });
+  // The loupe: base ring, a cone, the rim and its glass. Rebuilt where it stands.
+  const lg = mk("g", {}, g), parts = [solid(lg), solid(lg), solid(lg), solid(lg), solid(lg)], lf = mk("path", { class: "fine" }, lg);
+
+  let pace = value, t = 0, over = false; // starts at the top of its cycle; a still frame shows REST
+  const REST = 0.62, rate = spring(1), E = EASE_LIFT;
+
+  function draw() {
+    const k = Math.floor(t), f = t - k, a = prints[k % 3], b = prints[(k + 1) % 3];
+    const p = E(clamp(f / 0.38, 0, 1)), hop = Math.sin(Math.PI * clamp(f / 0.38, 0, 1)) * 10;
+    const at = [lerp(a.x, b.x, p), lerp(a.y, b.y, p), lerp(a.z, b.z, p) + hop];
+    lathe(P, C, at, "z", [[0, 15], [2.6, 15], [2.6, 13.4], [19, 10.2], [19, 12.4], [23, 12.4]]).forEach((s, i) => put(parts[i], s));
+    lf.setAttribute("d", knurl(P, C, at, "z", 0.4, 2.2, 15, 72) + band(P, C, at, "z", 8, 12.4) + disc(P, at, "z", 23, 9.6) + disc(P, at, "z", 23, 8.2));
+    const on = p > 0.5 ? (k + 1) % 3 : k % 3;
+    prints.forEach((q, i) => q.el.sil.classList.toggle("hi", i === on));
+    if (over) read.textContent = "print " + (on + 1);
+  }
+
+  const B = register(stage, (dt) => {
+    if (reducedMotion()) { t = REST; draw(); return false; }
+    stepS(rate, dt);
+    t += dt * pace * rate.x;
+    draw();
+    return true;
+  });
+  bag.add(B.unregister);
+  bag.add(pointer(stage, {
+    move: () => { over = true; rate.t = 0.3; B.wake(); },
+    leave: () => { over = false; rate.t = 1; read.textContent = "rest"; B.wake(); },
+  }));
+  bag.add(() => svg.replaceChildren());
+  return { set: (v) => { pace = v; B.wake(); }, destroy: bag.dispose };
+}
+
+hairline({
+  name: "loupe",
+  means: "A loupe hopping across three photo prints, settling on each to look.",
+  rules: [5, 6, 7, 9],
+  range: [0.12, 0.28, 0.5],
+  tour: [[200, 150], [280, 170], null],
+  mount,
+});
+})();
+(() => {
+const hairline = (fig) => { window.HLF[fig.name] = fig; };
+/**
+ * Plotter: a pen writing a home page onto a sheet on a cutting mat. It draws
+ * the heading twice over, three lines of copy, a button and three cards, one
+ * stroke at a time, lifting between them; then the page is wiped and it starts
+ * again. The stroke being drawn is bright. The pointer over it slows the pen;
+ * the read-out names what it is drawing. The slider is the pace.
+ */
+const {
+  Cam, clamp, facing, fit, prism, proj, rings, spring, stepS, lerp, EASE_LIFT, open,
+  mk, pointer, put, register, disposer, solid, reducedMotion, lathe, knurl, band, disc, boxFaces,
+} = HL;
+
+const PW = 96, PD = 70, PZ = 1.6;
+/** The page, as strokes in its own coordinates (u along x, v along y). */
+const rect = (u0, v0, u1, v1) => [[u0, v0], [u1, v0], [u1, v1], [u0, v1], [u0, v0]];
+const ITEMS = [
+  ["heading", [[10, 11], [60, 11]]], ["heading", [[10, 14], [52, 14]]],
+  ["copy", [[10, 23], [82, 23]]], ["copy", [[10, 28], [76, 28]]], ["copy", [[10, 33], [62, 33]]],
+  ["button", rect(10, 40, 32, 46)],
+  ["card 1", rect(10, 53, 32, 63)], ["card 2", rect(37, 53, 59, 63)], ["card 3", rect(64, 53, 86, 63)],
+];
+const len = (pts) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+/** The first share of a polyline, and where it ends. */
+function part(pts, s) {
+  let left = s * len(pts);
+  const out = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (left >= l) { out.push(b); left -= l; continue; }
+    const k = l ? left / l : 0;
+    out.push([lerp(a[0], b[0], k), lerp(a[1], b[1], k)]);
+    break;
+  }
+  return out;
+}
+
+function mount({ stage, svg, read }, value) {
+  const bag = disposer();
+  const C = Cam(45, 0.5, 2.05);
+  fit(C, [[-10, -10, 0], [PW + 10, PD + 10, 0], [PW + 10, -10, 0], [-10, PD + 10, 0], [60, 14, 54]], 200, 172);
+  const P = proj(C), front = facing(C);
+  const g = mk("g", {}, svg), fine = (d, cls = "fine") => mk("path", { class: cls, d }, g);
+
+  // The mat, its grid on the margins, then the sheet over it.
+  const [m0, m1] = rings(-10, -10, PW + 10, PD + 10, 4, 1.4);
+  put(solid(g), prism(P, front, m0, m1, -4, 0));
+  const mat = boxFaces(P, -10, -10, -4, PW + 10, PD + 10, 0);
+  let grid = "";
+  for (let u = 0; u <= PW + 20; u += 10) grid += mat.top.line(u, 2, u, PD + 18);
+  for (let v = 0; v <= PD + 20; v += 10) grid += mat.top.line(2, v, PW + 18, v);
+  fine(grid, "hatch");
+  const [p0, p1] = rings(0, 0, PW, PD, 2.4, 1);
+  put(solid(g), prism(P, front, p0, p1, 0, PZ));
+
+  const W = (u, v, z = PZ) => P(u, v, z);
+  const done = fine(""), now = fine("", "fine hi");
+  const pen = mk("g", {}, g), parts = [], pd = mk("path", { class: "fine" }, pen);
+  for (let i = 0; i < 6; i++) parts.push(solid(pen));
+  pen.appendChild(pd);
+
+  // Time: each stroke gets its length plus a lift to the next; the wipe takes the last 12%.
+  const L = ITEMS.map(([, pts]) => len(pts) + 14), TOT = L.reduce((a, b) => a + b, 0);
+
+  let pace = value, t = 0, over = false; // starts at the top of its cycle; a still frame shows REST
+  const REST = 0.5, rate = spring(1), E = EASE_LIFT;
+
+  function draw() {
+    const f = t - Math.floor(t), w = f < 0.86 ? f / 0.86 : 1;
+    const wipe = f < 0.86 ? 1 : 1 - E((f - 0.86) / 0.14);
+    let left = w * TOT, d = "", cur = "", tip = [8, 8], up = 1, name = "";
+    ITEMS.forEach(([n, pts], i) => {
+      const lw = len(pts), lift = 14;
+      if (left <= 0) return;
+      if (left < lift) { const a = i ? ITEMS[i - 1][1].at(-1) : [4, 4], k = E(left / lift); tip = [lerp(a[0], pts[0][0], k), lerp(a[1], pts[0][1], k)]; up = 1; left = 0; return; }
+      left -= lift;
+      const s = clamp(left / lw, 0, 1), q = part(pts, s * wipe);
+      const path = open(q.map((p) => W(p[0], p[1])));
+      if (s < 1 && f < 0.86) { cur = path; tip = q.at(-1); up = 0; name = n; } else d += path;
+      left -= lw;
+    });
+    if (f >= 0.86) { tip = [lerp(86, 4, E((f - 0.86) / 0.14)), lerp(58, 4, E((f - 0.86) / 0.14))]; up = 1; }
+    done.setAttribute("d", d);
+    now.setAttribute("d", cur);
+    const at = [tip[0], tip[1], PZ + up * 6];
+    lathe(P, C, at, "z", [[0, 0.5], [5, 2.6], [5, 3.6], [32, 3.6], [32, 4.2], [37, 4.2], [37, 3.6], [44, 3.6]]).forEach((s, i) => put(parts[i], s));
+    pd.setAttribute("d", knurl(P, C, at, "z", 7, 16, 3.6, 28) + band(P, C, at, "z", 26, 3.6) + disc(P, at, "z", 44, 1.4));
+    if (over) read.textContent = name || "lift";
+  }
+
+  const B = register(stage, (dt) => {
+    if (reducedMotion()) { t = REST; draw(); return false; }
+    stepS(rate, dt);
+    t += dt * pace * rate.x;
+    draw();
+    return true;
+  });
+  bag.add(B.unregister);
+  bag.add(pointer(stage, {
+    move: () => { over = true; rate.t = 0.3; B.wake(); },
+    leave: () => { over = false; rate.t = 1; read.textContent = "rest"; B.wake(); },
+  }));
+  bag.add(() => svg.replaceChildren());
+  return { set: (v) => { pace = v; B.wake(); }, destroy: bag.dispose };
+}
+
+hairline({
+  name: "plotter",
+  means: "A pen drawing a home page onto a sheet, one stroke at a time, then wiping it to start again.",
+  rules: [5, 6, 7, 9],
+  range: [0.1, 0.24, 0.45],
+  tour: [[200, 150], [240, 190], null],
+  mount,
+});
+})();
+(() => {
+const hairline = (fig) => { window.HLF[fig.name] = fig; };
+/**
+ * Columns: a result rising out of a plinth. Four columns grow one after
+ * another, the last and tallest the case study's number, hold, and sink back.
+ * Each column carries tick seams on its front and hatching on its shaded side.
+ * The pointer over it slows the rise; the read-out names the column that is
+ * growing. The slider is the pace.
+ */
+const {
+  Cam, clamp, facing, fit, prism, proj, rings, spring, stepS, EASE_LIFT,
+  mk, pointer, put, register, disposer, solid, reducedMotion, boxFaces,
+} = HL;
+
+const X = [8, 36, 64, 92], CW = 18, Y0 = 13, Y1 = 31, BZ = 7, H = [20, 33, 26, 60];
+
+function mount({ stage, svg, read }, value) {
+  const bag = disposer();
+  const C = Cam(45, 0.5, 2.15);
+  fit(C, [[0, 0, 0], [120, 44, 0], [120, 0, 0], [0, 44, 0], [92, Y0, BZ + 60]], 200, 168);
+  const P = proj(C), front = facing(C);
+  const g = mk("g", {}, svg);
+
+  const [b0, b1] = rings(0, 0, 120, 44, 5, 1.6);
+  put(solid(g), prism(P, front, b0, b1, 0, BZ));
+  const base = boxFaces(P, 0, 0, 0, 120, 44, BZ);
+  mk("path", { class: "fine", d: base.front.line(4, 2.4, 116, 2.4) + base.top.line(4, 36, 116, 36) + base.front.screw(8, 4.6, 1) + base.front.screw(112, 4.6, 1) }, g);
+  mk("path", { class: "hatch", d: base.side.hatch(3, 1.5, 41, BZ - 1.5, 3, 30) }, g);
+
+  // Back to front by x: each column, then its own detail.
+  const cols = X.map(() => ({ el: solid(g), fine: mk("path", { class: "fine" }, g), hatch: mk("path", { class: "hatch" }, g) }));
+
+  let pace = value, t = 0, over = false; // starts at the top of its cycle; a still frame shows REST
+  const REST = 0.6, rate = spring(1), E = EASE_LIFT;
+
+  function draw() {
+    const f = t - Math.floor(t);
+    let growing = -1;
+    cols.forEach((c, i) => {
+      const d = i * 0.07;
+      const up = E(clamp((f - d) / 0.3, 0, 1)), down = E(clamp((f - 0.8 - (3 - i) * 0.03) / 0.16, 0, 1));
+      const h = Math.max(1.5, H[i] * up * (1 - down)), x = X[i];
+      if (up > 0.02 && up < 0.98) growing = i;
+      const [r0, r1] = rings(x, Y0, x + CW, Y1, 3.2, 1.1);
+      put(c.el, prism(P, front, r0, r1, BZ, BZ + h));
+      const F = boxFaces(P, x, Y0, BZ, x + CW, Y1, BZ + h);
+      let ticks = "";
+      for (let v = 6; v < h - 2; v += 7) ticks += F.front.line(3, v, CW - 3, v);
+      c.fine.setAttribute("d", ticks + (h > 6 ? F.top.rect(3, 3, CW - 3, Y1 - Y0 - 3, 1.6) : ""));
+      c.hatch.setAttribute("d", h > 5 ? F.side.hatch(2, 2, Y1 - Y0 - 2, h - 2, 3.4, 30) : "");
+      c.el.sil.classList.toggle("hi", i === 3);
+    });
+    if (over) read.textContent = growing < 0 ? "hold" : "col " + (growing + 1);
+  }
+
+  const B = register(stage, (dt) => {
+    if (reducedMotion()) { t = REST; draw(); return false; }
+    stepS(rate, dt);
+    t += dt * pace * rate.x;
+    draw();
+    return true;
+  });
+  bag.add(B.unregister);
+  bag.add(pointer(stage, {
+    move: () => { over = true; rate.t = 0.3; B.wake(); },
+    leave: () => { over = false; rate.t = 1; read.textContent = "rest"; B.wake(); },
+  }));
+  bag.add(() => svg.replaceChildren());
+  return { set: (v) => { pace = v; B.wake(); }, destroy: bag.dispose };
+}
+
+hairline({
+  name: "columns",
+  means: "Four columns rising from a plinth in turn, the last the tallest: a result being built.",
+  rules: [2, 5, 7, 9],
+  range: [0.12, 0.28, 0.5],
+  tour: [[230, 120], [170, 180], null],
+  mount,
+});
+})();
+(() => {
+const hairline = (fig) => { window.HLF[fig.name] = fig; };
+/**
+ * Carton: the sample box a request turns into. Its four flaps fold shut, the
+ * short ones first, then the long ones meet in the middle, and a strip of tape
+ * runs along the seam; then it opens again for the next. The corrugated, shaded
+ * end is hatched. The pointer over it slows the folding; the read-out names
+ * the flap that is moving. The slider is the pace.
+ */
+const {
+  Cam, clamp, facing, fit, prism, proj, rings, spring, stepS, rad, lerp, EASE_LIFT, poly, fillet,
+  mk, pointer, put, register, disposer, solid, reducedMotion, boxFaces, seg,
+} = HL;
+
+const W = 64, D = 46, Z = 38, OPEN = rad(122);
+
+function mount({ stage, svg, read }, value) {
+  const bag = disposer();
+  const C = Cam(45, 0.5, 2.6);
+  fit(C, [[-20, -20, 0], [W + 20, D + 20, 0], [W + 20, -20, Z + 16], [-20, D + 20, Z + 16], [W / 2, D / 2, Z + 26]], 200, 170);
+  const P = proj(C), front = facing(C);
+  const g = mk("g", {}, svg);
+
+  // The box, its corrugated shaded end, the front seam; then the opening and the far walls inside it.
+  const [r0, r1] = rings(0, 0, W, D, 2, 0.8);
+  put(solid(g), prism(P, front, r0, r1, 0, Z));
+  const F = boxFaces(P, 0, 0, 0, W, D, Z);
+  mk("path", { class: "hatch", d: F.side.hatch(2, 3, D - 2, Z - 2, 3, 90) }, g);
+  mk("path", { class: "fine", d: F.front.line(W / 2, 1.5, W / 2, Z - 2) + F.front.rect(W - 18, Z - 14, W - 5, Z - 5, 1) + F.front.line(W - 16, Z - 9.5, W - 7, Z - 9.5) }, g);
+  // The opening, and the far wall's inner foot: painted before the flaps, which cover them when shut.
+  mk("path", { class: "nf lo", d: poly([P(1.5, 1.5, Z), P(W - 1.5, 1.5, Z), P(W - 1.5, D - 1.5, Z), P(1.5, D - 1.5, Z)]) + seg(P(1.5, 1.5, Z - 10), P(W - 1.5, 1.5, Z - 10)) + seg(P(1.5, 1.5, Z), P(1.5, 1.5, Z - 10)) }, g);
+
+  // Flaps, as plates hinged on the rim: [hinge a, hinge b, inward direction, length, name, delay]. Short ones first.
+  const FL = [
+    [[0, 0], [0, D], [1, 0], W / 2 - 1, "left", 0],
+    [[W, 0], [W, D], [-1, 0], W / 2 - 1, "right", 0.05],
+    [[0, 0], [W, 0], [0, 1], D / 2, "back", 0.16],
+    [[0, D], [W, D], [0, -1], D / 2, "front", 0.21],
+  ].map(([a, b, n, l, name, d]) => ({ a, b, n, l, name, d, el: mk("path", { class: "sil" }, g), cr: mk("path", { class: "nf lo" }, g) }));
+  const tape = mk("path", { class: "fine hi" }, g);
+
+  let pace = value, t = 0, over = false; // starts at the top of its cycle; a still frame shows REST
+  const REST = 0.6, rate = spring(1), E = EASE_LIFT;
+
+  function flap(fl, k) {
+    // k = 1 closed (flat over the top), 0 open (leaning out); the hinge stays on the rim
+    const ang = OPEN * (1 - k), dx = fl.n[0] * Math.cos(ang), dy = fl.n[1] * Math.cos(ang), dz = Math.sin(ang);
+    const z = Z + 0.6 + k * (fl.name === "back" || fl.name === "front" ? 1.2 : 0);
+    const tip = (p) => [p[0] + dx * fl.l, p[1] + dy * fl.l, z + dz * fl.l];
+    const q = [[...fl.a, z], [...fl.b, z], tip(fl.b), tip(fl.a)].map((p) => P(p[0], p[1], p[2]));
+    fl.el.setAttribute("d", poly(fillet(q, [0.6, 0.6, 2, 2], 3)));
+    const m = (p, s) => [lerp(p[0], tip(p)[0], s), lerp(p[1], tip(p)[1], s), lerp(z, tip(p)[2], s)];
+    fl.cr.setAttribute("d", seg(P(...m(fl.a, 0.12)), P(...m(fl.b, 0.12))));
+  }
+
+  function draw() {
+    const f = t - Math.floor(t);
+    let moving = "";
+    FL.forEach((fl) => {
+      const shut = E(clamp((f - fl.d) / 0.24, 0, 1)), reopen = E(clamp((f - 0.8 - (0.21 - fl.d) * 0.5) / 0.16, 0, 1));
+      const k = shut * (1 - reopen);
+      if ((shut > 0.02 && shut < 0.98) || (reopen > 0.02 && reopen < 0.98)) moving = fl.name;
+      flap(fl, k);
+    });
+    const run = E(clamp((f - 0.5) / 0.2, 0, 1)) * (f < 0.8 ? 1 : 0);
+    tape.setAttribute("d", run > 0.01 ? poly([P(-0.5, D / 2 - 5, Z + 2.4), P(-0.5 + (W + 1) * run, D / 2 - 5, Z + 2.4), P(-0.5 + (W + 1) * run, D / 2 + 5, Z + 2.4), P(-0.5, D / 2 + 5, Z + 2.4)]) : "");
+    FL[3].el.classList.toggle("hi", run <= 0.01);
+    if (over) read.textContent = moving || (run > 0.01 ? "tape" : "open");
+  }
+
+  const B = register(stage, (dt) => {
+    if (reducedMotion()) { t = REST; draw(); return false; }
+    stepS(rate, dt);
+    t += dt * pace * rate.x;
+    draw();
+    return true;
+  });
+  bag.add(B.unregister);
+  bag.add(pointer(stage, {
+    move: () => { over = true; rate.t = 0.3; B.wake(); },
+    leave: () => { over = false; rate.t = 1; read.textContent = "rest"; B.wake(); },
+  }));
+  bag.add(() => svg.replaceChildren());
+  return { set: (v) => { pace = v; B.wake(); }, destroy: bag.dispose };
+}
+
+hairline({
+  name: "carton",
+  means: "A sample carton folding its flaps shut, short ones first, then taped along the seam.",
+  rules: [2, 5, 7, 9],
+  range: [0.12, 0.28, 0.5],
+  tour: [[200, 120], [240, 180], null],
+  mount,
+});
+})();
+(() => {
+const hairline = (fig) => { window.HLF[fig.name] = fig; };
+/**
+ * Bubbles: a phone lying on the desk, and a conversation lifting off its
+ * screen. The visitor's bubble rises first; the copilot's rises after it, types
+ * (three dots bobbing on its face), then writes its answer in lines; then both
+ * settle back onto the glass. Dashed drops tie each bubble to where it came
+ * from. The pointer over it slows the exchange; the read-out names who is
+ * speaking. The slider is the pace.
+ */
+const {
+  Cam, clamp, facing, fit, prism, proj, rings, spring, stepS, EASE_LIFT, seg,
+  mk, pointer, put, register, disposer, solid, reducedMotion, boxFaces, flatDot, place,
+} = HL;
+
+const PW = 46, PD = 92, PT = 4;
+const A = { x0: -6, y0: 4, x1: 40, y1: 30, top: 56, tail: [33, 34] };
+const Bq = { x0: 6, y0: 44, x1: 64, y1: 78, top: 30, tail: [13, 82] };
+const TK = 5;
+
+function mount({ stage, svg, read }, value) {
+  const bag = disposer();
+  const C = Cam(45, 0.5, 2.0);
+  fit(C, [[0, 0, 0], [PW, PD, 0], [62, 40, 0], [-6, 4, A.top + TK + 2], [64, 78, Bq.top + TK + 4], [0, PD, 0]], 200, 166);
+  const P = proj(C), front = facing(C);
+  const g = mk("g", {}, svg);
+
+  // The phone, flat: its body, the screen, the earpiece and the home bar.
+  const [p0, p1] = rings(0, 0, PW, PD, 7, 1.4);
+  put(solid(g), prism(P, front, p0, p1, 0, PT));
+  const F = boxFaces(P, 0, 0, 0, PW, PD, PT);
+  mk("path", { class: "fine", d: F.top.rect(3, 8, PW - 3, PD - 8, 4) + F.top.rect(PW / 2 - 6, 3.4, PW / 2 + 6, 5, 0.8) + F.top.line(PW / 2 - 7, PD - 4.4, PW / 2 + 7, PD - 4.4) + F.side.line(10, 1.6, 22, 1.6) }, g);
+  const drops = mk("path", { class: "dash" }, g);
+  const mA = flatDot(g, C, 1.5, "dot off"), mB = flatDot(g, C, 1.5, "dot off");
+
+  const mkB = () => ({ tail: solid(g), body: solid(g), fine: mk("path", { class: "fine" }, g) });
+  const ba = mkB(), bb = mkB();
+  const dots = [0, 1, 2].map(() => mk("circle", { r: 0, class: "dot m" }, g));
+
+  function bubble(b, r, z, lines, k) {
+    const [t0, t1] = rings(r.tail[0] - 4.5, r.tail[1] - 4.5, r.tail[0] + 4.5, r.tail[1] + 4.5, 1.6, 0.9);
+    put(b.tail, prism(P, front, t0, t1, z, z + TK));
+    const [o, i] = rings(r.x0, r.y0, r.x1, r.y1, 10, 1.4);
+    put(b.body, prism(P, front, o, i, z, z + TK));
+    const T = boxFaces(P, r.x0, r.y0, z, r.x1, r.y1, z + TK);
+    let d = "";
+    lines.forEach(([u0, v, u1], n) => { const s = clamp(k * lines.length - n, 0, 1); if (s > 0.01) d += T.top.line(u0, v, u0 + (u1 - u0) * s, v); });
+    b.fine.setAttribute("d", d);
+  }
+
+  let pace = value, t = 0, over = false; // starts at the top of its cycle; a still frame shows REST
+  const REST = 0.74, rate = spring(1), E = EASE_LIFT;
+
+  function draw() {
+    const f = t - Math.floor(t), sink = E(clamp((f - 0.88) / 0.12, 0, 1));
+    const ua = E(clamp(f / 0.18, 0, 1)) * (1 - sink), ub = E(clamp((f - 0.2) / 0.18, 0, 1)) * (1 - sink);
+    const za = PT + (A.top - PT) * ua, zb = PT + (Bq.top - PT) * ub;
+    const typing = f > 0.4 && f < 0.58, write = clamp((f - 0.58) / 0.26, 0, 1) * (1 - sink);
+    const ca = [(A.x0 + A.x1) / 2, (A.y0 + A.y1) / 2], cb = [(Bq.x0 + Bq.x1) / 2, (Bq.y0 + Bq.y1) / 2];
+    place(mA, P(ca[0], ca[1], PT)); place(mB, P(cb[0], cb[1], PT));
+    drops.setAttribute("d", (za > PT + 3 ? seg(P(ca[0], ca[1], PT), P(ca[0], ca[1], za)) : "") + (zb > PT + 3 ? seg(P(cb[0], cb[1], PT), P(cb[0], cb[1], zb)) : ""));
+    bubble(ba, A, za, [[8, 9, 36], [8, 15, 26]], ua);
+    bubble(bb, Bq, zb, [[10, 10, 46], [10, 16, 42], [10, 22, 28]], write);
+    dots.forEach((el, i) => {
+      const bob = typing ? Math.max(0, Math.sin((f - 0.4) * 44 - i * 1.1)) * 2.4 : 0;
+      el.setAttribute("r", typing ? 1.9 : 0);
+      place(el, P(Bq.x0 + 19 + i * 8, cb[1], zb + TK + bob));
+    });
+    bb.body.sil.classList.add("hi");
+    if (over) read.textContent = f < 0.2 ? "visitor" : f < 0.88 ? (typing ? "typing" : "copilot") : "settle";
+  }
+
+  const B = register(stage, (dt) => {
+    if (reducedMotion()) { t = REST; draw(); return false; }
+    stepS(rate, dt);
+    t += dt * pace * rate.x;
+    draw();
+    return true;
+  });
+  bag.add(B.unregister);
+  bag.add(pointer(stage, {
+    move: () => { over = true; rate.t = 0.3; B.wake(); },
+    leave: () => { over = false; rate.t = 1; read.textContent = "rest"; B.wake(); },
+  }));
+  bag.add(() => svg.replaceChildren());
+  return { set: (v) => { pace = v; B.wake(); }, destroy: bag.dispose };
+}
+
+hairline({
+  name: "bubbles",
+  means: "A phone on the desk, a visitor's question and the copilot's answer lifting off its screen in turn.",
+  rules: [2, 5, 7, 9],
+  range: [0.12, 0.28, 0.5],
+  tour: [[200, 110], [220, 180], null],
+  mount,
+});
+})();
+(() => {
+const hairline = (fig) => { window.HLF[fig.name] = fig; };
+/**
+ * Devices: the finished page checked on a laptop and a phone at once. Both
+ * screens scroll the same page in step, the phone's reflowed to one column,
+ * pausing between screenfuls. The laptop carries its keyboard and trackpad as
+ * detail; the phone, its earpiece. The phone takes the bright edge. The pointer
+ * over it slows the scroll; the read-out names the section in view. The slider
+ * is the pace.
+ */
+const {
+  Cam, clamp, facing, fit, prism, proj, rings, spring, stepS, EASE_LIFT,
+  mk, pointer, put, register, disposer, solid, reducedMotion, boxFaces,
+} = HL;
+
+const LW = 96, LD = 62, LB = 4, SH = 58, PX = 106, PY = 44, PWd = 26, PTk = 4, PHt = 52;
+const SECT = ["hero", "products", "capacity", "case study", "samples"];
+
+function mount({ stage, svg, read }, value) {
+  const bag = disposer();
+  const C = Cam(45, 0.5, 1.95);
+  fit(C, [[0, 0, 0], [LW, LD, 0], [PX + PWd, PY + PTk, 0], [0, 0, LB + SH], [PX + PWd, PY, PHt], [0, LD, 0]], 200, 164);
+  const P = proj(C), front = facing(C);
+  const g = mk("g", {}, svg);
+  const box = (x0, y0, z0, x1, y1, z1, r, b) => { const [a, i] = rings(x0, y0, x1, y1, r, b); const el = solid(g); put(el, prism(P, front, a, i, z0, z1)); return el; };
+
+  // The laptop: lid first (it stands at the back), then the base in front of it.
+  box(2, 0, LB, LW - 2, 3, LB + SH, 3, 0.9);
+  const lid = boxFaces(P, 2, 0, LB, LW - 2, 3, LB + SH);
+  mk("path", { class: "fine", d: lid.front.rect(4, 4, LW - 8, SH - 6, 1.6) + lid.front.ring((LW - 4) / 2, 2.2, 0.7, 10) }, g);
+  const lap = mk("path", { class: "fine" }, g);
+  box(0, 0, 0, LW, LD, LB, 4, 1.2);
+  const base = boxFaces(P, 0, 0, 0, LW, LD, LB);
+  let keys = "";
+  for (let r = 0; r < 4; r++) keys += base.top.slots(10, 8 + r * 7, LW - 10, 12.5 + r * 7, 13);
+  mk("path", { class: "fine", d: keys + base.top.rect(32, 38, 64, 56, 2) + base.front.line(LW / 2 - 8, 1.8, LW / 2 + 8, 1.8) }, g);
+
+  // The phone, standing at the front right.
+  const ph = box(PX, PY, 0, PX + PWd, PY + PTk, PHt, 4, 1);
+  const pf = boxFaces(P, PX, PY, 0, PX + PWd, PY + PTk, PHt);
+  mk("path", { class: "fine", d: pf.front.rect(2, 5, PWd - 2, PHt - 4, 2.4) + pf.front.line(PWd / 2 - 3, 2.6, PWd / 2 + 3, 2.6) }, g);
+  const phn = mk("path", { class: "fine" }, g);
+  ph.sil.classList.add("hi");
+
+  /** The page as blocks [v0, v1, u0, u1] in screen-width shares; it repeats every 60 units. */
+  const BLOCKS = [[2, 5, 0.06, 0.5], [7, 9, 0.06, 0.4], [12, 22, 0.55, 0.94], [12, 15, 0.06, 0.3], [26, 36, 0.06, 0.3], [26, 36, 0.36, 0.62], [26, 36, 0.68, 0.94], [41, 43, 0.06, 0.7], [46, 56, 0.06, 0.94]];
+  function page(F, w, h, s, phone) {
+    let d = "";
+    for (let rep = -1; rep < 3; rep++) BLOCKS.forEach(([v0, v1, u0, u1]) => {
+      let a = v0 + rep * 60 - s, b = v1 + rep * 60 - s;
+      let x0 = u0, x1 = u1;
+      if (phone) { a = v0 * 1.2 + rep * 72 - s * 1.2; b = v1 * 1.2 + rep * 72 - s * 1.2; x0 = 0.1; x1 = 0.9; }
+      const top = 2, bot = h - 2;
+      if (b < top || a > bot) return;
+      a = clamp(a, top, bot); b = clamp(b, top, bot);
+      d += b - a < 1.2 ? F.line(x0 * w, a, x1 * w, a) : F.rect(x0 * w, a, x1 * w, b, 0.8);
+    });
+    return d;
+  }
+
+  let pace = value, t = 0, over = false; // starts at the top of its cycle; a still frame shows REST
+  const REST = 0.4, rate = spring(1), E = EASE_LIFT;
+  const lf = boxFaces(P, 6, 3, LB + 4, LW - 6, 3, LB + SH - 6).front, pff = boxFaces(P, PX + 2, PY + PTk, 0, PX + PWd - 2, PY + PTk, PHt - 5).front;
+
+  function draw() {
+    const k = Math.floor(t), f = t - k, s = ((k + E(clamp(f / 0.5, 0, 1))) * 20) % 60;
+    lap.setAttribute("d", page(lf, LW - 12, SH - 10, s, false));
+    phn.setAttribute("d", page(pff, PWd - 4, PHt - 9, s, true));
+    if (over) read.textContent = SECT[Math.floor((s / 60) * SECT.length) % SECT.length];
+  }
+
+  const B = register(stage, (dt) => {
+    if (reducedMotion()) { t = REST; draw(); return false; }
+    stepS(rate, dt);
+    t += dt * pace * rate.x;
+    draw();
+    return true;
+  });
+  bag.add(B.unregister);
+  bag.add(pointer(stage, {
+    move: () => { over = true; rate.t = 0.3; B.wake(); },
+    leave: () => { over = false; rate.t = 1; read.textContent = "rest"; B.wake(); },
+  }));
+  bag.add(() => svg.replaceChildren());
+  return { set: (v) => { pace = v; B.wake(); }, destroy: bag.dispose };
+}
+
+hairline({
+  name: "devices",
+  means: "A laptop and a phone scrolling the same page in step: the site checked on both.",
+  rules: [5, 6, 7, 9],
+  range: [0.12, 0.28, 0.5],
+  tour: [[180, 120], [280, 200], null],
+  mount,
+});
+})();
+</script>
 <script>
 const $ = (s) => document.querySelector(s);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -804,7 +2582,11 @@ h1 { font-size: 30px; letter-spacing: -.02em; line-height: 1.1; margin: 16px 0 8
 ${siteCSS}
 [hidden] { display: none !important; }
 /* v5: one small vector animation per step, strung together */
-.vig { position: relative; width: 300px; height: 200px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px var(--n200), 0 12px 32px -16px rgb(0 0 0 / .18); }
+.vig { position: relative; width: 360px; height: 288px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px var(--n200), 0 12px 32px -16px rgb(0 0 0 / .18); overflow: hidden; }
+.hl-st { position: absolute; inset: 0; opacity: 0; transform: scale(.97); filter: blur(2px); transition: opacity .35s ease, transform .5s cubic-bezier(.23,1,.32,1), filter .35s ease; }
+.hl-st.in { opacity: 1; transform: none; filter: none; transition-delay: .18s; }
+.hl-st.out { opacity: 0; transform: scale(1.02); filter: blur(2px); transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .hl-st, .hl-st.in, .hl-st.out { transform: none; filter: none; } }
 .vg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transform: scale(.96); filter: blur(2px); transition: opacity .3s ease, transform .4s cubic-bezier(.23,1,.32,1), filter .3s ease; }
 .vg.on { opacity: 1; transform: none; filter: none; transition-delay: .25s; }
 .vg * { transform-box: fill-box; transform-origin: center; }
@@ -961,6 +2743,7 @@ ${siteCSS}
 
 .site { font-family: var(--font); }
 </style></head><body><div class="stage" id="app"></div>
+<script>${(document.getElementById('hl-src') || {}).textContent || ''}<\/script>
 <script>
 const KIND0 = ${JSON.stringify(kind)}, STAGE0 = ${JSON.stringify(stage)}, DECK = ${JSON.stringify(DECK)}, STATUS0 = ${JSON.stringify(status)};
 const SITE = \`${site}\`;
@@ -995,7 +2778,7 @@ function build() {
 function paintBuildSteps() {
   const l = $('#bsteps'); if (!l) return;
   l.innerHTML = STEPS.map(([t, d], i) => \`<li class="\${i < step ? 'done' : i === step ? 'now' : ''}"><span class="ck">\${i < step ? '<i class="ph-bold ph-check"></i>' : ''}</span><span><b>\${t}</b><small>\${d}</small></span></li>\`).join('');
-  const vg = $('#vig'); if (vg) vg.querySelectorAll('.vg').forEach((el, i) => el.classList.toggle('on', i === Math.min(step, STEPS.length - 1)));
+  showFig(Math.min(step, STEPS.length - 1));
   const pg = $('#espg');
   if (pg) { pg.querySelectorAll('.wb').forEach((el) => { const a = +el.dataset.at; el.classList.toggle('done', a < step); el.classList.toggle('now', a === step); });
     pg.classList.toggle('brand', step >= 2); pg.classList.toggle('reading', step === 0); pg.classList.toggle('phone', step >= 7); }
@@ -1004,8 +2787,25 @@ function paintBuildSteps() {
   const c = $('#bcount'); if (c) c.textContent = \`\${Math.min(step + 1, STEPS.length)} of \${STEPS.length}\`;
   host({ type: 'progress', step, of: STEPS.length });
 }
+/* v5: one Hairline figure per step (./hairline/*.js), mounted into the card and swapped as the step changes */
+const FIGS = ['carousel', 'swatches', 'loupe', 'plotter', 'columns', 'carton', 'bubbles', 'devices'];
+let figOn = -1, figH = null;
+function showFig(i) {
+  if (i === figOn || !window.HLF || !window.HL) return;
+  const box = $('#vig'); if (!box) return;
+  figOn = i;
+  HL.inject(document); HL.injectDetail(document);
+  const old = box.querySelector('.hl-st:not(.out)'), oldH = figH;
+  if (old) { old.classList.add('out'); setTimeout(() => { if (oldH) oldH.destroy(); old.remove(); }, 420); }
+  const fig = window.HLF[FIGS[i]], st = document.createElement('div');
+  st.className = 'hl-st'; st.setAttribute('data-hairline', fig.name); box.appendChild(st);
+  const svg = HL.mk('svg', { viewBox: '0 0 400 320', 'aria-hidden': 'true' }, st);
+  figH = fig.mount({ stage: st, svg, read: { textContent: '' } }, 1000 / STEP_MS); // one cycle per step
+  requestAnimationFrame(() => requestAnimationFrame(() => st.classList.add('in')));
+}
 function finishBuild() {
   building = false;
+  setTimeout(() => { if (figH) figH.destroy(); figH = null; figOn = -1; }, 520);
   const v = $('#veil'); if (v) { v.classList.add('out'); setTimeout(() => v.remove(), 500); }
   $('#ed').classList.remove('is-building');
   $('#cin').disabled = false; $('#cin').placeholder = 'What should change?';
@@ -1043,7 +2843,7 @@ function editor() {
       <button class="ver" id="ver"><i class="ph ph-clock-counter-clockwise"></i><span id="vn">Version 1</span><i class="ph ph-caret-down" style="font-size:11px"></i></button></div>
       <div class="pane" id="pane" hidden></div>
       <div style="position:relative;flex:1;min-height:0;display:flex"><div class="view" id="view"><div class="wrap">\${SITE}</div></div>\${building ? \`<div class="veil" id="veil"><div class="es">
-        <div class="vig" id="vig"><svg class="vg on" viewBox="0 0 240 160" aria-hidden="true"><rect x="72" y="38" width="104" height="64" rx="6" fill="#f1f1f1" stroke="#c9c9c9" transform="rotate(-9 124 70)"/><rect x="72" y="38" width="104" height="64" rx="6" fill="#f1f1f1" stroke="#c9c9c9" transform="rotate(5 124 70)"/><g><rect x="66" y="44" width="108" height="66" rx="6" fill="#fff" stroke="#262626" stroke-width="1.5"/><rect x="78" y="56" width="38" height="5" rx="2.5" fill="#262626"/><rect x="78" y="68" width="44" height="4" rx="2" fill="#c9c9c9"/><rect x="78" y="77" width="32" height="4" rx="2" fill="#c9c9c9"/><rect x="130" y="56" width="32" height="40" rx="4" fill="#ececec"/></g><rect class="v-scan" x="62" y="46" width="116" height="2" rx="1" fill="#0d99ff"/></svg><svg class="vg" viewBox="0 0 240 160" aria-hidden="true"><circle class="v-pop" style="--d:0s" cx="72" cy="62" r="14" fill="#262626"/><circle class="v-pop" style="--d:.15s" cx="104" cy="62" r="14" fill="#7a7a7a"/><circle class="v-pop" style="--d:.3s" cx="136" cy="62" r="14" fill="#c9c9c9"/><circle class="v-pop" style="--d:.45s" cx="168" cy="62" r="14" fill="#fff" stroke="#c9c9c9"/><text class="v-pop" style="--d:.65s" x="72" y="122" font-family="Georgia, serif" font-size="30" font-weight="600" fill="#262626">Aa</text><rect class="v-grow" style="--d:.8s" x="118" y="102" width="62" height="5" rx="2.5" fill="#262626"/><rect class="v-grow" style="--d:.95s" x="118" y="113" width="44" height="4" rx="2" fill="#c9c9c9"/></svg><svg class="vg" viewBox="0 0 240 160" aria-hidden="true"><rect x="70" y="34" width="100" height="84" rx="6" fill="#f1f1f1"/><circle cx="146" cy="56" r="8" fill="#fff"/><path d="M70 118 L104 78 L126 100 L142 86 L170 118 Z" fill="#d6d6d6"/><g class="v-crop" fill="none" stroke="#0d99ff" stroke-width="3" stroke-linecap="round"><path d="M64 46 V28 H82"/><path d="M158 28 H176 V46"/><path d="M176 106 V124 H158"/><path d="M82 124 H64 V106"/></g></svg><svg class="vg" viewBox="0 0 240 160" aria-hidden="true"><rect x="74" y="24" width="92" height="112" rx="6" fill="#fff" stroke="#c9c9c9"/><line class="v-write" style="--d:0s" x1="88" y1="44" x2="142" y2="44" stroke="#262626" stroke-width="6" stroke-linecap="round"/><line class="v-write" style="--d:.35s" x1="88" y1="60" x2="152" y2="60" stroke="#c9c9c9" stroke-width="4" stroke-linecap="round"/><line class="v-write" style="--d:.6s" x1="88" y1="72" x2="146" y2="72" stroke="#c9c9c9" stroke-width="4" stroke-linecap="round"/><line class="v-write" style="--d:.85s" x1="88" y1="84" x2="130" y2="84" stroke="#c9c9c9" stroke-width="4" stroke-linecap="round"/><rect class="v-write2" style="--d:1.1s" x="88" y="100" width="34" height="12" rx="6" fill="#262626"/><rect class="v-caret" x="134" y="79" width="2" height="10" fill="#0d99ff"/></svg><svg class="vg" viewBox="0 0 240 160" aria-hidden="true"><rect x="56" y="32" width="128" height="92" rx="8" fill="#fff" stroke="#c9c9c9"/><text x="68" y="68" font-family="Georgia, serif" font-size="34" fill="#262626">“</text><rect x="90" y="48" width="40" height="4" rx="2" fill="#c9c9c9"/><rect x="90" y="57" width="28" height="4" rx="2" fill="#c9c9c9"/><line x1="68" y1="110" x2="172" y2="110" stroke="#ececec"/><rect class="v-bar" style="--d:0s" x="140" y="82" width="8" height="28" rx="2" fill="#c9c9c9"/><rect class="v-bar" style="--d:.15s" x="152" y="90" width="8" height="20" rx="2" fill="#c9c9c9"/><rect class="v-bar" style="--d:.3s" x="164" y="100" width="8" height="10" rx="2" fill="#0d99ff"/><rect x="68" y="88" width="54" height="5" rx="2.5" fill="#262626"/><rect x="68" y="98" width="38" height="4" rx="2" fill="#c9c9c9"/></svg><svg class="vg" viewBox="0 0 240 160" aria-hidden="true"><rect x="68" y="22" width="104" height="116" rx="8" fill="#fff" stroke="#c9c9c9"/><rect x="80" y="36" width="80" height="16" rx="4" fill="#fff" stroke="#c9c9c9"/><rect x="80" y="60" width="80" height="16" rx="4" fill="#fff" stroke="#c9c9c9"/><rect x="80" y="84" width="80" height="16" rx="4" fill="#fff" stroke="#c9c9c9"/><rect class="v-grow" style="--d:0s" x="86" y="42" width="44" height="4" rx="2" fill="#262626"/><rect class="v-grow" style="--d:.4s" x="86" y="66" width="56" height="4" rx="2" fill="#262626"/><rect class="v-grow" style="--d:.8s" x="86" y="90" width="34" height="4" rx="2" fill="#262626"/><rect class="v-press" x="80" y="110" width="42" height="16" rx="8" fill="#262626"/><g class="v-pop" style="--d:1.3s"><circle cx="148" cy="118" r="9" fill="#0d99ff"/><path d="M144 118 l3 3 l5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></svg><svg class="vg" viewBox="0 0 240 160" aria-hidden="true"><g class="v-in" style="--d:0s"><rect x="108" y="30" width="78" height="22" rx="11" fill="#262626"/><rect x="120" y="39" width="50" height="4" rx="2" fill="#fff" opacity=".7"/></g><g class="v-in l" style="--d:.5s"><rect x="54" y="62" width="96" height="30" rx="11" fill="#f1f1f1"/><rect x="66" y="71" width="70" height="4" rx="2" fill="#c9c9c9"/><rect x="66" y="80" width="46" height="4" rx="2" fill="#c9c9c9"/></g><g class="v-in l" style="--d:1s"><rect x="54" y="102" width="46" height="22" rx="11" fill="#f1f1f1"/><circle class="v-dot" style="--d:0s" cx="68" cy="113" r="3" fill="#0d99ff"/><circle class="v-dot" style="--d:.15s" cx="77" cy="113" r="3" fill="#0d99ff"/><circle class="v-dot" style="--d:.3s" cx="86" cy="113" r="3" fill="#0d99ff"/></g></svg><svg class="vg" viewBox="0 0 240 160" aria-hidden="true"><rect x="50" y="38" width="104" height="66" rx="5" fill="#fff" stroke="#262626" stroke-width="1.5"/><path d="M42 108 H162 L156 116 H48 Z" fill="#262626"/><rect x="60" y="48" width="40" height="5" rx="2.5" fill="#262626"/><rect x="60" y="59" width="56" height="4" rx="2" fill="#c9c9c9"/><rect x="118" y="48" width="28" height="30" rx="3" fill="#ececec"/><g class="v-in" style="--d:.2s"><rect x="164" y="52" width="34" height="64" rx="7" fill="#fff" stroke="#262626" stroke-width="1.5"/><rect x="171" y="62" width="20" height="4" rx="2" fill="#262626"/><rect x="171" y="70" width="20" height="16" rx="2" fill="#ececec"/><rect x="171" y="90" width="14" height="3" rx="1.5" fill="#c9c9c9"/></g><rect class="v-scan2" x="50" y="40" width="2" height="62" fill="#0d99ff"/><g class="v-pop" style="--d:1.4s"><circle cx="196" cy="50" r="10" fill="#0d99ff"/><path d="M191.5 50 l3 3 l5.5 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></g></svg></div>
+        <div class="vig" id="vig"></div>
         <span class="segcap" id="segcap" aria-live="polite">\${STEPS[0][0]}</span>
         <div class="segs2" id="segs2" style="--d:\${STEP_MS}ms" role="progressbar" aria-label="Build progress" aria-valuemin="0" aria-valuemax="\${STEPS.length}">\${STEPS.map((_, i) => \`<span class="\${i === 0 ? 'now' : ''}"><i></i></span>\`).join('')}</div>
         <button class="btn btn-l es-back" onclick="host({ type: 'back' })"><i class="ph ph-arrow-left"></i>Back to your deck</button></div></div>\` : ''}<div class="bar" id="bar"></div></div></section></div>\`;
