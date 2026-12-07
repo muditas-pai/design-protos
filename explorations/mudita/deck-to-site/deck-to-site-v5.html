@@ -1613,169 +1613,51 @@ var HL = (() => {
 window.HLF = {};
 (() => {
 const hairline = (fig) => { window.HLF[fig.name] = fig; };
-/**
- * Carousel: a slide projector's round tray, read one slide at a time. The tray
- * turns a slot, and the slide that comes to the gate lifts out to be read, then
- * drops back. It runs on its own, as a loader does; the pointer over it slows
- * the turn so a slide can be followed, and the read-out names the slide at the
- * gate. The slider is the pace, in turns per second.
- *
- * Ambient motion on one clock: a phase that advances by the pace, eased into
- * a turn, a lift and a drop. The slides are re-ordered back to front as the
- * tray turns, by moving their groups.
- */
 const {
-  Cam, clamp, facing, fit, prism, proj, rings, spring, stepS, rad, EASE_LIFT,
-  mk, pointer, put, register, disposer, solid, reducedMotion,
-  lathe, knurl, band, disc, near, seen, face,
+  Cam, clamp, facing, fit, prism, proj, rings, spring, stepS, lerp, EASE_LIFT, seg, poly,
+  mk, pointer, put, register, disposer, solid, reducedMotion, boxFaces,
 } = HL;
 
-const N = 16, SLOT = (Math.PI * 2) / N, GATE = rad(18);
-const RIN = 22, ROUT = 54, T = 2.4, Z0 = 9, Z1 = 39, LIFT = 18;
-
-/** A ring turned by a about the tray's centre: samples and their normals both. */
-const turn = (ring, a) => {
-  const c = Math.cos(a), s = Math.sin(a);
-  return ring.map((q) => ({ u: q.u * c - q.v * s, v: q.u * s + q.v * c, nu: q.nu * c - q.nv * s, nv: q.nu * s + q.nv * c }));
+/** A rounded slab from (x0, y0, z0) to (x1, y1, z1), written into a solid. */
+const slab = (P, front, el, x0, y0, x1, y1, z0, z1, r = 2) => {
+  const b = Math.max(0.3, Math.min(0.9, (x1 - x0) / 2 - 0.2, (y1 - y0) / 2 - 0.2));
+  const [o, i] = rings(x0, y0, x1, y1, r, b);
+  put(el, prism(P, front, o, i, z0, Math.max(z1, z0 + 0.3)));
 };
+
+const N = 7, W = 72, D = 40.5, GAP = 9;
+const lay = (F) => F.top.line(6, 7, 30, 7) + F.top.line(6, 12, 24, 12) + F.top.line(6, 16, 20, 16) + F.top.rect(40, 6, W - 6, D - 6, 1.4);
 
 function mount({ stage, svg, read }, value) {
   const bag = disposer();
-  const C = Cam(45, 0.5, 1.72);
-  fit(C, [[-62, -62, 0], [62, 62, 0], [62, -62, 0], [-62, 62, 0], [50, 16, Z1 + LIFT + 4]], 200, 170);
-  const P = proj(C), front = facing(C), depth = near(C), sees = seen(C);
-  const [ring0, inner0] = rings(RIN, -T / 2, ROUT, T / 2, 1.1, 0.5);
-
-  const g = mk("g", {}, svg);
-  // The tray: a knurled base, then its seam. It never moves and sits under everything.
-  const base = lathe(P, C, [0, 0, 0], "z", [[0, 62], [Z0 - 2, 62], [Z0 - 2, 58], [Z0, 58]]);
-  base.forEach((s) => put(solid(g), s));
-  mk("path", { class: "fine", d: knurl(P, C, [0, 0, 0], "z", 1.2, Z0 - 3.4, 62, 120) + band(P, C, [0, 0, 0], "z", Z0 - 2.6, 62) }, g);
-  mk("path", { class: "fine", d: disc(P, [0, 0, 0], "z", Z0, 50) }, g);
-
-  // The hub, one item in the depth order like the slides.
-  const hub = { g: mk("g", {}, g), d: depth(0, 0, 20) };
-  lathe(P, C, [0, 0, 0], "z", [[Z0, 16], [Z1 - 4, 16], [Z1 - 4, 12], [Z1, 12]]).forEach((s) => put(solid(hub.g), s));
-  mk("path", { class: "fine", d: disc(P, [0, 0, 0], "z", Z1, 4.5) + band(P, C, [0, 0, 0], "z", Z0 + 4, 16) }, hub.g);
-
-  const slides = [];
-  for (let i = 0; i < N; i++) {
-    const sg = mk("g", {}, g), el = solid(sg), win = mk("path", { class: "fine" }, sg);
-    slides.push({ g: sg, el, win, d: 0 });
-  }
-
-  function slide(i, th, lift) {
-    const s = slides[i], c = Math.cos(th), sn = Math.sin(th);
-    put(s.el, prism(P, front, turn(ring0, th), turn(inner0, th), Z0 + lift, Z1 + lift));
-    // the film window, on whichever broad face is toward the viewer
-    const nt = [-sn, c, 0], k = sees(nt) ? 1 : -1;
-    const F = face(P, [RIN * c - sn * k * T / 2, RIN * sn + c * k * T / 2, Z1 + lift], [c, sn, 0], [0, 0, -1], nt.map((x) => x * k));
-    s.win.setAttribute("d", F.rect(6, 5, ROUT - RIN - 6, Z1 - Z0 - 6, 1.2) + F.rect(8, 7, ROUT - RIN - 8, Z1 - Z0 - 8, 0.6));
-    s.d = depth((RIN + ROUT) / 2 * c, (RIN + ROUT) / 2 * sn, 20);
-  }
-
-  let pace = value, t = 0, over = false; // starts at the top of its cycle; a still frame shows REST
-  const REST = 0.7, rate = spring(1);
-  const E = EASE_LIFT;
-
-  function draw() {
-    const k = Math.floor(t), f = t - k, j = (k + 1) % N;
-    const rot = -(k + E(clamp(f / 0.42, 0, 1))) * SLOT;
-    const lift = f < 0.46 ? 0 : f < 0.6 ? E((f - 0.46) / 0.14) : f < 0.86 ? 1 : 1 - E((f - 0.86) / 0.14);
-    for (let i = 0; i < N; i++) {
-      slide(i, GATE + i * SLOT + rot, i === j ? lift * LIFT : 0);
-      slides[i].el.sil.classList.toggle("hi", i === j);
-    }
-    [hub, ...slides].sort((a, b) => a.d - b.d).forEach((it) => g.appendChild(it.g));
-    if (over) read.textContent = "slide " + String(j + 1).padStart(2, "0");
-  }
-
-  const B = register(stage, (dt) => {
-    if (reducedMotion()) { t = REST; draw(); return false; }
-    stepS(rate, dt);
-    t += dt * pace * rate.x;
-    draw();
-    return true;
-  });
-  bag.add(B.unregister);
-
-  bag.add(pointer(stage, {
-    move: () => { over = true; rate.t = 0.3; B.wake(); },
-    leave: () => { over = false; rate.t = 1; read.textContent = "rest"; B.wake(); },
-  }));
-  bag.add(() => svg.replaceChildren());
-
-  return { set: (v) => { pace = v; B.wake(); }, destroy: bag.dispose };
-}
-
-hairline({
-  name: "carousel",
-  means: "A slide tray turning one slot at a time; the slide at the gate lifts out to be read.",
-  rules: [5, 6, 7, 9],
-  range: [0.12, 0.28, 0.5],
-  tour: [[250, 140], [180, 200], null],
-  mount,
-});
-})();
-(() => {
-const hairline = (fig) => { window.HLF[fig.name] = fig; };
-/**
- * Swatches: a paint-chip fan deck, riveted at one end. It fans open from the
- * top strip down, staggered, holds, and folds shut again: the brand's colours
- * being laid out. Each strip carries its chips as seams, and the deeper chips
- * as denser hatching, so the tones read without colour. The pointer over it
- * slows the fan; the read-out says how open it is. The slider is the pace.
- */
-const {
-  Cam, clamp, facing, fit, prism, proj, rrect, spring, stepS, rad, EASE_LIFT,
-  mk, pointer, put, register, disposer, solid, reducedMotion, lathe, disc, face,
-} = HL;
-
-const N = 7, L = 92, HW = 10, TK = 1.4, GAP = 1.9, A0 = rad(-34), SPREAD = rad(122);
-
-const turn = (ring, a) => {
-  const c = Math.cos(a), s = Math.sin(a);
-  return ring.map((q) => ({ u: q.u * c - q.v * s, v: q.u * s + q.v * c, nu: q.nu * c - q.nv * s, nv: q.nu * s + q.nv * c }));
-};
-
-function mount({ stage, svg, read }, value) {
-  const bag = disposer();
-  const C = Cam(45, 0.5, 2.3);
-  const pts = [[0, 0, N * GAP + 4]];
-  for (let a = -40; a <= 92; a += 4) pts.push([Math.cos(rad(a)) * (L - 6), Math.sin(rad(a)) * (L - 6), 0], [Math.cos(rad(a)) * 12, Math.sin(rad(a)) * 12, 0]);
-  fit(C, pts, 200, 166);
+  const C = Cam(45, 0.5, 2.0);
+  fit(C, [[0, 0, 0], [W, D, 0], [W, 0, 0], [0, D, 0], [0, 0, (N - 1) * GAP + 2]], 200, 166);
   const P = proj(C), front = facing(C);
-  const ring0 = rrect(-9, -HW, L - 9, HW, 6), inner0 = rrect(-8.2, -HW + 0.8, L - 9.8, HW - 0.8, 5.2);
-
   const g = mk("g", {}, svg);
-  // Bottom strip first: each one above covers the one below, and its own detail goes straight after it.
-  const strips = [];
-  for (let i = 0; i < N; i++) strips.push({ el: solid(g), fine: mk("path", { class: "fine" }, g), hatch: mk("path", { class: "hatch" }, g) });
-  const top = (N - 1) * GAP + TK;
-  lathe(P, C, [0, 0, top], "z", [[0, 5.6], [1.6, 5.6], [1.6, 3.2], [3.4, 3.2]]).forEach((s) => put(solid(g), s));
-  mk("path", { class: "fine", d: disc(P, [0, 0, top], "z", 3.4, 1.6) }, g);
+  const planes = [];
+  for (let i = 0; i < N; i++) planes.push({ el: solid(g), f: mk("path", { class: "fine" }, g) });
+  const scan = mk("path", { class: "fine nf hi" }, g);
 
-  let pace = value, t = 0, over = false, shown = 0; // starts at the top of its cycle; a still frame shows REST
-  const REST = 0.55, rate = spring(1), E = EASE_LIFT;
+  let pace = value, t = 0, over = false;
+  const REST = 0.45, rate = spring(1), E = EASE_LIFT;
 
   function draw() {
     const f = t - Math.floor(t);
-    let open = 0;
-    strips.forEach((s, i) => {
-      const d = (N - 1 - i) * 0.035;
-      const o = f < 0.72 ? E(clamp((f - d) / 0.34, 0, 1)) : 1 - E(clamp((f - 0.72 - d * 0.6) / 0.22, 0, 1));
-      const a = A0 + SPREAD * (i / (N - 1)) * o, z0 = i * GAP, z1 = z0 + TK;
-      put(s.el, prism(P, front, turn(ring0, a), turn(inner0, a), z0, z1));
-      const F = face(P, [0, 0, z1], [Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0], [0, 0, 1]);
-      s.fine.setAttribute("d", F.line(14, -HW + 0.8, 14, HW - 0.8) + F.line(34, -HW + 0.8, 34, HW - 0.8) + F.line(54, -HW + 0.8, 54, HW - 0.8) + F.line(72, -HW + 0.8, 72, HW - 0.8) + F.rect(4, -4, 11, 4, 1));
-      s.hatch.setAttribute("d", F.hatch(55, -HW + 1.6, 71, HW - 1.6, 4.2, 62) + F.hatch(73, -HW + 1.6, L - 12, HW - 1.6, 2.6, 62));
-      s.el.sil.classList.toggle("hi", i === N - 1);
-      if (i === N - 1) open = o;
+    const fold = f < 0.62 ? 0 : f < 0.8 ? E((f - 0.62) / 0.18) : f < 0.9 ? 1 : 1 - E((f - 0.9) / 0.1);
+    const gap = lerp(GAP, 1.8, fold), sz = clamp((f - 0.04) / 0.54, 0, 1) * (N - 1) * GAP;
+    let at = 0;
+    planes.forEach((p, i) => {
+      const z = i * gap, done = i * GAP <= sz && f < 0.9;
+      if (done) at = i + 1;
+      slab(P, front, p.el, 0, 0, W, D, z, z + 1.2, 2.4);
+      p.f.setAttribute("d", done ? lay(boxFaces(P, 0, 0, z, W, D, z + 1.2)) : "");
+      g.appendChild(p.el.g); g.appendChild(p.f);
+      if (i * GAP <= sz) g.appendChild(scan);
     });
-    shown = Math.round(open * 100);
-    if (over) read.textContent = "open " + shown + "%";
+    const zs = f < 0.6 ? sz * (gap / GAP) + 1.4 : -99;
+    scan.setAttribute("d", zs > 0 ? poly([P(-4, -4, zs), P(W + 4, -4, zs), P(W + 4, D + 4, zs), P(-4, D + 4, zs)]) : "");
+    if (over) read.textContent = at + " of " + N;
   }
-
   const B = register(stage, (dt) => {
     if (reducedMotion()) { t = REST; draw(); return false; }
     stepS(rate, dt);
@@ -1793,129 +1675,41 @@ function mount({ stage, svg, read }, value) {
 }
 
 hairline({
-  name: "swatches",
-  means: "A fan deck of colour chips, riveted at one end, opening strip by strip and folding shut.",
+  name: "layers",
+  means: "Seven slides as an exploded stack of planes; a scan passes up through them, then the stack folds into one.",
   rules: [2, 5, 7, 9],
   range: [0.12, 0.28, 0.5],
-  tour: [[220, 150], [160, 190], null],
+  tour: [[200, 140], [240, 200], null],
   mount,
 });
 })();
 (() => {
 const hairline = (fig) => { window.HLF[fig.name] = fig; };
-/**
- * Loupe: three photo prints on a desk and a loupe that hops from one to the
- * next, settling on each to look. The print under it takes the bright edge.
- * Each print carries its picture as fine lines: a border, a ridge, a sun. The
- * pointer over it slows the hop; the read-out names the print being looked at.
- * The slider is the pace.
- */
 const {
-  Cam, clamp, facing, fit, prism, proj, rrect, spring, stepS, rad, lerp, EASE_LIFT,
-  mk, pointer, put, register, disposer, solid, reducedMotion, lathe, knurl, band, disc, face, seg,
+  Cam, clamp, facing, fit, prism, proj, rings, spring, stepS, lerp, EASE_LIFT, seg, poly,
+  mk, pointer, put, register, disposer, solid, reducedMotion, boxFaces,
 } = HL;
 
-const PR = [[-46, 4, rad(-9)], [4, -10, rad(6)], [50, 10, rad(-5)]], PW = 26, PH = 20, TK = 1.1;
-
-const turn = (ring, a, x, y) => {
-  const c = Math.cos(a), s = Math.sin(a);
-  return ring.map((q) => ({ u: x + q.u * c - q.v * s, v: y + q.u * s + q.v * c, nu: q.nu * c - q.nv * s, nv: q.nu * s + q.nv * c }));
+/** A rounded slab from (x0, y0, z0) to (x1, y1, z1), written into a solid. */
+const slab = (P, front, el, x0, y0, x1, y1, z0, z1, r = 2) => {
+  const b = Math.max(0.3, Math.min(0.9, (x1 - x0) / 2 - 0.2, (y1 - y0) / 2 - 0.2));
+  const [o, i] = rings(x0, y0, x1, y1, r, b);
+  put(el, prism(P, front, o, i, z0, Math.max(z1, z0 + 0.3)));
 };
 
-function mount({ stage, svg, read }, value) {
-  const bag = disposer();
-  const C = Cam(45, 0.5, 2.25);
-  fit(C, [[-76, -24, 0], [80, 36, 0], [-20, -40, 0], [20, 44, 0], [4, -10, 40]], 200, 172);
-  const P = proj(C), front = facing(C);
-  const ring0 = rrect(-PW, -PH, PW, PH, 1.6), inner0 = rrect(-PW + 0.6, -PH + 0.6, PW - 0.6, PH - 0.6, 1);
-
-  const g = mk("g", {}, svg);
-  const prints = PR.map(([x, y, a], i) => {
-    const z0 = i * 1.3, z1 = z0 + TK, el = solid(g);
-    put(el, prism(P, front, turn(ring0, a, x, y), turn(inner0, a, x, y), z0, z1));
-    const F = face(P, [x, y, z1], [Math.cos(a), Math.sin(a), 0], [-Math.sin(a), Math.cos(a), 0], [0, 0, 1]);
-    const ridge = [[-21, 6], [-11, -4], [-4, 2], [6, -9], [14, -1], [21, 4]];
-    let d = F.rect(-22, -16, 22, 9, 0.6) + F.ring(13, -9, 2.6, 16);
-    for (let k = 0; k + 1 < ridge.length; k++) d += F.line(ridge[k][0], ridge[k][1], ridge[k + 1][0], ridge[k + 1][1]);
-    mk("path", { class: "fine", d }, g);
-    mk("path", { class: "hatch", d: F.hatch(-21, -1, 21, 8.4, 3.2, 20) }, g);
-    return { el, x, y, z: z1 };
-  });
-  // The loupe: base ring, a cone, the rim and its glass. Rebuilt where it stands.
-  const lg = mk("g", {}, g), parts = [solid(lg), solid(lg), solid(lg), solid(lg), solid(lg)], lf = mk("path", { class: "fine" }, lg);
-
-  let pace = value, t = 0, over = false; // starts at the top of its cycle; a still frame shows REST
-  const REST = 0.62, rate = spring(1), E = EASE_LIFT;
-
-  function draw() {
-    const k = Math.floor(t), f = t - k, a = prints[k % 3], b = prints[(k + 1) % 3];
-    const p = E(clamp(f / 0.38, 0, 1)), hop = Math.sin(Math.PI * clamp(f / 0.38, 0, 1)) * 10;
-    const at = [lerp(a.x, b.x, p), lerp(a.y, b.y, p), lerp(a.z, b.z, p) + hop];
-    lathe(P, C, at, "z", [[0, 15], [2.6, 15], [2.6, 13.4], [19, 10.2], [19, 12.4], [23, 12.4]]).forEach((s, i) => put(parts[i], s));
-    lf.setAttribute("d", knurl(P, C, at, "z", 0.4, 2.2, 15, 72) + band(P, C, at, "z", 8, 12.4) + disc(P, at, "z", 23, 9.6) + disc(P, at, "z", 23, 8.2));
-    const on = p > 0.5 ? (k + 1) % 3 : k % 3;
-    prints.forEach((q, i) => q.el.sil.classList.toggle("hi", i === on));
-    if (over) read.textContent = "print " + (on + 1);
-  }
-
-  const B = register(stage, (dt) => {
-    if (reducedMotion()) { t = REST; draw(); return false; }
-    stepS(rate, dt);
-    t += dt * pace * rate.x;
-    draw();
-    return true;
-  });
-  bag.add(B.unregister);
-  bag.add(pointer(stage, {
-    move: () => { over = true; rate.t = 0.3; B.wake(); },
-    leave: () => { over = false; rate.t = 1; read.textContent = "rest"; B.wake(); },
-  }));
-  bag.add(() => svg.replaceChildren());
-  return { set: (v) => { pace = v; B.wake(); }, destroy: bag.dispose };
-}
-
-hairline({
-  name: "loupe",
-  means: "A loupe hopping across three photo prints, settling on each to look.",
-  rules: [5, 6, 7, 9],
-  range: [0.12, 0.28, 0.5],
-  tour: [[200, 150], [280, 170], null],
-  mount,
-});
-})();
-(() => {
-const hairline = (fig) => { window.HLF[fig.name] = fig; };
-/**
- * Plotter: a pen writing a home page onto a sheet on a cutting mat. It draws
- * the heading twice over, three lines of copy, a button and three cards, one
- * stroke at a time, lifting between them; then the page is wiped and it starts
- * again. The stroke being drawn is bright. The pointer over it slows the pen;
- * the read-out names what it is drawing. The slider is the pace.
- */
-const {
-  Cam, clamp, facing, fit, prism, proj, rings, spring, stepS, lerp, EASE_LIFT, open,
-  mk, pointer, put, register, disposer, solid, reducedMotion, lathe, knurl, band, disc, boxFaces,
-} = HL;
-
-const PW = 96, PD = 70, PZ = 1.6;
-/** The page, as strokes in its own coordinates (u along x, v along y). */
-const rect = (u0, v0, u1, v1) => [[u0, v0], [u1, v0], [u1, v1], [u0, v1], [u0, v0]];
-const ITEMS = [
-  ["heading", [[10, 11], [60, 11]]], ["heading", [[10, 14], [52, 14]]],
-  ["copy", [[10, 23], [82, 23]]], ["copy", [[10, 28], [76, 28]]], ["copy", [[10, 33], [62, 33]]],
-  ["button", rect(10, 40, 32, 46)],
-  ["card 1", rect(10, 53, 32, 63)], ["card 2", rect(37, 53, 59, 63)], ["card 3", rect(64, 53, 86, 63)],
-];
+const CW = 62, CD = 42, TX = 72, N = 5, SW = 9.2, SG = 1.6;
+const TONE = [0, 4.6, 3.2, 2.2, 1.4];
+/** the specimen's strokes, in the type card's own units: a capital A, a crossbar, and a lowercase a */
+const ring = (cx, cy, r, a0, a1, n = 18) => Array.from({ length: n + 1 }, (_, k) => { const a = a0 + (a1 - a0) * (k / n); return [cx + Math.cos(a) * r, cy + Math.sin(a) * r]; });
+const STROKES = [[[5, 34], [13.5, 8], [22, 34]], [[8.6, 25], [18.4, 25]], ring(31, 28.5, 5.6, -Math.PI * 0.15, Math.PI * 1.85), [[36.6, 21], [36.6, 34]]];
 const len = (pts) => pts.slice(1).reduce((s, p, i) => s + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
-/** The first share of a polyline, and where it ends. */
 function part(pts, s) {
   let left = s * len(pts);
   const out = [pts[0]];
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (left >= l) { out.push(b); left -= l; continue; }
-    const k = l ? left / l : 0;
-    out.push([lerp(a[0], b[0], k), lerp(a[1], b[1], k)]);
+    out.push([lerp(a[0], b[0], l ? left / l : 0), lerp(a[1], b[1], l ? left / l : 0)]);
     break;
   }
   return out;
@@ -1923,57 +1717,43 @@ function part(pts, s) {
 
 function mount({ stage, svg, read }, value) {
   const bag = disposer();
-  const C = Cam(45, 0.5, 2.05);
-  fit(C, [[-10, -10, 0], [PW + 10, PD + 10, 0], [PW + 10, -10, 0], [-10, PD + 10, 0], [60, 14, 54]], 200, 172);
+  const C = Cam(45, 0.5, 2.45);
+  fit(C, [[0, 0, 0], [TX + 58, CD, 0], [TX + 58, 0, 0], [0, CD, 0], [0, 0, 10]], 200, 168);
   const P = proj(C), front = facing(C);
-  const g = mk("g", {}, svg), fine = (d, cls = "fine") => mk("path", { class: cls, d }, g);
+  const g = mk("g", {}, svg);
+  // two cards: the palette, then the type
+  const pc = solid(g), tc = solid(g);
+  slab(P, front, pc, 0, 0, CW, CD, 0, 2, 4);
+  slab(P, front, tc, TX, 0, TX + 58, CD, 0, 2, 4);
+  const swatches = [];
+  for (let i = 0; i < N; i++) swatches.push({ el: solid(g), h: mk("path", { class: "hatch" }, g) });
+  const spec = mk("path", { class: "fine nf" }, g);
+  const bars = [0, 1, 2].map(() => solid(g));
+  const TF = boxFaces(P, TX, 0, 0, TX + 58, CD, 2).top;
 
-  // The mat, its grid on the margins, then the sheet over it.
-  const [m0, m1] = rings(-10, -10, PW + 10, PD + 10, 4, 1.4);
-  put(solid(g), prism(P, front, m0, m1, -4, 0));
-  const mat = boxFaces(P, -10, -10, -4, PW + 10, PD + 10, 0);
-  let grid = "";
-  for (let u = 0; u <= PW + 20; u += 10) grid += mat.top.line(u, 2, u, PD + 18);
-  for (let v = 0; v <= PD + 20; v += 10) grid += mat.top.line(2, v, PW + 18, v);
-  fine(grid, "hatch");
-  const [p0, p1] = rings(0, 0, PW, PD, 2.4, 1);
-  put(solid(g), prism(P, front, p0, p1, 0, PZ));
-
-  const W = (u, v, z = PZ) => P(u, v, z);
-  const done = fine(""), now = fine("", "fine hi");
-  const pen = mk("g", {}, g), parts = [], pd = mk("path", { class: "fine" }, pen);
-  for (let i = 0; i < 6; i++) parts.push(solid(pen));
-  pen.appendChild(pd);
-
-  // Time: each stroke gets its length plus a lift to the next; the wipe takes the last 12%.
-  const L = ITEMS.map(([, pts]) => len(pts) + 14), TOT = L.reduce((a, b) => a + b, 0);
-
-  let pace = value, t = 0, over = false; // starts at the top of its cycle; a still frame shows REST
-  const REST = 0.5, rate = spring(1), E = EASE_LIFT;
+  let pace = value, t = 0, over = false;
+  const REST = 0.8, rate = spring(1), E = EASE_LIFT;
 
   function draw() {
-    const f = t - Math.floor(t), w = f < 0.86 ? f / 0.86 : 1;
-    const wipe = f < 0.86 ? 1 : 1 - E((f - 0.86) / 0.14);
-    let left = w * TOT, d = "", cur = "", tip = [8, 8], up = 1, name = "";
-    ITEMS.forEach(([n, pts], i) => {
-      const lw = len(pts), lift = 14;
-      if (left <= 0) return;
-      if (left < lift) { const a = i ? ITEMS[i - 1][1].at(-1) : [4, 4], k = E(left / lift); tip = [lerp(a[0], pts[0][0], k), lerp(a[1], pts[0][1], k)]; up = 1; left = 0; return; }
-      left -= lift;
-      const s = clamp(left / lw, 0, 1), q = part(pts, s * wipe);
-      const path = open(q.map((p) => W(p[0], p[1])));
-      if (s < 1 && f < 0.86) { cur = path; tip = q.at(-1); up = 0; name = n; } else d += path;
-      left -= lw;
+    const f = t - Math.floor(t), back = E(clamp((f - 0.88) / 0.12, 0, 1));
+    swatches.forEach((s, i) => {
+      const p = E(clamp((f - 0.04 - i * 0.05) / 0.2, 0, 1)) * (1 - back);
+      const x0 = 5 + i * (SW + SG), h = 2 + p * (3 + i * 0.6);
+      slab(P, front, s.el, x0, 7, x0 + SW, CD - 7, 2, h, 2);
+      const F = boxFaces(P, x0, 7, 2, x0 + SW, CD - 7, h).top;
+      s.h.setAttribute("d", TONE[i] && p > 0.4 ? F.hatch(1, 1, SW - 1, CD - 15, TONE[i], 45) : "");
+      s.el.sil.classList.toggle("hi", i === 3);
     });
-    if (f >= 0.86) { tip = [lerp(86, 4, E((f - 0.86) / 0.14)), lerp(58, 4, E((f - 0.86) / 0.14))]; up = 1; }
-    done.setAttribute("d", d);
-    now.setAttribute("d", cur);
-    const at = [tip[0], tip[1], PZ + up * 6];
-    lathe(P, C, at, "z", [[0, 0.5], [5, 2.6], [5, 3.6], [32, 3.6], [32, 4.2], [37, 4.2], [37, 3.6], [44, 3.6]]).forEach((s, i) => put(parts[i], s));
-    pd.setAttribute("d", knurl(P, C, at, "z", 7, 16, 3.6, 28) + band(P, C, at, "z", 26, 3.6) + disc(P, at, "z", 44, 1.4));
-    if (over) read.textContent = name || "lift";
+    const w = clamp((f - 0.3) / 0.28, 0, 1) * (1 - back), total = STROKES.reduce((a, s) => a + len(s), 0);
+    let left = w * total, d = "";
+    STROKES.forEach((s) => { const l = len(s); if (left > 0) { const q = part(s, clamp(left / l, 0, 1)); d += "M" + q.map((p) => TF.at(p[0], p[1]).map((v) => v.toFixed(2)).join(" ")).join("L"); } left -= l; });
+    spec.setAttribute("d", d);
+    bars.forEach((b, i) => {
+      const p = E(clamp((f - 0.56 - i * 0.06) / 0.2, 0, 1)) * (1 - back), y0 = 9 + i * 9, bw = [14, 11, 8][i];
+      slab(P, front, b, TX + 42, y0, TX + 42 + bw, y0 + [5, 4, 3][i], 2, 2 + p * [4, 2.6, 1.4][i], 1.4);
+    });
+    if (over) read.textContent = f < 0.3 ? "palette" : f < 0.56 ? "specimen" : f < 0.88 ? "type scale" : "reset";
   }
-
   const B = register(stage, (dt) => {
     if (reducedMotion()) { t = REST; draw(); return false; }
     stepS(rate, dt);
@@ -1991,11 +1771,174 @@ function mount({ stage, svg, read }, value) {
 }
 
 hairline({
-  name: "plotter",
-  means: "A pen drawing a home page onto a sheet, one stroke at a time, then wiping it to start again.",
-  rules: [5, 6, 7, 9],
-  range: [0.1, 0.24, 0.45],
-  tour: [[200, 150], [240, 190], null],
+  name: "palette",
+  means: "A brand's palette and its type: five swatches rise from light to dark, a specimen draws itself, and a type scale steps down.",
+  rules: [2, 5, 7, 9],
+  range: [0.12, 0.28, 0.5],
+  tour: [[200, 140], [240, 200], null],
+  mount,
+});
+})();
+(() => {
+const hairline = (fig) => { window.HLF[fig.name] = fig; };
+const {
+  Cam, clamp, facing, fit, prism, proj, rings, spring, stepS, lerp, EASE_LIFT, seg, poly,
+  mk, pointer, put, register, disposer, solid, reducedMotion, boxFaces,
+} = HL;
+
+/** A rounded slab from (x0, y0, z0) to (x1, y1, z1), written into a solid. */
+const slab = (P, front, el, x0, y0, x1, y1, z0, z1, r = 2) => {
+  const b = Math.max(0.3, Math.min(0.9, (x1 - x0) / 2 - 0.2, (y1 - y0) / 2 - 0.2));
+  const [o, i] = rings(x0, y0, x1, y1, r, b);
+  put(el, prism(P, front, o, i, z0, Math.max(z1, z0 + 0.3)));
+};
+
+const LW = 92, LD = 48, SX0 = 50, SY0 = 6, SX1 = 86, SY1 = 42, TW = 22, TD = 17, TY = 62;
+const N = 5, TRY = [3, 0, 2];
+/** five abstract images, each its own pattern, drawn on a face in its own units */
+const ART = [
+  (F, w, d) => F.ring(w / 2, d / 2, d * 0.38, 28) + F.ring(w / 2, d / 2, d * 0.24, 24) + F.ring(w / 2, d / 2, d * 0.1, 16),
+  (F, w, d) => F.hatch(1.5, 1.5, w - 1.5, d - 1.5, Math.max(2, d / 6), 35),
+  (F, w, d) => { let s = ""; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) s += F.ring(w * (0.18 + i * 0.21), d * (0.25 + j * 0.25), d * 0.06, 10); return s; },
+  (F, w, d) => F.rect(w * 0.12, d * 0.18, w * 0.52, d * 0.82, 1) + F.ring(w * 0.72, d * 0.38, d * 0.2, 22) + F.line(w * 0.56, d * 0.82, w * 0.9, d * 0.82),
+  (F, w, d) => { let s = ""; for (let k = 0; k < 5; k++) { const v = d * (0.2 + k * 0.15); s += F.line(w * 0.1, v, w * (0.35 + 0.1 * (k % 3)), v); } return s + F.rect(w * 0.6, d * 0.2, w * 0.9, d * 0.8, 1); },
+];
+
+function mount({ stage, svg, read }, value) {
+  const bag = disposer();
+  const C = Cam(45, 0.5, 2.0);
+  fit(C, [[0, 0, 0], [LW, LD, 0], [LW, 0, 0], [0, TY + TD, 0], [N * (TW + 4), TY + TD, 0], [SX0, SY0, 22]], 200, 168);
+  const P = proj(C), front = facing(C);
+  const g = mk("g", {}, svg);
+  const lay = solid(g);
+  slab(P, front, lay, 0, 0, LW, LD, 0, 2, 4);
+  const L = boxFaces(P, 0, 0, 0, LW, LD, 2).top;
+  mk("path", { class: "fine", d: L.line(6, 9, 38, 9) + L.line(6, 14, 32, 14) + L.line(6, 22, 40, 22) + L.line(6, 26, 36, 26) + L.line(6, 30, 30, 30) + L.rect(6, 36, 22, 41, 2.4) }, g);
+  mk("path", { class: "dash nf", d: poly([P(SX0, SY0, 2), P(SX1, SY0, 2), P(SX1, SY1, 2), P(SX0, SY1, 2)]) }, g);
+  const tiles = [];
+  for (let i = 0; i < N; i++) tiles.push({ el: solid(g), f: mk("path", { class: "fine" }, g) });
+
+  let pace = value, t = 0, over = false;
+  const REST = 0.8, rate = spring(1), E = EASE_LIFT;
+
+  function draw() {
+    const f = t - Math.floor(t);
+    // three tries: in and out, in and out, in and stays
+    const go = (a, b) => E(clamp((f - a) / (b - a), 0, 1));
+    const pos = [go(0.04, 0.18) * (1 - go(0.28, 0.4)), go(0.4, 0.52) * (1 - go(0.6, 0.7)), go(0.7, 0.84) * (1 - go(0.92, 1))];
+    let inSlot = -1, fly = -1;
+    tiles.forEach((tl, i) => {
+      const k = TRY.indexOf(i), p = k < 0 ? 0 : pos[k];
+      const x0 = i * (TW + 4), box = [x0, TY, x0 + TW, TY + TD].map((v, j) => lerp(v, [SX0, SY0, SX1, SY1][j], p));
+      const z = 2 + Math.sin(Math.PI * p) * 14 + p * 0.4;
+      if (p > 0.98) inSlot = i;
+      if (p > 0.01 && p < 0.98) fly = i;
+      slab(P, front, tl.el, box[0], box[1], box[2], box[3], k < 0 || p < 0.01 ? 0 : z - 1.4, k < 0 || p < 0.01 ? 1.4 : z, 1.6);
+      tl.f.setAttribute("d", ART[i](boxFaces(P, box[0], box[1], 0, box[2], box[3], k < 0 || p < 0.01 ? 1.4 : z).top, box[2] - box[0], box[3] - box[1]));
+      tl.el.sil.classList.toggle("hi", i === inSlot && f > 0.8);
+    });
+    [inSlot, fly].forEach((i) => { if (i >= 0) { g.appendChild(tiles[i].el.g); g.appendChild(tiles[i].f); } });
+    if (over) read.textContent = inSlot < 0 ? "choosing" : f > 0.8 ? "fits" : "trying " + (inSlot + 1);
+  }
+  const B = register(stage, (dt) => {
+    if (reducedMotion()) { t = REST; draw(); return false; }
+    stepS(rate, dt);
+    t += dt * pace * rate.x;
+    draw();
+    return true;
+  });
+  bag.add(B.unregister);
+  bag.add(pointer(stage, {
+    move: () => { over = true; rate.t = 0.3; B.wake(); },
+    leave: () => { over = false; rate.t = 1; read.textContent = "rest"; B.wake(); },
+  }));
+  bag.add(() => svg.replaceChildren());
+  return { set: (v) => { pace = v; B.wake(); }, destroy: bag.dispose };
+}
+
+hairline({
+  name: "slot",
+  means: "A layout with its copy set and one image slot open; image options are tried in the slot one after another until one fits.",
+  rules: [2, 5, 7, 9],
+  range: [0.12, 0.28, 0.5],
+  tour: [[200, 140], [240, 200], null],
+  mount,
+});
+})();
+(() => {
+const hairline = (fig) => { window.HLF[fig.name] = fig; };
+const {
+  Cam, clamp, facing, fit, prism, proj, rings, spring, stepS, lerp, EASE_LIFT, seg, poly,
+  mk, pointer, put, register, disposer, solid, reducedMotion, boxFaces,
+} = HL;
+
+/** A rounded slab from (x0, y0, z0) to (x1, y1, z1), written into a solid. */
+const slab = (P, front, el, x0, y0, x1, y1, z0, z1, r = 2) => {
+  const b = Math.max(0.3, Math.min(0.9, (x1 - x0) / 2 - 0.2, (y1 - y0) / 2 - 0.2));
+  const [o, i] = rings(x0, y0, x1, y1, r, b);
+  put(el, prism(P, front, o, i, z0, Math.max(z1, z0 + 0.3)));
+};
+
+const W = 70, D = 96, GAP = 16;
+/** layers, bottom to top: [name, solids as [x0, y0, x1, y1, h], fine detail] */
+const LAY = [
+  ["background", [[0, 0, W, D, 1.4]], () => ""],
+  ["sections", [[5, 5, W - 5, 13, 1.2], [5, 17, W - 5, 45, 1.2], [5, 50, 32, 74, 1.2], [38, 50, W - 5, 74, 1.2], [5, 79, W - 5, 91, 1.2]], () => ""],
+  ["copy", [], (F) => F.line(9, 22, 40, 22) + F.line(9, 27, 34, 27) + F.line(9, 31, 28, 31) + F.line(9, 56, 26, 56) + F.line(42, 56, 60, 56) + F.line(9, 85, 30, 85)],
+  ["buttons", [[9, 36, 26, 41, 1.6], [W - 20, 7, W - 8, 11, 1.4], [42, 66, 58, 70, 1.4]], () => ""],
+];
+
+function mount({ stage, svg, read }, value) {
+  const bag = disposer();
+  const C = Cam(45, 0.5, 1.62);
+  fit(C, [[0, 0, 0], [W, D, 0], [W, 0, 0], [0, D, 0], [0, 0, 3 * GAP + 4]], 200, 166);
+  const P = proj(C), front = facing(C);
+  const g = mk("g", {}, svg);
+  const layers = LAY.map(([, parts]) => ({ parts: parts.map(() => solid(g)), f: mk("path", { class: "fine" }, g), guide: null }));
+  const guides = mk("path", { class: "dash nf" }, g);
+  g.insertBefore(guides, g.firstChild);
+
+  let pace = value, t = 0, over = false;
+  const REST = 0.3, rate = spring(1), E = EASE_LIFT;
+
+  function draw() {
+    const f = t - Math.floor(t);
+    const join = f < 0.3 ? 0 : f < 0.62 ? E((f - 0.3) / 0.32) : f < 0.86 ? 1 : 1 - E((f - 0.86) / 0.14);
+    const gap = lerp(GAP, 1.6, join);
+    let gd = "";
+    layers.forEach((L, i) => {
+      const z = i * gap, [, parts, det] = LAY[i];
+      parts.forEach(([x0, y0, x1, y1, h], k) => slab(P, front, L.parts[k], x0, y0, x1, y1, z, z + h, k === 0 && i === 0 ? 3 : 1.6));
+      L.f.setAttribute("d", det(boxFaces(P, 0, 0, z, W, D, z + 1.4).top));
+      if (L.parts[0]) L.parts[0].sil.classList.toggle("hi", i === 3);
+      if (i) gd += seg(P(0, 0, (i - 1) * gap + 1.4), P(0, 0, z)) + seg(P(W, 0, (i - 1) * gap + 1.4), P(W, 0, z));
+    });
+    layers[3].parts.forEach((p) => p.sil.classList.toggle("hi", true));
+    guides.setAttribute("d", join < 0.9 ? gd : "");
+    if (over) read.textContent = join > 0.98 ? "one page" : join > 0 ? "joining" : "4 layers";
+  }
+  const B = register(stage, (dt) => {
+    if (reducedMotion()) { t = REST; draw(); return false; }
+    stepS(rate, dt);
+    t += dt * pace * rate.x;
+    draw();
+    return true;
+  });
+  bag.add(B.unregister);
+  bag.add(pointer(stage, {
+    move: () => { over = true; rate.t = 0.3; B.wake(); },
+    leave: () => { over = false; rate.t = 1; read.textContent = "rest"; B.wake(); },
+  }));
+  bag.add(() => svg.replaceChildren());
+  return { set: (v) => { pace = v; B.wake(); }, destroy: bag.dispose };
+}
+
+hairline({
+  name: "explode",
+  means: "A page drawn as its layers pulled apart: background, sections, copy and buttons; they come together into one page.",
+  rules: [2, 5, 7, 9],
+  range: [0.12, 0.28, 0.5],
+  tour: [[200, 140], [240, 200], null],
   mount,
 });
 })();
@@ -2582,7 +2525,8 @@ h1 { font-size: 30px; letter-spacing: -.02em; line-height: 1.1; margin: 16px 0 8
 ${siteCSS}
 [hidden] { display: none !important; }
 /* v5: one small vector animation per step, strung together */
-.vig { position: relative; width: 360px; height: 288px; border-radius: 18px; background: #fff; box-shadow: 0 0 0 1px var(--n200), 0 12px 32px -16px rgb(0 0 0 / .18); overflow: hidden; }
+.vig { position: relative; width: 440px; height: 352px; max-width: 100%; }
+.hl-st { --hairline-plate: var(--n100); --hairline-hi: var(--g); --hairline-edge: #9c9ca4; --hairline-mid: #bdbdc3; --hairline-lo: #dadade; }
 .hl-st { position: absolute; inset: 0; opacity: 0; transform: scale(.97); filter: blur(2px); transition: opacity .35s ease, transform .5s cubic-bezier(.23,1,.32,1), filter .35s ease; }
 .hl-st.in { opacity: 1; transform: none; filter: none; transition-delay: .18s; }
 .hl-st.out { opacity: 0; transform: scale(1.02); filter: blur(2px); transition-delay: 0s; }
@@ -2788,7 +2732,7 @@ function paintBuildSteps() {
   host({ type: 'progress', step, of: STEPS.length });
 }
 /* v5: one Hairline figure per step (./hairline/*.js), mounted into the card and swapped as the step changes */
-const FIGS = ['carousel', 'swatches', 'loupe', 'plotter', 'columns', 'carton', 'bubbles', 'devices'];
+const FIGS = ['layers', 'palette', 'slot', 'explode', 'columns', 'carton', 'bubbles', 'devices'];
 let figOn = -1, figH = null;
 function showFig(i) {
   if (i === figOn || !window.HLF || !window.HL) return;
