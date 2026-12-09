@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Greenleaf dashboard: month by month, crazy 8s</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+/* the report's own tokens (site-v2.html) */
+:root {
+  --brand: #2f5d62; --brand-soft: #e8efef; --text: #111827; --muted: #6b7280;
+  --border: #e5e7eb; --surface: #f6f7f9; --bg: #fff; --grid: #eef0f3;
+  --green: #15803d; --green-bg: #dcfce7; --amber: #b45309; --amber-bg: #fef3c7;
+  --red: #b91c1c; --red-bg: #fee2e2; --radius: 8px;
+}
+* { box-sizing: border-box; margin: 0; }
+body { font: 14px/1.5 Inter, system-ui, sans-serif; color: var(--text); background: #eceef1; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+.gal { max-width: 1180px; margin: 0 auto; padding: 48px 24px 120px; }
+.gal > header { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; flex-wrap: wrap; margin-bottom: 12px; }
+.gal > header h1 { font-size: 24px; letter-spacing: -.01em; }
+.gal > header p { color: var(--muted); margin-top: 6px; max-width: 700px; }
+.seg { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 3px; gap: 2px; }
+.seg button { border: 0; background: none; padding: 5px 12px; border-radius: 6px; cursor: pointer; color: var(--muted); font-weight: 500; transition: background .15s ease, color .15s ease; }
+.seg button.on { background: var(--brand-soft); color: var(--brand); }
+section { margin-top: 48px; }
+.lbl { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.lbl b { font-size: 16px; }
+.lbl span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.why { color: var(--muted); margin-bottom: 14px; max-width: 800px; }
+.why em { font-style: normal; color: var(--text); }
+/* each variant sits in the dashboard section it would replace */
+.page { background: var(--surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--border), 0 12px 32px -18px rgb(0 0 0 / .25); padding: 20px 24px 24px; }
+.dsec-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.dsec-h h2 { font-size: 15px; font-weight: 600; }
+.dsec-h .muted { color: var(--muted); font-size: 13px; }
+.box { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 16px 12px; position: relative; }
+svg { display: block; width: 100%; overflow: visible; }
+svg text { font: 12px Inter, sans-serif; fill: var(--muted); }
+svg .ax { fill: var(--muted); }
+svg .ink { fill: var(--text); font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 10px; font-size: 12px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
+.hit { cursor: pointer; }
+.hit:hover .hl { opacity: 1; }
+.hl { opacity: 0; transition: opacity .12s ease; }
+.tip { position: fixed; z-index: 50; pointer-events: none; background: var(--text); color: #fff; font-size: 12px; line-height: 1.45; padding: 8px 10px; border-radius: 8px; box-shadow: 0 8px 24px -8px rgb(0 0 0 / .35); opacity: 0; transform: translateY(4px); transition: opacity .1s ease, transform .12s ease; max-width: 240px; }
+.tip.on { opacity: 1; transform: none; }
+.tip b { font-weight: 600; }
+.tip .r { display: flex; align-items: center; gap: 6px; }
+.tip .r i { width: 8px; height: 8px; border-radius: 2px; }
+.tip .go { color: #a7c4c7; margin-top: 4px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 12px); background: var(--text); color: #fff; padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .15s ease, transform .2s ease; font-size: 13px; }
+.toast.on { opacity: 1; transform: translate(-50%, 0); }
+/* 05 rows */
+.rows { display: grid; gap: 0; }
+.row { display: grid; grid-template-columns: 96px 180px 1fr auto; align-items: center; gap: 16px; padding: 8px 6px; border-bottom: 1px solid var(--grid); cursor: pointer; border-radius: 6px; transition: background .12s ease; }
+.row:last-child { border-bottom: 0; }
+.row:hover { background: var(--surface); }
+.row .m { font-weight: 600; }
+.row .m small { color: var(--muted); font-weight: 400; }
+.thin { display: flex; gap: 2px; height: 8px; }
+.thin i { display: block; border-radius: 2px; }
+.row .miss { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .miss b { font-weight: 500; }
+.row .n { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 13px; }
+.rows.scroll { max-height: 340px; overflow-y: auto; }
+/* 07 ribbon */
+.ribbon { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; }
+.rcell { height: 56px; border-radius: 6px; display: grid; place-items: center; align-content: center; cursor: pointer; border: 0; color: #fff; transition: transform .1s ease, box-shadow .12s ease; }
+.rcell:hover { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--brand); }
+.rcell b { font-size: 13px; line-height: 1.1; }
+.rcell small { font-size: 11px; opacity: .85; }
+.rlabels { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 4px; margin-top: 6px; font-size: 11px; color: var(--muted); text-align: center; }
+@media (max-width: 760px) { .row { grid-template-columns: 80px 1fr auto; } .row .miss { display: none; } }
+</style>
+</head>
+<body>
+<div class="gal">
+  <header>
+    <div>
+      <h1>Dashboard "Month by month" · Round 1</h1>
+      <p>Eight ways to show how each month went, replacing the month cards. They all read the same data: five KPIs, each on, near or off target every month. Hover a month for the detail; clicking one would open its report.</p>
+    </div>
+    <div class="seg" role="group" aria-label="How many months to show"><button data-n="6" class="on">6 months (real)</button><button data-n="12">12 months</button><button data-n="24">24 months</button></div>
+  </header>
+  <div id="v"></div>
+</div>
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast"></div>
+<script>
+/* the real six months (Greenleaf, Jun to Nov 2026), per KPI; longer histories repeat them, as the v2 ?months demo does */
+const KPIS = ['Sales', 'Expenses', 'Net profit', 'Footfall', 'Safety incidents'];
+const REAL = { '2026-06': 'ggggg', '2026-07': 'agaag', '2026-08': 'gaggg', '2026-09': 'gaggg', '2026-10': 'grggr', '2026-11': 'gaggg' };
+const SRC = Object.keys(REAL);
+const SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const C = { g: 'var(--green)', a: 'var(--amber)', r: 'var(--red)' };
+const HEX = { g: '#15803d', a: '#b45309', r: '#b91c1c' };
+const WORD = { g: 'On target', a: 'Near target', r: 'Off target' };
+function build(n) {
+  const ms = []; let y = 2026, m = 11;
+  for (let i = 0; i < n; i++) { ms.unshift(y + '-' + String(m).padStart(2, '0')); if (--m === 0) { m = 12; y--; } }
+  return ms.map(mm => {
+    const st = (REAL[mm] || REAL[SRC[(+mm.slice(5) + +mm.slice(0, 4)) % 6]]).split('');
+    return { m: mm, short: SHORT[+mm.slice(5) - 1], yy: mm.slice(2, 4), long: LONG[+mm.slice(5) - 1] + ' ' + mm.slice(0, 4), st,
+      g: st.filter(x => x === 'g').length, a: st.filter(x => x === 'a').length, r: st.filter(x => x === 'r').length };
+  });
+}
+const worst = (d) => d.r ? 'r' : d.a ? 'a' : 'g';
+const missed = (d) => d.st.map((s, i) => s !== 'g' ? KPIS[i] : null).filter(Boolean);
+const showYear = (D, i) => i === 0 || D[i].m.slice(5) === '01';
+const xLabel = (D, i, every) => (i % every === 0 || i === D.length - 1) ? D[i].short + (showYear(D, i) && D[0].m.slice(0, 4) !== D[D.length - 1].m.slice(0, 4) ? ' ’' + D[i].yy : '') : '';
+
+/* shared tooltip and click */
+const tip = document.getElementById('tip');
+function tipHTML(d) {
+  const mi = missed(d);
+  return `<b>${d.long}</b><div class="r"><i style="background:${HEX.g}"></i>${d.g} on target</div>` +
+    (d.a ? `<div class="r"><i style="background:${HEX.a}"></i>${d.a} near target</div>` : '') +
+    (d.r ? `<div class="r"><i style="background:${HEX.r}"></i>${d.r} off target</div>` : '') +
+    (mi.length ? `<div style="margin-top:4px;opacity:.8">Missed: ${mi.join(', ')}</div>` : '') + `<div class="go">Click to open the report</div>`;
+}
+function showTip(e, html) { tip.innerHTML = html; tip.classList.add('on'); moveTip(e); }
+function moveTip(e) { const w = tip.offsetWidth, h = tip.offsetHeight; let x = e.clientX + 14, y = e.clientY - h - 12; if (x + w > innerWidth - 8) x = e.clientX - w - 14; if (y < 8) y = e.clientY + 18; tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
+function hideTip() { tip.classList.remove('on'); }
+const toast = document.getElementById('toast'); let tt;
+function open(d) { toast.textContent = `Opens the ${d.long} report`; toast.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => toast.classList.remove('on'), 1400); }
+function wire(root, D) {
+  root.querySelectorAll('[data-i]').forEach(el => {
+    const d = D[+el.dataset.i], k = el.dataset.k;
+    el.addEventListener('mouseenter', e => showTip(e, k != null ? `<b>${d.long} · ${KPIS[+k]}</b><div class="r"><i style="background:${HEX[d.st[+k]]}"></i>${WORD[d.st[+k]]}</div><div class="go">Click to open the report</div>` : tipHTML(d)));
+    el.addEventListener('mousemove', moveTip); el.addEventListener('mouseleave', hideTip);
+    el.addEventListener('click', () => open(d));
+  });
+}
+const legend = (items = ['g', 'a', 'r']) => `<div class="legend">${items.map(k => `<span><i style="background:${C[k]}"></i>${WORD[k]}</span>`).join('')}</div>`;
+const W = (el) => Math.max(320, el.clientWidth);
+
+/* the eight */
+const V = [
+  { name: 'Stacked columns', why: 'One column per month, split into on, near and off-target KPIs. <em>The standard way to show a split changing over time.</em> The green height alone reads as "how good was the month", and the red and amber caps jump out.',
+    draw(el, D) {
+      const w = W(el), h = 200, L = 28, B = 24, T = 8, cw = (w - L) / D.length, bw = Math.min(40, cw * .6), u = (h - B - T) / 5;
+      let s = `<svg viewBox="0 0 ${w} ${h}" height="${h}">`;
+      for (let k = 0; k <= 5; k++) { const y = h - B - k * u; s += `<line x1="${L}" x2="${w}" y1="${y}" y2="${y}" stroke="var(--grid)"/>` + (k % 1 === 0 ? `<text x="${L - 8}" y="${y + 4}" text-anchor="end">${k}</text>` : ''); }
+      const every = D.length > 12 ? 3 : 1;
+      D.forEach((d, i) => {
+        const x = L + i * cw + (cw - bw) / 2; let y0 = h - B;
+        s += `<g class="hit" data-i="${i}"><rect class="hl" x="${L + i * cw + 2}" y="${T - 4}" width="${cw - 4}" height="${h - B - T + 4}" rx="6" fill="var(--surface)"/>`;
+        [['g', d.g], ['a', d.a], ['r', d.r]].forEach(([k, n], j, arr) => { if (!n) return; const hh = n * u; const top = !arr.slice(j + 1).some(([, q]) => q);
+          s += `<rect x="${x}" y="${y0 - hh + (j ? 0 : 0)}" width="${bw}" height="${hh - 2}" rx="${top ? 4 : 1}" fill="${C[k]}"/>`; y0 -= hh; });
+        s += `<text x="${x + bw / 2}" y="${h - 6}" text-anchor="middle">${xLabel(D, i, every)}</text></g>`;
+      });
+      el.innerHTML = s + `</svg>` + legend(); wire(el, D);
+    } },
+  { name: 'On-target line', why: 'A single line: how many of the five KPIs were on target each month, against a dashed line at five. <em>The simplest possible read of "are we getting better or worse".</em> Each point takes the colour of the month\'s worst KPI, so a red point means something went off target.',
+    draw(el, D) {
+      const w = W(el), h = 200, L = 28, B = 24, T = 14, cw = (w - L - 16) / Math.max(1, D.length - 1), u = (h - B - T) / 5;
+      const X = i => L + 8 + i * cw, Y = v => h - B - v * u;
+      let s = `<svg viewBox="0 0 ${w} ${h}" height="${h}">`;
+      for (let k = 0; k <= 5; k++) s += `<line x1="${L}" x2="${w}" y1="${Y(k)}" y2="${Y(k)}" stroke="var(--grid)"/><text x="${L - 8}" y="${Y(k) + 4}" text-anchor="end">${k}</text>`;
+      s += `<line x1="${L}" x2="${w}" y1="${Y(5)}" y2="${Y(5)}" stroke="#9ca3af" stroke-dasharray="5 4"/><text x="${w}" y="${Y(5) - 6}" text-anchor="end">All five on target</text>`;
+      const pts = D.map((d, i) => `${X(i)},${Y(d.g)}`).join(' ');
+      s += `<polygon points="${X(0)},${Y(0)} ${pts} ${X(D.length - 1)},${Y(0)}" fill="var(--brand)" opacity=".07"/><polyline points="${pts}" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round"/>`;
+      const every = D.length > 12 ? 3 : 1;
+      D.forEach((d, i) => { s += `<g class="hit" data-i="${i}"><rect x="${X(i) - cw / 2}" y="${T - 6}" width="${cw}" height="${h - B - T + 6}" fill="transparent"/><line class="hl" x1="${X(i)}" x2="${X(i)}" y1="${T - 4}" y2="${h - B}" stroke="var(--border)"/><circle cx="${X(i)}" cy="${Y(d.g)}" r="5" fill="${C[worst(d)]}" stroke="#fff" stroke-width="2"/><text x="${X(i)}" y="${h - 6}" text-anchor="middle">${xLabel(D, i, every)}</text></g>`; });
+      el.innerHTML = s + `</svg>` + `<div class="legend"><span><i style="background:var(--brand);height:3px;border-radius:2px"></i>KPIs on target (of 5)</span><span>Point colour: the month's worst KPI, <i style="background:var(--green)"></i>on <i style="background:var(--amber)"></i>near <i style="background:var(--red)"></i>off</span></div>`; wire(el, D);
+    } },
+  { name: 'KPI × month grid', why: 'Rows are the five KPIs, columns are months, and each cell is that KPI\'s status that month. <em>The only option that shows which KPI went wrong, not just how many.</em> Expenses being amber month after month is obvious at a glance, which no count can show.',
+    draw(el, D) {
+      const w = W(el), L = 120, rh = 28, T = 4, B = 24, h = T + KPIS.length * rh + B, cw = (w - L) / D.length;
+      let s = `<svg viewBox="0 0 ${w} ${h}" height="${h}">`;
+      KPIS.forEach((k, r) => { s += `<text class="ink" x="0" y="${T + r * rh + rh / 2 + 4}" style="font-weight:500;fill:var(--text)">${k}</text>`; });
+      const every = D.length > 12 ? 3 : 1;
+      D.forEach((d, i) => { d.st.forEach((st, r) => { s += `<g class="hit" data-i="${i}" data-k="${r}"><rect x="${L + i * cw + 1}" y="${T + r * rh + 1}" width="${cw - 2}" height="${rh - 2}" rx="4" fill="${st === 'g' ? 'var(--green-bg)' : C[st]}"/>${st !== 'g' && cw > 22 ? `<text x="${L + i * cw + cw / 2}" y="${T + r * rh + rh / 2 + 4}" text-anchor="middle" style="fill:#fff;font-weight:600">${st === 'r' ? '!' : '–'}</text>` : ''}</g>`; });
+        s += `<text x="${L + i * cw + cw / 2}" y="${h - 6}" text-anchor="middle">${xLabel(D, i, every)}</text>`; });
+      el.innerHTML = s + `</svg>` + `<div class="legend"><span><i style="background:var(--green-bg);box-shadow:inset 0 0 0 1px #bfe8cc"></i>On target</span><span><i style="background:var(--amber)"></i>Near target</span><span><i style="background:var(--red)"></i>Off target</span></div>`; wire(el, D);
+    } },
+  { name: 'Diverging columns', why: 'On-target KPIs rise above the line and missed ones hang below it, amber then red. <em>Good and bad get their own direction</em>, so the bad months stand out by shape before colour, which also helps anyone who can\'t tell the colours apart.',
+    draw(el, D) {
+      const w = W(el), h = 220, L = 28, B = 24, T = 8, cw = (w - L) / D.length, bw = Math.min(36, cw * .6), u = (h - B - T) / 8, zero = T + 5 * u;
+      let s = `<svg viewBox="0 0 ${w} ${h}" height="${h}">`;
+      [5, 3, 1, -1, -3].forEach(k => { const y = zero - k * u; s += `<line x1="${L}" x2="${w}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${L - 8}" y="${y + 4}" text-anchor="end">${Math.abs(k)}</text>`; });
+      s += `<text x="${L}" y="${T + 2}" style="font-size:11px">On target ↑</text><text x="${L}" y="${zero + 3 * u - 4}" style="font-size:11px">Missed ↓</text>`;
+      const every = D.length > 12 ? 3 : 1;
+      D.forEach((d, i) => { const x = L + i * cw + (cw - bw) / 2;
+        s += `<g class="hit" data-i="${i}"><rect class="hl" x="${L + i * cw + 2}" y="${T - 4}" width="${cw - 4}" height="${h - B - T + 4}" rx="6" fill="var(--surface)"/>`;
+        if (d.g) s += `<rect x="${x}" y="${zero - d.g * u}" width="${bw}" height="${d.g * u - 1}" rx="4" fill="var(--green)"/>`;
+        let y = zero + 1; if (d.a) { s += `<rect x="${x}" y="${y}" width="${bw}" height="${d.a * u - 2}" rx="${d.r ? 1 : 4}" fill="var(--amber)"/>`; y += d.a * u; }
+        if (d.r) s += `<rect x="${x}" y="${y}" width="${bw}" height="${d.r * u - 1}" rx="4" fill="var(--red)"/>`;
+        s += `<text x="${x + bw / 2}" y="${h - 6}" text-anchor="middle">${xLabel(D, i, every)}</text></g>`; });
+      s += `<line x1="${L}" x2="${w}" y1="${zero}" y2="${zero}" stroke="var(--muted)"/>`;
+      el.innerHTML = s + `</svg>` + legend(); wire(el, D);
+    } },
+  { name: 'Month list with what missed', why: 'A list, newest first: each month gets a thin split bar and, in words, the KPIs that missed. <em>Built for reading, not scanning shapes.</em> It answers "what went wrong in October" without hovering. With many months it scrolls.',
+    draw(el, D) {
+      const R = D.slice().reverse();
+      el.innerHTML = `<div class="rows${D.length > 12 ? ' scroll' : ''}">` + R.map((d, j) => { const i = D.length - 1 - j, mi = d.st.map((s, k) => s !== 'g' ? `<b style="color:${C[s]}">${KPIS[k]}</b>` : null).filter(Boolean);
+        return `<div class="row" data-i="${i}"><span class="m">${d.short} <small>${d.m.slice(0, 4)}</small></span><span class="thin">${[['g', d.g], ['a', d.a], ['r', d.r]].map(([k, n]) => n ? `<i style="flex:${n};background:${C[k]}"></i>` : '').join('')}</span><span class="miss">${mi.length ? 'Missed: ' + mi.join(', ') : 'All five on target'}</span><span class="n">${d.g}/5</span></div>`; }).join('') + `</div>` + legend();
+      el.querySelectorAll('.row').forEach(r => { r.addEventListener('click', () => open(D[+r.dataset.i])); });
+    } },
+  { name: 'Share over time (area)', why: 'The same split as a 100% stacked area: the share of KPIs on, near and off target, flowing month to month. <em>Shows the overall drift with the least noise</em>, which suits long histories, but single months are harder to pick out.',
+    draw(el, D) {
+      const w = W(el), h = 200, L = 36, B = 24, T = 8, cw = (w - L - 8) / Math.max(1, D.length - 1), H = h - B - T;
+      const X = i => L + 4 + i * cw, Y = v => T + H - (v / 5) * H;
+      let s = `<svg viewBox="0 0 ${w} ${h}" height="${h}">`;
+      const band = (lo, hi, col) => { const top = D.map((d, i) => `${X(i)},${Y(hi(d))}`), bot = D.map((d, i) => `${X(i)},${Y(lo(d))}`).reverse(); return `<polygon points="${top.join(' ')} ${bot.join(' ')}" fill="${col}" stroke="#fff" stroke-width="1.5" stroke-linejoin="round"/>`; };
+      s += band(d => 0, d => d.g, 'var(--green)') + band(d => d.g, d => d.g + d.a, 'var(--amber)') + band(d => d.g + d.a, d => 5, 'var(--red)');
+      [0, 50, 100].forEach(p => { s += `<text x="${L - 6}" y="${Y(p / 20) + 4}" text-anchor="end">${p}%</text>`; });
+      const every = D.length > 12 ? 3 : 1;
+      D.forEach((d, i) => { s += `<g class="hit" data-i="${i}"><rect x="${X(i) - cw / 2}" y="${T}" width="${cw}" height="${H}" fill="transparent"/><line class="hl" x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${T + H}" stroke="#fff" stroke-width="2"/><text x="${X(i)}" y="${h - 6}" text-anchor="middle">${xLabel(D, i, every)}</text></g>`; });
+      el.innerHTML = s + `</svg>` + legend(); wire(el, D);
+    } },
+  { name: 'Status ribbon', why: 'One tile per month in a single row, coloured by its worst KPI, with the on-target count inside. <em>The most compact: a one-line health check</em>, like an uptime bar. It gives up the split and which KPI missed for a quick glance.',
+    draw(el, D) {
+      el.innerHTML = `<div class="ribbon" style="--n:${D.length}">` + D.map((d, i) => { const k = worst(d); return `<button class="rcell" data-i="${i}" style="background:${C[k]}" aria-label="${d.long}: ${d.g} of 5 on target">${D.length <= 12 ? `<b>${d.g}/5</b>` : ''}</button>`; }).join('') + `</div>` +
+        `<div class="rlabels" style="--n:${D.length}">${D.map((d, i) => `<span>${xLabel(D, i, D.length > 12 ? 3 : 1)}</span>`).join('')}</div>` +
+        `<div class="legend"><span><i style="background:var(--green)"></i>Every KPI on target</span><span><i style="background:var(--amber)"></i>Something near target</span><span><i style="background:var(--red)"></i>Something off target</span></div>`;
+      wire(el, D);
+    } },
+  { name: 'Annotated timeline', why: 'Lollipops for the on-target count, with the KPIs that missed written under each dip. <em>Reads like a story: the chart and the commentary in one.</em> It suits a few months well; past a year the notes get crowded and only the worst months keep theirs.',
+    draw(el, D) {
+      const w = W(el), L = 28, T = 14, H = 130, cw = (w - L) / D.length, u = H / 5, base = T + H, many = D.length > 12;
+      const notes = D.map(d => d.r ? 2 : 0).length;
+      const h = base + 22 + 46;
+      let s = `<svg viewBox="0 0 ${w} ${h}" height="${h}">`;
+      for (let k = 0; k <= 5; k += 5) s += `<line x1="${L}" x2="${w}" y1="${base - k * u}" y2="${base - k * u}" stroke="${k ? '#9ca3af' : 'var(--grid)'}" ${k ? 'stroke-dasharray="5 4"' : ''}/><text x="${L - 8}" y="${base - k * u + 4}" text-anchor="end">${k}</text>`;
+      const every = many ? 3 : 1;
+      D.forEach((d, i) => { const cx = L + i * cw + cw / 2, k = worst(d), mi = missed(d);
+        s += `<g class="hit" data-i="${i}"><rect class="hl" x="${L + i * cw + 2}" y="${T - 8}" width="${cw - 4}" height="${h - T + 4}" rx="6" fill="var(--surface)"/><line x1="${cx}" x2="${cx}" y1="${base}" y2="${base - d.g * u}" stroke="${C[k]}" stroke-width="2"/><circle cx="${cx}" cy="${base - d.g * u}" r="5" fill="${C[k]}" stroke="#fff" stroke-width="2"/>`;
+        s += `<text x="${cx}" y="${base + 16}" text-anchor="middle" class="${i === D.length - 1 ? 'ink' : ''}">${xLabel(D, i, every)}</text>`;
+        if (mi.length && (!many || d.r)) mi.slice(0, 2).forEach((t, j) => { s += `<text x="${cx}" y="${base + 34 + j * 13}" text-anchor="middle" style="font-size:10.5px;fill:${HEX[d.st[KPIS.indexOf(t)]]}">${cw < 70 ? t.split(' ')[0] : t}</text>`; });
+        s += `</g>`; });
+      el.innerHTML = s + `</svg>` + `<div class="legend"><span>Stem: KPIs on target (of 5), coloured by the month's worst KPI</span><span>Under each month: the KPIs that missed</span></div>`; wire(el, D);
+    } },
+];
+
+const root = document.getElementById('v');
+let N = 6;
+function render() {
+  const D = build(N);
+  root.innerHTML = V.map((v, i) => `<section><div class="lbl"><span>${String(i + 1).padStart(2, '0')}</span><b>${v.name}</b></div><p class="why">${v.why}</p>
+    <div class="page"><div class="dsec-h"><h2>Month by month</h2><span class="muted">${N > 12 ? 'Showing all ' + N + ' months' : N === 12 ? 'Last 12 months' : 'Jun to Nov 2026'}</span></div><div class="box" data-v="${i}"></div></div></section>`).join('');
+  root.querySelectorAll('.box').forEach(el => V[+el.dataset.v].draw(el, D));
+}
+document.querySelectorAll('.seg button').forEach(b => b.onclick = () => { document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x === b)); N = +b.dataset.n; render(); });
+let rt; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(render, 120); });
+render();
+</script>
+</body>
+</html>
