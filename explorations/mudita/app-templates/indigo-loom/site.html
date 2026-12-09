@@ -452,19 +452,28 @@ a.media:hover img,button.media:hover img,.card:hover .media img{transform:scale(
 /* Cards, steps, quotes, info table */
 .card__title{font-size:1.42rem;color:var(--dark)}
 .card .price{font-size:1.2rem;margin-top:4px}
-/* product cards: the name is the display serif, the price is set apart in the sans with aligned figures,
-   so the two never read as the same thing. Category sits above as a small label; MOQ rides on the price row */
-.card__kicker{font:600 11px/1.2 var(--font-body);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:2px 0 0}
-.card:has(.price--card){grid-template-rows:auto 1fr}
-.card .card__body:has(.price--card){display:flex;flex-direction:column;gap:6px}
-.card .price--card{margin-top:auto !important}
-.card .card__title{margin-bottom:6px}
-.card .price--card{display:flex;align-items:baseline;gap:5px;flex-wrap:wrap;margin-top:6px;padding-top:12px;border-top:1px solid var(--line);
-  font:600 17px/1.2 var(--font-body);color:var(--ink);font-variant-numeric:tabular-nums lining-nums;letter-spacing:0;white-space:normal}
-.price--card .price__from{font-weight:400;font-size:14px;color:var(--muted)}
-.price--card .price__amt{color:var(--dark)}
-.price--card small{font:400 14px/1.2 var(--font-body);color:var(--muted);margin:0}
-.price--card .price__moq{margin-left:auto;font:500 13px/1.2 var(--font-body);color:var(--muted)}
+/* product cards: the trade card. A framed card a shade lighter than the page it sits on, a square photo inset,
+   the serif name, the facts as a short list in the sans with aligned figures, and one outlined button pinned to the bottom */
+.card--trade{--card-bg:color-mix(in srgb,var(--surface) 55%,transparent);background:var(--card-bg);border-radius:var(--radius-lg);padding:10px;
+  box-shadow:0 0 0 1px var(--line);gap:0;grid-template-rows:auto 1fr;cursor:pointer;transition:box-shadow .2s ease,background .2s ease}
+.card--trade:hover{box-shadow:0 0 0 1px var(--spice),0 14px 30px -18px rgb(51 32 26/.5);background:color-mix(in srgb,var(--surface) 80%,transparent)}
+.card--trade:focus-visible{outline:2px solid var(--dark);outline-offset:3px}
+.card--trade>.media{border-radius:8px}
+.card--trade .card__body{display:flex;flex-direction:column;gap:12px;padding:14px 6px 6px}
+.card--trade .card__title{font-size:1.25rem;line-height:1.2;margin:0}
+.card--trade .facts{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:auto 0 0;font:400 14px/1.35 var(--font-body);font-variant-numeric:tabular-nums lining-nums}
+.card--trade .facts dt{color:var(--muted)}
+.card--trade .facts dd{margin:0;text-align:right;font-weight:500;color:var(--ink)}
+.card--trade .facts__price{font:600 17px/1.2 var(--font-body)!important;color:var(--dark)!important}
+.card--trade .facts__price span{font-weight:400;font-size:13px;color:var(--muted)}
+.card--trade .is-ok{color:var(--leaf)!important}.card--trade .is-out{color:var(--spice)!important}
+.card__act{height:40px;border-radius:999px;box-shadow:inset 0 0 0 1.5px var(--dark);color:var(--dark);font:600 14px/1 var(--font-body);
+  transition:background .15s ease,color .15s ease,box-shadow .15s ease,transform .1s ease}
+.card__act:hover{background:var(--dark);color:var(--on-dark)}
+.card__act:active{transform:scale(.97)}
+.card__act.is-done{background:var(--leaf);box-shadow:none;color:#fff}
+.card__act[disabled]:not(.is-done){box-shadow:inset 0 0 0 1.5px var(--line);color:var(--muted);background:none;cursor:default}
+.rail .card--trade{height:100%}
 .rail{--rail-card:min(80%,284px)}
 /* the row's edges: a soft fade in the band's own colour where more cards wait, and a chevron button on top of it */
 .rail{--fade:var(--bg)}
@@ -966,22 +975,52 @@ function enquiryText(items) {
 
 /* -- Shared page parts -- */
 function productCard(p) {
+  /* the trade card: square photo inset in a framed card, the name, the facts as a short list, and one button */
   const params = esc(JSON.stringify({ code: p.code }));
   const photo = p.image
-    ? `<div class="media" style="--r:4/5"><img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">${p.in_stock ? "" : `<span class="media__tag">Out of stock</span>`}</div>`
-    : `<div class="media media--empty" style="--r:4/5"><i data-lucide="image"></i>${p.in_stock ? "" : `<span class="media__tag">Out of stock</span>`}</div>`;
+    ? `<div class="media" style="--r:1/1"><img src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">${p.in_stock ? "" : `<span class="media__tag">Out of stock</span>`}</div>`
+    : `<div class="media media--empty" style="--r:1/1"><i data-lucide="image"></i>${p.in_stock ? "" : `<span class="media__tag">Out of stock</span>`}</div>`;
+  const moq = p.min_moq || 1, unit = p.unit || "piece";
   const price = p.from_price === null || p.from_price === undefined
-    ? `<span class="price__from">Price on request</span>`
-    : `<span class="price__from">From</span> <span class="price__amt">${esc(money(p.from_price))}</span>${p.unit ? `<small>/ ${esc(p.unit)}</small>` : ""}`;
-  return `<article class="card" data-go="product" data-params="${params}" role="link" tabindex="0">
+    ? `<dd class="facts__price">On request</dd>`
+    : `<dd class="facts__price">${esc(money(p.from_price))} <span>/ ${esc(unit)}</span></dd>`;
+  return `<article class="card card--trade" data-go="product" data-params="${params}" role="link" tabindex="0">
     ${photo}
     <div class="card__body">
-      ${p.category_name ? `<p class="card__kicker">${esc(p.category_name)}</p>` : ""}
       <h3 class="card__title">${esc(p.name)}</h3>
-      <p class="price price--card">${price}<span class="price__moq">MOQ ${esc(p.min_moq || 1)}</span></p>
+      <dl class="facts">
+        <dt>From</dt>${price}
+        <dt>Min. order</dt><dd>${esc(moq)} ${esc(moq === 1 ? unit : unit + "s")}</dd>
+        <dt>Stock</dt><dd class="${p.in_stock ? "is-ok" : "is-out"}">${p.in_stock ? "Ready to ship" : "Out of stock"}</dd>
+      </dl>
+      <button type="button" class="card__act" ${p.in_stock ? `data-card-add="${esc(p.code)}"` : "disabled"}>${p.in_stock ? "Add to enquiry" : "Notify me"}</button>
     </div>
   </article>`;
 }
+
+/* "Add to enquiry" on a card adds the product's starting size (the one its From price is for) at the minimum order;
+   other sizes are picked on the product page. Runs before the card's own click, so the card doesn't open */
+document.addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-card-add]");
+  if (!btn) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (btn.disabled) return;
+  btn.disabled = true;
+  try {
+    const res = await personaas.call("get_product", { code: btn.dataset.cardAdd });
+    const prod = res && res.product, vs = ((res && res.variants) || []).filter((v) => v.in_stock);
+    if (!prod || !vs.length) throw new Error("No size in stock");
+    const v = vs.slice().sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity) || (a.sort || 0) - (b.sort || 0))[0];
+    addToEnquiry({ variant_code: v.code, variant_name: v.name, size: v.size || "", product_code: prod.code, product_name: prod.name,
+      image: (prod.images || [])[0] || "", price: v.price, unit: v.unit, moq: v.moq || 1, qty: v.moq || 1 });
+    kit.toast(`Added ${prod.name}${v.size ? ", " + v.size : ""}. Other sizes are on its page`);
+    btn.textContent = "Added"; btn.classList.add("is-done");
+    setTimeout(() => { btn.textContent = "Add to enquiry"; btn.classList.remove("is-done"); btn.disabled = false; }, 1800);
+  } catch (err) {
+    btn.disabled = false;
+    kit.toast("Couldn't add it here. Open the product to pick a size");
+  }
+}, true);
 
 function pageHead({ crumbs = [], title = "", lead = "" } = {}) {
   const trail = crumbs.map(([label, route], i) => {
