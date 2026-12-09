@@ -107,6 +107,29 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 2; flex-shrink: 0; }
 .page-crumbs { font-size: 12px; color: var(--muted); margin-bottom: 4px; display: flex; gap: 6px; }
 .page-head h1 { font-size: 22px; }
 .page-head .sub { color: var(--muted); margin-top: 2px; }
+/* month switcher: on every page that shows one month, the month is the heading and you change it right there */
+.mnav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.mnav-pick { position: relative; display: inline-flex; align-items: center; gap: 6px; margin-left: -8px; padding: 2px 8px; border-radius: var(--radius); cursor: pointer; transition: background .15s ease; }
+.mnav-pick:hover { background: var(--surface); }
+.mnav-pick:focus-within { outline: 2px solid var(--brand); outline-offset: 1px; }
+.mnav-pick h1 { white-space: nowrap; }
+.mnav-pick > svg { width: 18px; height: 18px; color: var(--muted); flex-shrink: 0; transition: color .15s ease; }
+.mnav-pick:hover > svg { color: var(--text); }
+.mnav-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.mnav-step { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); overflow: hidden; }
+.mnav-step button { display: grid; place-items: center; width: 32px; height: 30px; border: 0; background: none; color: var(--text); cursor: pointer; padding: 0; transition: background .15s ease; }
+.mnav-step button + button { border-left: 1px solid var(--border); }
+.mnav-step button:hover:not(:disabled) { background: var(--surface); }
+.mnav-step button:active:not(:disabled) { transform: scale(.96); }
+.mnav-step button:disabled { color: #c4c8cf; cursor: default; }
+.mnav-step svg { width: 16px; height: 16px; }
+.mnav-tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand); }
+.mnav-latest { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); font: 500 13px/1 inherit; cursor: pointer; transition: background .15s ease; }
+.mnav-latest:hover { background: var(--surface); }
+.mnav-latest svg { width: 14px; height: 14px; color: var(--muted); }
+.h2-ico { display: flex; align-items: center; gap: 8px; }
+.h2-ico svg { width: 16px; height: 16px; color: var(--muted); }
+@media print { .mnav-pick > svg, .mnav-step, .mnav-tag, .mnav-latest { display: none !important; } .mnav-pick { margin: 0; padding: 0; } }
 .page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 /* Layout */
@@ -279,7 +302,6 @@ td.num.cell-green,td.num.cell-amber,td.num.cell-red{font-weight:600;}
       <button class="btn btn-ghost btn-sm menu-btn" type="button" aria-label="Open menu" onclick="toggleNav(true)"><i data-lucide="menu"></i></button>
       <div class="crumbs" id="crumbs"></div>
       <div class="top-actions">
-        <select id="monthSel" aria-label="Report month" onchange="setMonth(this.value)"></select>
         <button class="btn btn-sm" type="button" onclick="go('summary')"><i data-lucide="printer"></i><span class="print-label">Print summary</span></button>
         <div class="user"><span class="avatar" id="avatar"></span><span class="user-name" id="userName"></span></div>
       </div>
@@ -384,6 +406,32 @@ function pageHead(title, sub, actionsHtml = "", crumbs = []) {
     route ? `<a onclick="go('${esc(route)}')">${esc(label)}</a>` : `<span>${esc(label)}</span>`
   ).join('<span class="muted">/</span>')}</div>` : "";
   return `<div class="page-head"><div>${c}<h1>${esc(title)}</h1>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>` +
+    (actionsHtml ? `<div class="page-actions no-print">${actionsHtml}</div>` : "") + `</div>`;
+}
+
+/* the month switcher heading, the same on Overview, Breakdown, Highlights and One-page summary */
+const MONTH_ROUTES = ["overview", "breakdown", "highlights", "summary"];
+function monthHead(subHtml, actionsHtml = "", crumbs = []) {
+  const months = (S.setup.months || []).slice().sort();
+  if (S.month && !months.includes(S.month)) months.push(S.month), months.sort();
+  const i = months.indexOf(S.month), prev = months[i - 1] || "", next = months[i + 1] || "";
+  const latest = S.setup.latest_month || months[months.length - 1];
+  const c = crumbs.length ? `<div class="page-crumbs">${crumbs.map(([label, route]) =>
+    route ? `<a onclick="go('${esc(route)}')">${esc(label)}</a>` : `<span>${esc(label)}</span>`
+  ).join('<span class="muted">/</span>')}</div>` : "";
+  const opts = months.slice().reverse().map(m =>
+    `<option value="${esc(m)}"${m === S.month ? " selected" : ""}>${esc(monthLong(m))}${m === latest ? " (latest)" : ""}</option>`).join("");
+  const tag = S.month === latest
+    ? `<span class="mnav-tag">Latest</span>`
+    : `<button type="button" class="mnav-latest" onclick="setMonth('${esc(latest)}')">Go to ${esc(monthLong(latest))}<i data-lucide="arrow-right-to-line"></i></button>`;
+  const nav = `<div class="mnav">` +
+    `<label class="mnav-pick" title="Change month"><h1>${esc(monthLong(S.month))}</h1><i data-lucide="chevron-down"></i>` +
+    `<select aria-label="Report month" onchange="setMonth(this.value)">${opts}</select></label>` +
+    `<span class="mnav-step">` +
+    `<button type="button" ${prev ? `onclick="setMonth('${esc(prev)}')" aria-label="Previous month, ${esc(monthLong(prev))}" title="${esc(monthLong(prev))}"` : 'disabled aria-label="No earlier month"'}><i data-lucide="chevron-left"></i></button>` +
+    `<button type="button" ${next ? `onclick="setMonth('${esc(next)}')" aria-label="Next month, ${esc(monthLong(next))}" title="${esc(monthLong(next))}"` : 'disabled aria-label="No later month"'}><i data-lucide="chevron-right"></i></button>` +
+    `</span>${tag}</div>`;
+  return `<div class="page-head"><div>${c}${nav}${subHtml ? `<div class="sub">${subHtml}</div>` : ""}</div>` +
     (actionsHtml ? `<div class="page-actions no-print">${actionsHtml}</div>` : "") + `</div>`;
 }
 
@@ -498,16 +546,14 @@ function fillShell() {
   document.title = [st.company_name, st.report_title].filter(Boolean).join(" | ") || document.title;
   const months = (S.setup.months || []).slice().sort().reverse();
   if (S.month && !months.includes(S.month)) months.unshift(S.month);
-  document.getElementById("monthSel").innerHTML = months.length
-    ? months.map(m => `<option value="${esc(m)}"${m === S.month ? " selected" : ""}>${esc(monthLabel(m))}</option>`).join("")
-    : `<option value="">No months yet</option>`;
   updateHistoryBar();
 }
 
 function updateHistoryBar() {
   const bar = document.getElementById("historyBar");
   const latest = S.setup && S.setup.latest_month;
-  if (S.month && latest && S.month !== latest) {
+  /* the month heading now says Latest or Past month itself, so the amber bar stays hidden */
+  if (false) {
     bar.innerHTML = `<i data-lucide="history"></i><span>Viewing ${esc(monthLong(S.month))} as reported ·</span> <a onclick="setMonth(S.setup.latest_month)">Back to latest</a>`;
     bar.hidden = false;
   } else {
@@ -520,7 +566,7 @@ function setCrumbs(route) {
   const c = ROUTE_CRUMBS[route] || ["Report", route];
   document.getElementById("crumbs").innerHTML =
     `<span>${esc(c[0])}</span><span class="sep">/</span><b>${esc(c[1])}</b>` +
-    (S.month ? `<span class="sep">/</span><span>${esc(monthLabel(S.month))}</span>` : "");
+    (S.month && MONTH_ROUTES.includes(route) ? `<span class="sep">/</span><span>${esc(monthLabel(S.month))}</span>` : "");
 }
 
 function skeleton() {
@@ -568,9 +614,6 @@ async function go(route, params = {}) {
 function setMonth(m) {
   if (!m) return;
   S.month = m;
-  const sel = document.getElementById("monthSel");
-  if (![...sel.options].some(o => o.value === m)) fillShell();
-  sel.value = m;
   go(S.route, S.params);
 }
 
@@ -653,8 +696,7 @@ function analysisTile(t) {
 async function renderOverview(params) {
   const r = analysisCheck(await personaas.call("get_month_report", { month: S.month }));
   const label = r.label || monthLong(r.month);
-  const head = pageHead(
-    label,
+  const head = monthHead(
     `${esc(S.setup.settings.report_title)} · ${esc(S.setup.settings.company_name)}${r.prev_month ? " · compared with " + esc(monthLong(r.prev_month)) : ""}`,
     `<button class="btn btn-ghost btn-sm no-print" onclick="go('summary')"><i data-lucide="printer"></i> One-page summary</button>`,
     [["Report", "overview"], ["Overview"]]
@@ -931,9 +973,8 @@ async function renderBreakdown(params) {
   const label = r.label || monthLong(r.month);
   const tiles = r.tiles || [];
   const rows = r.branches || [];
-  const head = pageHead(
-    "Breakdown",
-    `${esc(label)} · each branch against its share of the target`,
+  const head = monthHead(
+    `Each branch against its share of the target`,
     "",
     [["Report", "overview"], ["Breakdown"]]
   );
@@ -1051,10 +1092,6 @@ async function renderHighlights(params) {
   const nb = archiveMonthNeighbours(rep.month);
 
   const actions =
-    `<button class="btn btn-ghost btn-sm" ${nb.prev ? "" : "disabled"} onclick="archiveGoMonth('${esc(nb.prev)}')">` +
-    `<i data-lucide="chevron-left"></i> ${nb.prev ? esc(monthLabel(nb.prev)) : "Previous"}</button>` +
-    `<button class="btn btn-ghost btn-sm" ${nb.next ? "" : "disabled"} onclick="archiveGoMonth('${esc(nb.next)}')">` +
-    `${nb.next ? esc(monthLabel(nb.next)) : "Next"} <i data-lucide="chevron-right"></i></button>` +
     `<button class="btn btn-primary btn-sm" onclick="archiveEditCommentary()">` +
     `<i data-lucide="pencil"></i> ${c ? "Edit commentary" : "Write commentary"}</button>`;
 
@@ -1062,8 +1099,7 @@ async function renderHighlights(params) {
     ? `${archiveStatusPill(c.status)} <span class="muted">Updated ${archiveFmtDate(c.updated_at)}</span>`
     : '<span class="muted">No commentary written yet</span>';
 
-  const head = pageHead(
-    `Highlights · ${esc(rep.label || monthLong(rep.month))}`,
+  const head = monthHead(
     sub,
     actions,
     [["Report", "overview"], ["Highlights"]]
@@ -1087,7 +1123,7 @@ async function renderHighlights(params) {
     const body = text
       ? `<div class="prose">${esc(text)}</div>`
       : '<p class="muted">Nothing written for this section.</p>';
-    return card(`<i data-lucide="${icon}"></i> ${title}`, body);
+    return card(title, body).replace(`<h2>${esc(title)}</h2>`, `<h2 class="h2-ico"><i data-lucide="${icon}"></i>${esc(title)}</h2>`);
   });
 
   const tiles = (rep.tiles || []).map(t =>
@@ -1360,7 +1396,7 @@ async function renderSummary(params) {
   const actions =
     `<button class="btn btn-primary btn-sm" onclick="window.print()"><i data-lucide="printer"></i> Print</button>`;
   const head = `<div class="no-print">` +
-    pageHead("One-page summary", esc(rep.label || monthLong(rep.month)), actions,
+    monthHead("Fits on one printed page", actions,
       [["Archive", "history"], ["One-page summary"]]) +
     `</div>`;
 
