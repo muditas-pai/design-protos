@@ -154,6 +154,28 @@ svg.lucide { width: 16px; height: 16px; stroke-width: 2; flex-shrink: 0; }
 .mc-bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
 .mc-bar i { display: block; }
 .mc-n { font-size: 12px; color: var(--muted); }
+.mlist { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 4px; }
+.mrow { display: grid; grid-template-columns: 190px 160px minmax(0, 1fr) 40px 16px; align-items: center; gap: 20px; width: 100%; padding: 10px 12px; border: 0; background: none; border-radius: 6px; text-align: left; font: inherit; color: inherit; cursor: pointer; transition: background .12s ease; }
+.mrow + .mrow { box-shadow: 0 -1px 0 var(--border); }
+.mrow:hover, .mrow:focus-visible { background: var(--surface); box-shadow: none; outline: 0; }
+.mrow:hover + .mrow { box-shadow: none; }
+.mrow:focus-visible { box-shadow: inset 0 0 0 2px var(--brand); }
+.ml-m { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.ml-m .mc-tag { align-self: center; }
+.ml-bar { display: flex; gap: 2px; height: 8px; }
+.ml-bar i { display: block; border-radius: 2px; }
+.ml-miss { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 13px; min-width: 0; }
+.ml-lead { color: var(--muted); }
+.ml-k { display: inline-flex; align-items: center; gap: 6px; }
+.ml-k i { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+.ml-ok { color: var(--muted); }
+.ml-n { text-align: right; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ml-go { width: 16px; height: 16px; color: #c4c8cf; transition: color .12s ease, transform .15s ease; }
+.mrow:hover .ml-go { color: var(--brand); transform: translateX(2px); }
+.mlist-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; flex-wrap: wrap; }
+.mlist-foot .mlegend { margin-top: 0; }
+.mlist-foot .btn .muted { font-weight: 400; }
+@media (max-width: 900px) { .mrow { grid-template-columns: 1fr 90px 40px 16px; } .ml-miss { grid-column: 1 / -1; order: 5; } }
 .mlegend { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
 .mlegend span { display: inline-flex; align-items: center; gap: 6px; }
 .mlegend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
@@ -363,7 +385,7 @@ td.num.cell-green,td.num.cell-amber,td.num.cell-red{font-weight:600;}
 <div id="drawerRoot"></div>
 <div id="toasts"></div>
 <script>
-const S = { setup: null, month: "", route: "dashboard", params: {} };
+const S = { setup: null, month: "", route: "dashboard", params: {}, dashRows: 6 };
 const ROUTES = {};
 const AFTER = [];
 const CHARTS = {};
@@ -1572,7 +1594,7 @@ async function renderDashboard() {
   const n = win.length, latest = win[win.length - 1];
   const yearOf = (m, k) => (k === 0 || m.slice(5) === "01") && win[0].slice(0, 4) !== win[win.length - 1].slice(0, 4);
   const colLabel = (m, k) => `${esc(MONTHS_SHORT[+m.slice(5) - 1])}${yearOf(m, k) ? `<small> ’${esc(m.slice(2, 4))}</small>` : ""}`;
-  const rangeCtl = many ? `<label class="rangectl"><span class="muted">Showing</span><select aria-label="Period shown on the dashboard" onchange="S.dashRange = this.value; go('dashboard')">` +
+  const rangeCtl = many ? `<label class="rangectl"><span class="muted">Showing</span><select aria-label="Period shown on the dashboard" onchange="S.dashRange = this.value; S.dashRows = 6; go('dashboard')">` +
     [["12", "Last 12 months"], ...years.map(y => [y, y]), ["all", `All ${allMonths.length} months`]].map(([v, l]) => `<option value="${esc(v)}"${v === range ? " selected" : ""}>${esc(l)}</option>`).join("") +
     `</select></label>` : "";
 
@@ -1582,17 +1604,30 @@ async function renderDashboard() {
     `<button class="btn btn-primary btn-sm" onclick="dashOpenMonth('${esc(latestAll)}')"><i data-lucide="file-text"></i> Open ${esc(monthLabel(latestAll))} report</button>`
   );
 
-  /* 1. month by month: each month's split of on, near and off-target KPIs; click opens its report */
-  const strip = `<div id="dashStrip" class="mstrip${n > 6 ? " compact" : ""}${n > 12 ? " scroll" : ""}" style="--n:${Math.min(n, 12)}">${win.map(m => {
-    const x = stats[m] || {}, tot = (x.green || 0) + (x.amber || 0) + (x.red || 0) || 1;
-    const seg = (k, c) => x[k] ? `<i style="flex:${x[k]};background:var(--${c})"></i>` : "";
-    const isLatest = m === latestAll;
-    return `<button class="mcell${isLatest ? " latest" : ""}" onclick="dashOpenMonth('${esc(m)}')" title="Open the ${esc(monthLong(m))} report">` +
-      `<span class="mc-top"><b>${esc(MONTHS_SHORT[+m.slice(5) - 1])}</b>${isLatest && n <= 6 ? '<span class="mc-tag">Latest</span>' : `<span class="muted">${esc(n > 6 ? "’" + m.slice(2, 4) : m.slice(0, 4))}</span>`}</span>` +
-      `<span class="mc-bar">${seg("green", "green")}${seg("amber", "amber")}${seg("red", "red")}</span>` +
-      `<span class="mc-n">${n > 6 ? `${x.green || 0}/${tot}` : `${x.green || 0} of ${tot} on target`}</span></button>`;
-  }).join("")}</div>
-  <div class="mlegend"><span><i style="background:var(--green)"></i>On target</span><span><i style="background:var(--amber)"></i>Near target</span><span><i style="background:var(--red)"></i>Off target</span></div>`;
+  /* 1. month by month: a list, newest first. Each row is a month: its split of on, near and off-target KPIs as a thin bar,
+     the KPIs that missed, in words, and the on-target count. A row opens that month's report. Six rows show; "Show more" adds six */
+  const kpiOrder = (tr.series || []).map(x => ({ name: x.name, st: cut(x.statuses) }));
+  const STW = { green: "on target", amber: "near target", red: "off target" };
+  const rowsAll = win.map((m, k) => ({ m, k })).reverse();
+  const shown = Math.min(rowsAll.length, S.dashRows || 6);
+  const monthRow = ({ m, k }) => {
+    const x = stats[m] || {}, tot = (x.green || 0) + (x.amber || 0) + (x.red || 0) || kpiOrder.length;
+    const seg = (key) => x[key] ? `<i style="flex:${x[key]};background:var(--${key})"></i>` : "";
+    const miss = kpiOrder.map(kp => ({ name: kp.name, st: kp.st[k] })).filter(q => q.st && q.st !== "green");
+    const missHtml = miss.length
+      ? `<span class="ml-lead">Missed</span>` + miss.map(q => `<span class="ml-k" title="${esc(q.name)}: ${esc(STW[q.st] || q.st)}"><i style="background:var(--${esc(q.st)})"></i>${esc(q.name)}</span>`).join("")
+      : `<span class="ml-ok">All ${tot} on target</span>`;
+    return `<button type="button" class="mrow" onclick="dashOpenMonth('${esc(m)}')" aria-label="Open the ${esc(monthLong(m))} report: ${x.green || 0} of ${tot} on target${miss.length ? ", missed " + esc(miss.map(q => q.name).join(", ")) : ""}">` +
+      `<span class="ml-m"><b>${esc(MONTHS_LONG[+m.slice(5) - 1])}</b> <span class="muted">${esc(m.slice(0, 4))}</span>${m === latestAll ? ' <span class="mc-tag">Latest</span>' : ""}</span>` +
+      `<span class="ml-bar" aria-hidden="true">${seg("green")}${seg("amber")}${seg("red")}</span>` +
+      `<span class="ml-miss">${missHtml}</span>` +
+      `<span class="ml-n">${x.green || 0}/${tot}</span><i data-lucide="chevron-right" class="ml-go"></i></button>`;
+  };
+  const more = rowsAll.length - shown;
+  const strip = `<div class="mlist" id="dashList">${rowsAll.slice(0, shown).map(monthRow).join("")}</div>` +
+    `<div class="mlist-foot"><div class="mlegend"><span><i style="background:var(--green)"></i>On target</span><span><i style="background:var(--amber)"></i>Near target</span><span><i style="background:var(--red)"></i>Off target</span></div>` +
+    (more > 0 ? `<button type="button" class="btn btn-ghost btn-sm" onclick="S.dashRows = ${shown + 6}; S.dashKeepScroll = window.scrollY; go('dashboard')">Show ${Math.min(6, more)} earlier month${Math.min(6, more) === 1 ? "" : "s"}<i data-lucide="chevron-down"></i></button>`
+      : rowsAll.length > 6 ? `<button type="button" class="btn btn-ghost btn-sm" onclick="S.dashRows = 6; S.dashKeepScroll = window.scrollY; go('dashboard')">Show fewer<i data-lucide="chevron-up"></i></button>` : "") + `</div>`;
 
   /* 2. one card per KPI: latest value and status, the line across every month against target, and the total so far */
   const series = tr.series || [];
@@ -1647,6 +1682,7 @@ async function renderDashboard() {
       return `<tr><td class="bsticky"><strong>${esc(b.name)}</strong></td>${tds}<td class="num bsticky-r"><strong>${total}</strong></td></tr>`;
     }).join("") + `</tbody></table></div>`;
   const brCard = card("Branches over time", brTable + `<p class="muted" style="margin:10px 0 0;font-size:12px">KPIs missed each month (near or off target), ${esc(rangeWords === "so far" ? "so far" : rangeWords)}. Click a month to see that month's branches.</p>`);
+  if (S.dashKeepScroll) { const y = S.dashKeepScroll; S.dashKeepScroll = 0; AFTER.push(() => window.scrollTo(0, y)); }
   /* long periods scroll sideways: open on the newest month, not the oldest */
   AFTER.push(() => { ["dashBrWrap", "dashStrip"].forEach(id => { const el = document.getElementById(id); if (el) el.scrollLeft = el.scrollWidth; }); });
 
