@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Greenleaf report: month switcher, crazy 8s</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" />
+<link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
+<style>
+/* the report's own tokens (site.html) */
+:root {
+  --brand: #2f5d62; --brand-soft: #e8efef; --text: #111827; --muted: #6b7280;
+  --border: #e5e7eb; --surface: #f6f7f9; --bg: #fff;
+  --green: #15803d; --green-bg: #dcfce7; --amber: #b45309; --amber-bg: #fef3c7;
+  --red: #b91c1c; --red-bg: #fee2e2; --radius: 8px;
+}
+* { box-sizing: border-box; margin: 0; }
+body { font: 14px/1.5 Inter, system-ui, sans-serif; color: var(--text); background: #eceef1; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; }
+.gal { max-width: 1120px; margin: 0 auto; padding: 48px 24px 120px; }
+.gal > header { margin-bottom: 36px; }
+.gal > header h1 { font-size: 24px; letter-spacing: -.01em; }
+.gal > header p { color: var(--muted); margin-top: 6px; max-width: 720px; }
+section { margin-top: 56px; }
+.lbl { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+.lbl b { font-size: 16px; }
+.lbl span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.why { color: var(--muted); margin-bottom: 14px; max-width: 760px; }
+
+/* one report page per variant */
+.page { background: var(--surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--border), 0 12px 32px -18px rgb(0 0 0 / .25); padding: 24px 28px 28px; position: relative; }
+.crumbs { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; margin-bottom: 4px; }
+.crumbs a { color: var(--brand); cursor: pointer; }
+h2.t { font-size: 22px; font-weight: 700; letter-spacing: -.01em; line-height: 1.25; }
+.sub { color: var(--muted); margin-top: 2px; }
+.ph-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.pills { display: flex; gap: 8px; margin: 16px 0; flex-wrap: wrap; }
+.pill { font-size: 12px; font-weight: 500; padding: 2px 10px; border-radius: 999px; }
+.pill.g { background: var(--green-bg); color: var(--green); } .pill.a { background: var(--amber-bg); color: var(--amber); } .pill.r { background: var(--red-bg); color: var(--red); }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.tile { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
+.tile .n { color: var(--muted); font-size: 13px; display: flex; justify-content: space-between; }
+.tile .v { font-size: 22px; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.tile .bar { height: 4px; border-radius: 2px; margin-top: 10px; }
+.swap { transition: opacity .18s ease, transform .25s cubic-bezier(.23,1,.32,1); }
+.swap.go { opacity: 0; transform: translateY(3px); }
+
+/* shared bits */
+.btn { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); cursor: pointer; transition: background .15s ease, transform .1s ease; }
+.btn:hover { background: var(--surface); }
+.btn:active { transform: scale(.97); }
+.ico { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius); border: 0; background: none; cursor: pointer; color: var(--text); transition: background .15s ease, transform .1s ease; }
+.ico:hover:not(:disabled) { background: rgb(0 0 0 / .05); }
+.ico:active:not(:disabled) { transform: scale(.94); }
+.ico:disabled { color: #c9ccd2; cursor: default; }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+.pop { position: absolute; z-index: 5; background: var(--bg); border-radius: 10px; box-shadow: 0 0 0 1px var(--border), 0 16px 40px -12px rgb(0 0 0 / .22); padding: 6px; opacity: 0; transform: translateY(-4px) scale(.98); transform-origin: top left; pointer-events: none; transition: opacity .14s ease, transform .18s cubic-bezier(.23,1,.32,1); }
+.pop.on { opacity: 1; transform: none; pointer-events: auto; }
+.opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0; background: none; border-radius: 6px; cursor: pointer; text-align: left; }
+.opt:hover { background: var(--surface); }
+.opt.cur { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+.opt .k { margin-left: auto; color: var(--muted); font-size: 12px; }
+
+/* 01 flanking arrows */
+.v1 { display: flex; align-items: center; gap: 4px; margin-left: -8px; }
+.v1 h2 { min-width: 210px; text-align: center; }
+
+/* 02 title dropdown, month grid */
+.trig { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; margin-left: -8px; border: 0; background: none; border-radius: var(--radius); cursor: pointer; transition: background .15s ease; }
+.trig:hover, .trig[aria-expanded="true"] { background: rgb(0 0 0 / .05); }
+.trig i { font-size: 16px; color: var(--muted); transition: transform .2s ease; }
+.trig[aria-expanded="true"] i { transform: rotate(180deg); }
+.grid12 { width: 280px; padding: 10px; }
+.grid12 .yr { display: flex; align-items: center; justify-content: space-between; padding: 0 2px 8px; font-weight: 600; }
+.grid12 .cells { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.cell { height: 44px; border: 0; border-radius: 6px; background: none; cursor: pointer; display: grid; place-items: center; gap: 0; font-size: 13px; padding: 4px 0; }
+.cell:hover:not(:disabled) { background: var(--surface); }
+.cell:disabled { color: #c9ccd2; cursor: default; }
+.cell.cur { background: var(--brand); color: #fff; font-weight: 600; }
+.cell .dot { width: 5px; height: 5px; }
+
+/* 03 month tabs */
+.tabs3 { display: flex; gap: 2px; border-bottom: 1px solid var(--border); margin-top: 14px; overflow-x: auto; }
+.tab3 { position: relative; display: flex; align-items: center; gap: 7px; padding: 8px 14px 10px; border: 0; background: none; cursor: pointer; color: var(--muted); font-weight: 500; white-space: nowrap; }
+.tab3:hover { color: var(--text); }
+.tab3.cur { color: var(--text); font-weight: 600; }
+.tab3.cur::after { content: ""; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--brand); }
+
+/* 04 health timeline */
+.tl { display: flex; gap: 6px; align-items: flex-end; }
+.tlm { display: grid; gap: 6px; justify-items: center; border: 0; background: none; cursor: pointer; padding: 6px 6px 4px; border-radius: 8px; transition: background .15s ease; }
+.tlm:hover { background: rgb(0 0 0 / .04); }
+.tlm .stack { display: flex; flex-direction: column-reverse; width: 34px; height: 40px; border-radius: 4px; overflow: hidden; gap: 2px; opacity: .5; transition: opacity .15s ease; }
+.tlm.cur .stack, .tlm:hover .stack { opacity: 1; }
+.tlm .stack b { display: block; border-radius: 2px; }
+.tlm small { font-size: 12px; color: var(--muted); }
+.tlm.cur small { color: var(--text); font-weight: 600; }
+.tlm.cur { box-shadow: inset 0 0 0 1.5px var(--brand); }
+
+/* 05 sentence */
+.inline { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; margin: 0 -4px; border: 0; background: none; font: inherit; color: var(--brand); cursor: pointer; border-radius: 6px; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; text-decoration-color: rgb(47 93 98 / .35); transition: background .15s ease, text-decoration-color .15s ease; }
+.inline:hover, .inline[aria-expanded="true"] { background: var(--brand-soft); text-decoration-color: var(--brand); }
+.inline i { font-size: 16px; }
+
+/* 06 field button */
+.field { display: grid; gap: 4px; }
+.field label { font-size: 12px; color: var(--muted); font-weight: 500; }
+.fbtn { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px 0 12px; min-width: 200px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); cursor: pointer; font-weight: 500; transition: border-color .15s ease, box-shadow .15s ease; }
+.fbtn:hover { border-color: #cfd3d9; }
+.fbtn[aria-expanded="true"] { border-color: var(--brand); box-shadow: 0 0 0 3px rgb(47 93 98 / .15); }
+.fbtn .ph-caret-down { margin-left: auto; color: var(--muted); }
+.fbtn .ph-calendar-blank { color: var(--muted); font-size: 16px; }
+
+/* 07 breadcrumb switcher */
+.bc { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); padding: 10px 28px; margin: -24px -28px 20px; border-bottom: 1px solid var(--border); background: var(--bg); border-radius: 12px 12px 0 0; }
+.bc b { color: var(--text); font-weight: 600; }
+.bc .crumb { display: inline-flex; align-items: center; gap: 6px; padding: 3px 6px 3px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); cursor: pointer; color: var(--text); font-weight: 500; }
+.bc .crumb:hover, .bc .crumb[aria-expanded="true"] { background: var(--surface); }
+.bc .crumb i { color: var(--muted); font-size: 12px; }
+
+/* 08 rich list */
+.rich { width: 340px; }
+.rich .opt { padding: 8px 10px; }
+.rich .hb { display: flex; width: 72px; height: 6px; border-radius: 3px; overflow: hidden; gap: 1px; margin-left: auto; }
+.rich .hb b { display: block; }
+.rich .lt { font-size: 11px; font-weight: 600; color: var(--brand); background: var(--brand-soft); padding: 0 6px; border-radius: 999px; }
+.rich .hd { font-size: 12px; color: var(--muted); padding: 6px 10px 4px; display: flex; justify-content: space-between; }
+.kbd { font: 500 11px/1 Inter; color: var(--muted); border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 4px; padding: 2px 5px; background: var(--bg); }
+
+@media (max-width: 760px) { .tiles { grid-template-columns: 1fr; } .v1 h2 { min-width: 0; } .page { padding: 20px 16px; } .bc { margin: -20px -16px 16px; padding: 10px 16px; } }
+@media (prefers-reduced-motion: reduce) { .swap, .pop, .trig i { transition: none; } }
+</style>
+</head>
+<body>
+<div class="gal">
+  <header>
+    <h1>Month switcher on the report heading · Round 1</h1>
+    <p>Eight common ways to change months, each on the Overview heading with this report's six months (June to November 2026). They all work, so try them. Whichever we pick goes in the same spot on Overview, Breakdown, Highlights and One-page summary.</p>
+  </header>
+  <div id="v"></div>
+</div>
+<script>
+const MONTHS = [
+  ['2026-06', 5, 0, 0, 15066000, 11961000, 3105000, 'ggg'],
+  ['2026-07', 2, 3, 0, 14402000, 11649000, 2753000, 'aga'],
+  ['2026-08', 4, 1, 0, 17085000, 13002000, 4083000, 'gag'],
+  ['2026-09', 4, 1, 0, 15206000, 12104000, 3102000, 'gag'],
+  ['2026-10', 3, 0, 2, 18018000, 14860000, 3158000, 'grg'],
+  ['2026-11', 4, 1, 0, 15164000, 12097000, 3067000, 'gag'],
+].map(([m, g, a, r, s, e, p, st]) => ({ m, g, a, r, vals: [s, e, p], st }));
+const LONG = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const SHORT = LONG.map(x => x.slice(0, 3));
+const long = (m) => LONG[+m.slice(5) - 1] + ' ' + m.slice(0, 4);
+const short = (m) => SHORT[+m.slice(5) - 1];
+const LATEST = MONTHS[MONTHS.length - 1].m;
+const C = { g: 'var(--green)', a: 'var(--amber)', r: 'var(--red)' };
+const health = (x) => x.r ? 'r' : x.a ? 'a' : 'g';
+const money = (v) => v >= 1e7 ? '₹' + (v / 1e7).toFixed(2) + ' Cr' : '₹' + (v / 1e5).toFixed(1) + ' L';
+const find = (m) => MONTHS.find(x => x.m === m);
+const idx = (m) => MONTHS.findIndex(x => x.m === m);
+
+function body(m) {
+  const x = find(m), names = ['Sales', 'Expenses', 'Net profit'];
+  return `<div class="pills swap"><span class="pill" style="background:#fff;border:1px solid var(--border);color:var(--muted)">5 KPIs</span><span class="pill g">${x.g} on target</span><span class="pill a">${x.a} near target</span><span class="pill r">${x.r} off target</span></div>
+  <div class="tiles swap">${names.map((n, i) => `<div class="tile"><div class="n">${n}<span class="dot" style="background:${C[x.st[i]]}"></span></div><div class="v">${money(x.vals[i])}</div><div class="bar" style="background:${C[x.st[i]]}"></div></div>`).join('')}</div>`;
+}
+const SUB = (m) => `Monthly Performance Report · Greenleaf Mart${idx(m) > 0 ? ' · compared with ' + long(MONTHS[idx(m) - 1].m) : ''}`;
+const crumbs = `<div class="crumbs"><a>Report</a><span>/</span><span>Overview</span></div>`;
+const list = (m, cls = '') => MONTHS.slice().reverse().map(x => `<button class="opt ${x.m === m ? 'cur' : ''}" data-m="${x.m}"><span class="dot" style="background:${C[health(x)]}"></span>${long(x.m)}${x.m === LATEST ? '<span class="k">Latest</span>' : ''}</button>`).join('');
+
+const V = [
+  { name: 'Flanking arrows', why: 'The month sits between a back and a forward arrow, so one click moves a month either way. Bank statements, Google Calendar\'s title bar and most billing pages do this.',
+    head: (m) => { const i = idx(m); return `${crumbs}<div class="v1"><button class="ico" data-step="-1" ${i ? '' : 'disabled'} aria-label="Previous month"><i class="ph-bold ph-caret-left"></i></button><h2 class="t">${long(m)}</h2><button class="ico" data-step="1" ${i < MONTHS.length - 1 ? '' : 'disabled'} aria-label="Next month"><i class="ph-bold ph-caret-right"></i></button></div><div class="sub">${SUB(m)}</div>`; } },
+  { name: 'Title opens a month grid', why: 'The heading itself is the picker. Clicking it opens the year as a 4 × 3 grid with months that have no report greyed out, like the month view of most date pickers (Linear, Google Analytics).',
+    head: (m) => `${crumbs}<div style="position:relative"><button class="trig" data-pop="p2" aria-expanded="false"><h2 class="t">${long(m)}</h2><i class="ph-bold ph-caret-down"></i></button>
+      <div class="pop grid12" id="p2" style="top:44px;left:-8px"><div class="yr"><button class="ico" disabled><i class="ph-bold ph-caret-left"></i></button>2026<button class="ico" disabled><i class="ph-bold ph-caret-right"></i></button></div><div class="cells">${SHORT.map((s, k) => { const mm = '2026-' + String(k + 1).padStart(2, '0'), x = find(mm); return `<button class="cell ${mm === m ? 'cur' : ''}" ${x ? `data-m="${mm}"` : 'disabled'}>${s}${x ? `<span class="dot" style="background:${mm === m ? '#fff' : C[health(x)]}"></span>` : '<span class="dot"></span>'}</button>`; }).join('')}</div></div></div><div class="sub">${SUB(m)}</div>` },
+  { name: 'Month tabs under the heading', why: 'Every reported month is visible as a tab, with a dot for how it went. One click jumps anywhere, and you can tell at a glance which months were rough. Statement apps (Monzo, Revolut) do this.',
+    head: (m) => `${crumbs}<h2 class="t swap">${long(m)}</h2><div class="sub">${SUB(m)}</div><div class="tabs3">${MONTHS.map(x => `<button class="tab3 ${x.m === m ? 'cur' : ''}" data-m="${x.m}"><span class="dot" style="background:${C[health(x)]}"></span>${short(x.m)}</button>`).join('')}</div>` },
+  { name: 'Health timeline', why: 'Each month is a small stacked bar of on, near and off-target KPIs. You pick a month by its performance, so the switcher also works as a summary. Uptime pages (Statuspage) do this.',
+    head: (m) => `${crumbs}<div class="ph-row"><div><h2 class="t swap">${long(m)}</h2><div class="sub">${SUB(m)}</div></div><div class="tl" role="tablist">${MONTHS.map(x => `<button class="tlm ${x.m === m ? 'cur' : ''}" data-m="${x.m}" title="${long(x.m)}: ${x.g} on, ${x.a} near, ${x.r} off"><span class="stack">${'g'.repeat(x.g).split('').concat('a'.repeat(x.a).split(''), 'r'.repeat(x.r).split('')).map(c => `<b style="flex:1;background:${C[c]}"></b>`).join('')}</span><small>${short(x.m)}</small></button>`).join('')}</div></div>` },
+  { name: 'Sentence with an inline picker', why: 'The heading reads as a sentence and the month is the editable word. Stripe ("Payments in Last 7 days") and Mixpanel use this. It makes clear the page is one month of something.',
+    head: (m) => `${crumbs}<h2 class="t" style="position:relative">Performance in <button class="inline" data-pop="p5" aria-expanded="false">${long(m)}<i class="ph-bold ph-caret-down"></i></button>
+      <div class="pop" id="p5" style="top:40px;left:150px;width:240px;font-size:14px;font-weight:400;letter-spacing:0">${list(m)}</div></h2><div class="sub">${SUB(m)}</div>` },
+  { name: 'Month field on the right', why: 'The heading names the page and a labelled field on the right holds the month, the way analytics dashboards place their date range (Shopify, Stripe, Google Ads). The control is obvious, but the heading stops being the month.',
+    head: (m) => `${crumbs}<div class="ph-row"><div><h2 class="t">Overview</h2><div class="sub">${SUB(m)}</div></div><div class="field" style="position:relative"><label>Report month</label><button class="fbtn" data-pop="p6" aria-expanded="false"><i class="ph ph-calendar-blank"></i>${long(m)}<i class="ph-bold ph-caret-down"></i></button><div class="pop" id="p6" style="top:62px;right:0;width:240px;transform-origin:top right">${list(m)}</div></div></div>` },
+  { name: 'Month in the breadcrumb', why: 'The month is the last step of the breadcrumb, a switcher like Vercel\'s project picker or GitHub\'s branch picker. It frames the month as where you are, and it stays put on every page.',
+    head: (m) => `<div class="bc"><span>Report</span><span>/</span><b>Overview</b><span>/</span><span style="position:relative"><button class="crumb" data-pop="p7" aria-expanded="false">${long(m)}<i class="ph-bold ph-caret-up-down"></i></button><div class="pop" id="p7" style="top:34px;left:0;width:240px;font-size:14px">${list(m)}</div></span></div><h2 class="t swap">${long(m)}</h2><div class="sub">${SUB(m)}</div>` },
+  { name: 'Title opens a rich month list', why: 'Like 02, the heading is the trigger, but it opens a list where each month shows its on, near and off-target split as a small bar, with Latest marked. The ← and → keys step months without opening it. Linear\'s cycle switcher works like this.',
+    head: (m) => `${crumbs}<div style="position:relative"><button class="trig" data-pop="p8" aria-expanded="false"><h2 class="t">${long(m)}</h2><i class="ph-bold ph-caret-down"></i></button>
+      <div class="pop rich" id="p8" style="top:44px;left:-8px"><div class="hd"><span>Reported months</span><span><span class="kbd">←</span> <span class="kbd">→</span> to step</span></div>${MONTHS.slice().reverse().map(x => `<button class="opt ${x.m === m ? 'cur' : ''}" data-m="${x.m}">${long(x.m)}${x.m === LATEST ? '<span class="lt">Latest</span>' : ''}<span class="hb">${[['g', x.g], ['a', x.a], ['r', x.r]].map(([c, n]) => n ? `<b style="flex:${n};background:${C[c]}"></b>` : '').join('')}</span></button>`).join('')}</div></div><div class="sub">${SUB(m)}</div>`,
+    keys: true },
+];
+
+const root = document.getElementById('v');
+V.forEach((v, n) => {
+  const sec = document.createElement('section');
+  sec.innerHTML = `<div class="lbl"><span>${String(n + 1).padStart(2, '0')}</span><b>${v.name}</b></div><p class="why">${v.why}</p><div class="page"><div class="hd-slot"></div><div class="bd-slot"></div></div>`;
+  root.appendChild(sec);
+  const page = sec.querySelector('.page'), hs = sec.querySelector('.hd-slot'), bs = sec.querySelector('.bd-slot');
+  let m = LATEST;
+  const paint = (first) => {
+    hs.innerHTML = v.head(m);
+    const swap = () => { bs.innerHTML = body(m); };
+    if (first) return swap();
+    page.querySelectorAll('.swap').forEach(el => el.classList.add('go'));
+    setTimeout(() => { swap(); requestAnimationFrame(() => page.querySelectorAll('.swap.go').forEach(el => el.classList.remove('go'))); }, 120);
+  };
+  const set = (mm) => { if (mm && mm !== m) { m = mm; paint(); } else closeAll(); };
+  page.addEventListener('click', (e) => {
+    const st = e.target.closest('[data-step]'); if (st) return set((MONTHS[idx(m) + +st.dataset.step] || {}).m);
+    const pick = e.target.closest('[data-m]'); if (pick) return set(pick.dataset.m);
+    const t = e.target.closest('[data-pop]');
+    if (t) { const p = page.querySelector('#' + t.dataset.pop), on = !p.classList.contains('on'); closeAll(); p.classList.toggle('on', on); t.setAttribute('aria-expanded', on); e.stopPropagation(); }
+  });
+  if (v.keys) {
+    page.tabIndex = -1;
+    page.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { const k = idx(m) + (e.key === 'ArrowLeft' ? -1 : 1); if (MONTHS[k]) { e.preventDefault(); set(MONTHS[k].m); page.querySelector('.trig')?.focus(); } } });
+  }
+  paint(true);
+});
+function closeAll() { document.querySelectorAll('.pop.on').forEach(p => p.classList.remove('on')); document.querySelectorAll('[aria-expanded="true"]').forEach(t => t.setAttribute('aria-expanded', 'false')); }
+document.addEventListener('click', (e) => { if (!e.target.closest('.pop')) closeAll(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
+</script>
+</body>
+</html>
