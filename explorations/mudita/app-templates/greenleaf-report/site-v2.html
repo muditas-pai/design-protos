@@ -1,0 +1,2057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><style>[hidden]{display:none!important}</style><script>(function(){
+var seq=0,wait={};
+var on={},pick=false;
+window.addEventListener("message",function(e){var d=e.data;if(e.source!==parent||!d||d.__personaas!==1)return;
+if(d.delivery!==undefined){pick=!!d.delivery;return;}
+if(d.event){var h=on[d.id];if(h&&h[d.event]){try{h[d.event](d.value);}catch(x){}}return;}
+if(!wait[d.id])return;
+var w=wait[d.id];delete wait[d.id];d.ok?w[0](d.result):w[1](new Error(d.error||"Something went wrong."));});
+function send(m){m.__personaas=1;parent.postMessage(m,"*");}
+function req(m,ms,late){return new Promise(function(res,rej){var id=++seq;wait[id]=[res,rej];m.id=id;send(m);
+setTimeout(function(){if(wait[id]){delete wait[id];rej(new Error(late));}},ms);});}
+function when(){try{return new Date().toLocaleString(undefined,{weekday:"long",year:"numeric",month:"long",day:"numeric",
+hour:"numeric",minute:"2-digit"});}catch(e){return new Date().toString();}}
+window.personaas={
+call:function(fn,params){return new Promise(function(res,rej){var id=++seq;wait[id]=[res,rej];
+send({type:"call",id:id,fn:String(fn),params:params||{}});
+setTimeout(function(){if(wait[id]){delete wait[id];rej(new Error("No answer in 60 seconds."));}},60000);});},
+ask:function(text){return new Promise(function(res,rej){var id=++seq;wait[id]=[res,rej];
+send({type:"ask",id:id,text:String(text||"")});
+setTimeout(function(){if(wait[id]){delete wait[id];rej(new Error("No answer in 3 minutes."));}},180000);});},
+voice:function(){return req({type:"voice"},8000,"").catch(function(){return {listen:null,speak:null,langs:null};});},
+listen:function(o){o=o||{};var id=++seq;on[id]={level:o.onLevel,partial:o.onPartial};
+return new Promise(function(res,rej){wait[id]=[function(v){delete on[id];res(v);},function(e){delete on[id];rej(e);}];
+send({type:"listen",id:id,lang:o.lang||navigator.language||"en-IN",silenceMs:o.silenceMs,waitSeconds:o.waitSeconds,maxSeconds:o.maxSeconds});
+setTimeout(function(){if(wait[id]){delete wait[id];delete on[id];rej(new Error("No answer in 90 seconds."));}},90000);});},
+doneTalking:function(){send({type:"voice-done"});},
+speak:function(text,o){o=o||{};return req({type:"speak",text:String(text||""),lang:o.lang||"",voice:o.voice||""},120000,
+"The voice didn't finish in 2 minutes.");},
+stopVoice:function(){send({type:"voice-stop"});},
+reply:function(o){o=o||{};return req({type:"reply",history:o.history||[],about:String(o.about||""),actions:o.actions||{},
+lang:o.lang||"",name:o.name||"",role:String(o.role||""),now:o.now||when()},45000,"No answer in 45 seconds.");},
+delivery:{available:function(){return pick;},book:function(){send({type:"delivery",what:"book"});},
+track:function(){send({type:"delivery",what:"track"});}}
+};
+var PICK=/^(schedule|book|request)\b.{0,30}\bpick[\s-]?up\b/i,TRACK=/^track\b.{0,20}\b(order|pickup|laundry)\b/i;
+window.addEventListener("click",function(e){if(!pick||e.button)return;
+var b=e.target&&e.target.closest?e.target.closest("a,button,[role=button],input[type=submit],input[type=button]"):null;if(!b)return;
+var t=String(b.tagName==="INPUT"?b.value||"":b.innerText||b.textContent||"").replace(/\s+/g," ").trim();if(!t||t.length>60)return;
+var w=PICK.test(t)?"book":TRACK.test(t)?"track":"";if(!w)return;
+e.preventDefault();e.stopImmediatePropagation();send({type:"delivery",what:w});},true);
+function web(u){return /^(https?:)?\/\//i.test(String(u||"").trim());}
+function tab(u){window.open(u,"_blank","noopener");}
+window.addEventListener("click",function(e){if(e.defaultPrevented||e.button||e.ctrlKey||e.metaKey||e.shiftKey)return;
+var a=e.target&&e.target.closest?e.target.closest("a[href]"):null,h=a&&a.getAttribute("href")||"";
+if(!a||a.hasAttribute("download"))return;
+if(h.charAt(0)==="#"){e.preventDefault();location.hash=h;return;}
+if(!web(h)||!/^(_self|_top|_parent)?$/i.test(a.target||""))return;
+e.preventDefault();tab(a.href);});
+var op=window.open;window.open=function(u,t,f){return op.call(window,u,web(u)&&/^(_self|_top|_parent)$/i.test(t||"")?"_blank":t,f);};
+})();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Monthly Report Dashboard | KPI targets, branches and commentary</title>
+<meta name="description" content="A private monthly report dashboard that tracks KPIs against targets by branch, with trends, commentary and a one-page printable summary.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='4' y='17' width='6' height='11' rx='1.5' fill='%232f5d62'/%3E%3Crect x='13' y='10' width='6' height='18' rx='1.5' fill='%232f5d62'/%3E%3Crect x='22' y='4' width='6' height='24' rx='1.5' fill='%232f5d62'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --brand: #2f5d62; --brand-soft: #e8efef; --text: #111827; --muted: #6b7280;
+  --border: #e5e7eb; --surface: #f6f7f9; --bg: #fff;
+  --green: #15803d; --green-bg: #dcfce7; --amber: #b45309; --amber-bg: #fef3c7;
+  --red: #b91c1c; --red-bg: #fee2e2; --radius: 8px;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body { font-family: Inter, system-ui, sans-serif; font-size: 14px; color: var(--text); background: var(--surface); line-height: 1.45; }
+a { color: var(--brand); text-decoration: none; cursor: pointer; }
+a:hover { text-decoration: underline; }
+h1, h2, h3 { margin: 0; font-weight: 600; }
+svg.lucide { width: 16px; height: 16px; stroke-width: 2; flex-shrink: 0; }
+
+/* Shell */
+.shell { display: flex; min-height: 100vh; }
+.sidebar { width: 240px; flex-shrink: 0; background: var(--bg); border-right: 1px solid var(--border); position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 16px 12px; display: flex; flex-direction: column; }
+.logo { display: flex; align-items: center; gap: 10px; padding: 4px 8px 16px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+.logo-badge { width: 34px; height: 34px; border-radius: 6px; background: var(--brand); color: #fff; display: grid; place-items: center; font-weight: 700; font-size: 13px; letter-spacing: .02em; }
+.logo-name { font-weight: 700; color: var(--brand); font-size: 14px; line-height: 1.2; }
+.logo-sub { font-size: 12px; color: var(--muted); }
+.nav-group { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; padding: 14px 10px 6px; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px; color: var(--text); font-weight: 500; cursor: pointer; transition: background .15s, color .15s; }
+.nav-item:hover { background: var(--surface); text-decoration: none; }
+.nav-item.active { background: var(--brand-soft); color: var(--brand); }
+.sidebar-foot { margin-top: auto; padding: 12px 10px 0; font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); }
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.topbar { height: 56px; background: var(--bg); border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 12px; padding: 0 24px; position: sticky; top: 0; z-index: 20; }
+.menu-btn { display: none; }
+.crumbs { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; }
+.crumbs b { color: var(--text); font-weight: 600; }
+.crumbs .sep { color: #d1d5db; }
+.top-actions { display: flex; align-items: center; gap: 10px; }
+.avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center; font-weight: 600; font-size: 12px; }
+.user { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.history-bar { background: var(--amber-bg); color: var(--amber); font-size: 13px; padding: 6px 24px; border-bottom: 1px solid #fde68a; display: flex; gap: 8px; align-items: center; }
+.history-bar a { color: var(--amber); font-weight: 600; text-decoration: underline; }
+#page { padding: 24px; max-width: 1280px; width: 100%; }
+.backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, .35); z-index: 40; }
+
+/* Page header */
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+.page-crumbs { font-size: 12px; color: var(--muted); margin-bottom: 4px; display: flex; gap: 6px; }
+.page-head h1 { font-size: 22px; }
+.page-head .sub { color: var(--muted); margin-top: 2px; }
+/* month switcher: the heading reads as a sentence and the month is the word you change ("Performance in November 2026") */
+.mpick { position: relative; display: inline-block; }
+.mpick-btn { display: inline-flex; align-items: center; gap: 4px; padding: 0 4px; margin: 0 -4px; border: 0; background: none; font: inherit; color: var(--brand); cursor: pointer; border-radius: 6px; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; text-decoration-color: rgb(47 93 98 / .35); transition: background .15s ease, text-decoration-color .15s ease; }
+.mpick-btn:hover, .mpick-btn[aria-expanded="true"] { background: var(--brand-soft); text-decoration-color: var(--brand); }
+.mpick-btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.mpick-btn svg { width: 18px; height: 18px; transition: transform .2s ease; }
+.mpick-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.mpick-pop { position: absolute; z-index: 30; top: calc(100% + 6px); left: -4px; width: 248px; background: var(--bg); border-radius: 10px; box-shadow: 0 0 0 1px var(--border), 0 16px 40px -12px rgb(0 0 0 / .22); padding: 6px; font-size: 14px; font-weight: 400; letter-spacing: 0; line-height: 1.4; opacity: 0; transform: translateY(-4px) scale(.98); transform-origin: top left; pointer-events: none; transition: opacity .14s ease, transform .18s cubic-bezier(.23,1,.32,1); }
+.mpick-pop.on { opacity: 1; transform: none; pointer-events: auto; }
+.mpick-opt { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0; background: none; border-radius: 6px; cursor: pointer; text-align: left; color: var(--text); font: inherit; }
+.mpick-opt:hover, .mpick-opt:focus-visible { background: var(--surface); outline: 0; }
+.mpick-opt.cur { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+.mpick-opt .dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.mpick-opt .k { margin-left: auto; color: var(--muted); font-size: 12px; font-weight: 400; }
+@media (prefers-reduced-motion: reduce) { .mpick-pop, .mpick-btn svg { transition: none; } }
+.h2-ico { display: flex; align-items: center; gap: 8px; }
+/* v2: sidebar count, report tabs, dashboard */
+.nav-count { margin-left: auto; font-size: 12px; color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; }
+.rhead { margin-bottom: 14px; }
+.rtabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 0 0 20px; overflow-x: auto; }
+.rtab { position: relative; display: inline-flex; align-items: center; gap: 7px; padding: 8px 12px 10px; color: var(--muted); font-weight: 500; white-space: nowrap; cursor: pointer; transition: color .15s ease; }
+.rtab:hover { color: var(--text); text-decoration: none; }
+.rtab.on { color: var(--text); font-weight: 600; }
+.rtab.on::after { content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--brand); }
+.rtab svg { width: 15px; height: 15px; }
+.dsec { margin-top: 8px; margin-bottom: 20px; }
+.dsec-h { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.dsec-h h2 { font-size: 15px; }
+.dsec-h a { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; font-size: 13px; }
+.mstrip { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
+.mcell { display: grid; gap: 8px; text-align: left; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); cursor: pointer; font: inherit; color: inherit; transition: border-color .15s ease, box-shadow .15s ease, transform .1s ease; }
+.mcell:hover { border-color: var(--brand); box-shadow: 0 4px 14px -8px rgb(47 93 98 / .45); }
+.mcell:active { transform: scale(.98); }
+.mcell.latest { border-color: var(--brand); box-shadow: inset 0 0 0 1px var(--brand); }
+.mc-top { display: flex; align-items: baseline; justify-content: space-between; font-size: 15px; }
+.mc-top .muted { font-size: 12px; }
+.mc-tag { font-size: 11px; font-weight: 600; color: var(--brand); background: var(--brand-soft); padding: 1px 7px; border-radius: 999px; }
+.mc-bar { display: flex; gap: 2px; height: 8px; border-radius: 4px; overflow: hidden; }
+.mc-bar i { display: block; }
+.mc-n { font-size: 12px; color: var(--muted); }
+.mlegend { display: flex; gap: 14px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.mlegend span { display: inline-flex; align-items: center; gap: 6px; }
+.mlegend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.kgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.kcard { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease; }
+.kcard:hover { border-color: var(--brand); box-shadow: 0 4px 14px -8px rgb(47 93 98 / .45); }
+.kc-val { display: flex; align-items: baseline; gap: 8px; }
+.kc-when { font-size: 12px; color: var(--muted); }
+.kc-chart { height: 56px; margin: 4px -4px 0; }
+.kc-hits { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.kc-dots { display: inline-flex; gap: 3px; }
+.kc-dots i { width: 8px; height: 8px; border-radius: 2px; display: block; }
+.kc-dots .s-green { background: var(--green); } .kc-dots .s-amber { background: var(--amber); } .kc-dots .s-red { background: var(--red); }
+.kc-tot { font-size: 12px; color: var(--muted); border-top: 1px solid var(--border); padding-top: 8px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.btable td.bm { cursor: pointer; font-weight: 600; transition: filter .15s ease; }
+.btable td.bm:hover { filter: brightness(.95); }
+.btable td.bm.cell-green { color: var(--green); }
+.h2-ico svg { width: 16px; height: 16px; color: var(--muted); }
+@media print { .mpick-btn { color: inherit; text-decoration: none; padding: 0; margin: 0; } .mpick-btn svg, .mpick-pop { display: none !important; } }
+.page-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* Layout */
+.grid { display: grid; gap: 16px; }
+.grid-2 { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid-3 { display: grid; gap: 16px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+
+/* Cards and tiles */
+.card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); min-width: 0; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+.card-head h2, .card-head h3 { font-size: 15px; }
+.card-body { padding: 16px; }
+.tiles { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.tile { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; cursor: pointer; transition: border-color .15s; display: flex; flex-direction: column; gap: 8px; }
+.tile:hover { border-color: var(--brand); }
+.tile-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tile-name { font-weight: 500; color: var(--muted); font-size: 13px; }
+.tile-value { font-size: 24px; font-weight: 700; letter-spacing: -.01em; }
+.tile-meta { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.tile-bar { height: 6px; background: var(--surface); border-radius: 3px; overflow: hidden; }
+.tile-bar i { display: block; height: 100%; border-radius: 3px; }
+.s-green { background: var(--green); } .s-amber { background: var(--amber); } .s-red { background: var(--red); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.table th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--surface); white-space: nowrap; }
+.table td { padding: 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.table tr:last-child td { border-bottom: 0; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.table tr.click { cursor: pointer; }
+.table tr.click:hover td { background: var(--surface); }
+.cell-green { background: var(--green-bg); color: var(--green); }
+.cell-amber { background: var(--amber-bg); color: var(--amber); }
+.cell-red { background: var(--red-bg); color: var(--red); }
+
+/* Pills, change, badges */
+.pill { display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.pill-green { background: var(--green-bg); color: var(--green); }
+.pill-amber { background: var(--amber-bg); color: var(--amber); }
+.pill-red { background: var(--red-bg); color: var(--red); }
+.pill-grey { background: #f3f4f6; color: var(--muted); }
+.chg { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; }
+.chg svg.lucide { width: 14px; height: 14px; }
+.chg.good { color: var(--green); } .chg.bad { color: var(--red); } .chg.flat { color: var(--muted); }
+.badge { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 4px; background: var(--surface); border: 1px solid var(--border); font-size: 11px; color: var(--muted); font-weight: 500; }
+.muted { color: var(--muted); }
+
+/* Buttons and forms */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; transition: background .15s, border-color .15s; }
+.btn:hover { background: var(--surface); text-decoration: none; }
+.btn:disabled { opacity: .6; cursor: default; }
+.btn-primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn-primary:hover { background: #264d51; }
+.btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.btn-ghost:hover { background: var(--surface); color: var(--text); }
+.btn-sm { height: 30px; padding: 0 10px; font-size: 13px; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field label { font-size: 13px; font-weight: 500; }
+.field .hint { font-size: 12px; color: var(--muted); }
+input, select, textarea { font: inherit; color: var(--text); border: 1px solid var(--border); border-radius: 6px; background: var(--bg); padding: 8px 10px; min-height: 36px; width: 100%; }
+input[type=checkbox] { width: 16px; min-height: 16px; height: 16px; accent-color: var(--brand); }
+textarea { min-height: 80px; resize: vertical; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--brand-soft); border-color: var(--brand); }
+.toolbar select, .toolbar input, .top-actions select { width: auto; }
+.form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.form-grid .full { grid-column: 1 / -1; }
+.form-error { color: var(--red); background: var(--red-bg); border-radius: 6px; padding: 8px 10px; font-size: 13px; margin-top: 12px; }
+
+/* Misc content */
+.chart-box { position: relative; height: 260px; }
+.chart-sm { position: relative; height: 70px; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 16px; overflow-x: auto; }
+.tab { padding: 10px 14px; border: 0; background: none; font: inherit; font-weight: 500; color: var(--muted); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; transition: color .15s; }
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--brand); border-bottom-color: var(--brand); }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; font-size: 13px; }
+.kv dt, .kv > :nth-child(odd) { color: var(--muted); }
+.kv dd { margin: 0; }
+.prose { white-space: pre-line; line-height: 1.6; }
+.skeleton { background: #eef0f3; border-radius: 6px; }
+.sk-line { height: 14px; margin-bottom: 10px; }
+.sk-tile { height: 120px; }
+.empty { text-align: center; padding: 40px 16px; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.empty svg.lucide { width: 28px; height: 28px; color: #9ca3af; }
+.error-box { border-color: #fecaca; }
+.error-box .card-body { display: flex; gap: 12px; align-items: flex-start; }
+.error-box svg.lucide { color: var(--red); width: 20px; height: 20px; }
+
+/* Drawer and toast */
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 480px; max-width: 100%; background: var(--bg); z-index: 50; box-shadow: -8px 0 24px rgba(17, 24, 39, .12); display: flex; flex-direction: column; }
+.drawer form { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.drawer-head h2 { font-size: 16px; }
+.drawer-body { flex: 1; overflow-y: auto; padding: 20px; }
+.drawer-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 20px; border-top: 1px solid var(--border); }
+#toasts { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: flex; flex-direction: column; gap: 8px; }
+.toast { background: var(--text); color: #fff; padding: 10px 14px; border-radius: 6px; font-size: 13px; box-shadow: 0 6px 16px rgba(17, 24, 39, .18); display: flex; align-items: center; gap: 8px; max-width: 360px; }
+.toast.err { background: var(--red); }
+@media (prefers-reduced-motion: no-preference) {
+  .drawer { animation: slideIn .18s ease-out; }
+  .backdrop { animation: fadeIn .18s ease-out; }
+  .toast { animation: fadeIn .18s ease-out; }
+  #page.loaded { animation: fadeIn .15s ease-out; }
+  @keyframes slideIn { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+}
+
+/* Phone */
+@media (max-width: 820px) {
+  .sidebar { position: fixed; left: 0; top: 0; z-index: 45; transform: translateX(-100%); transition: transform .18s ease-out; box-shadow: 8px 0 24px rgba(17, 24, 39, .12); }
+  .shell.nav-open .sidebar { transform: none; }
+  .menu-btn { display: inline-flex; }
+  .topbar { padding: 0 12px; }
+  .user-name, .print-label { display: none; }
+  #page { padding: 16px 12px; }
+  .history-bar { padding: 6px 12px; }
+  .grid-2, .grid-3, .form-grid { grid-template-columns: 1fr; }
+  .drawer { width: 100%; }
+}
+
+/* Print: one A4 page */
+@page { size: A4; margin: 10mm; }
+.a4 { max-width: 190mm; margin: 0 auto; background: var(--bg); }
+@media print {
+  body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sidebar, .topbar, .history-bar, .no-print, .drawer, .backdrop, #toasts { display: none !important; }
+  .shell, .main { display: block; }
+  #page { padding: 0; max-width: none; width: 100%; }
+  .a4 { font-size: 9.5px; line-height: 1.35; max-width: 190mm; }
+  .a4 .tiles { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .a4 .tile { padding: 6px 8px; gap: 3px; }
+  .a4 .tile-value { font-size: 14px; }
+  .a4 .card-head { padding: 5px 8px; }
+  .a4 .card-body { padding: 6px 8px; }
+  .a4 .table td, .a4 .table th { padding: 3px 6px; font-size: 9px; }
+  .a4 .chart-sm { height: 36px; }
+  .a4 .card, .a4 .tile { break-inside: avoid; }
+}
+.tile.click:hover{border-color:var(--brand);}
+td.num.cell-green,td.num.cell-amber,td.num.cell-red{font-weight:600;}
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+  <aside class="sidebar" id="sidebar">
+    <a class="logo" onclick="go('dashboard')">
+      <span class="logo-badge" id="logoBadge"></span>
+      <span><span class="logo-name" id="logoName"></span><br><span class="logo-sub" id="logoSub"></span></span>
+    </a>
+    <nav id="nav">
+      <a class="nav-item" data-route="dashboard" onclick="go('dashboard')"><i data-lucide="layout-dashboard"></i>Dashboard</a>
+      <a class="nav-item" data-route="history" onclick="go('history')"><i data-lucide="calendar-range"></i>Monthly reports<span class="nav-count" id="navCount"></span></a>
+      <div class="nav-group">Data</div>
+      <a class="nav-item" data-route="add" onclick="go('add')"><i data-lucide="calendar-plus"></i>Add a month</a>
+      <a class="nav-item" data-route="setup" onclick="go('setup')"><i data-lucide="settings-2"></i>KPIs &amp; setup</a>
+    </nav>
+    <div class="sidebar-foot" id="sideFoot"></div>
+  </aside>
+  <div class="backdrop" id="navBackdrop" hidden onclick="toggleNav(false)"></div>
+  <div class="main">
+    <header class="topbar">
+      <button class="btn btn-ghost btn-sm menu-btn" type="button" aria-label="Open menu" onclick="toggleNav(true)"><i data-lucide="menu"></i></button>
+      <div class="crumbs" id="crumbs"></div>
+      <div class="top-actions">
+        <button class="btn btn-sm" type="button" onclick="go('summary')"><i data-lucide="printer"></i><span class="print-label">Print report</span></button>
+        <div class="user"><span class="avatar" id="avatar"></span><span class="user-name" id="userName"></span></div>
+      </div>
+    </header>
+    <div class="history-bar" id="historyBar" hidden></div>
+    <main id="page"></main>
+  </div>
+</div>
+<div id="drawerRoot"></div>
+<div id="toasts"></div>
+<script>
+const S = { setup: null, month: "", route: "dashboard", params: {} };
+const ROUTES = {};
+const AFTER = [];
+const CHARTS = {};
+const CHART_COLORS = ["#2f5d62", "#64748b", "#a3a3a3", "#0f766e", "#94a3b8", "#475569"];
+const STATUS_COLORS = { green: "#15803d", amber: "#b45309", red: "#b91c1c" };
+const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const ROUTE_CRUMBS = {
+  dashboard: ["Dashboard"], trends: ["Dashboard", "All KPI trends"], kpi: ["Dashboard", "KPI"],
+  overview: ["Monthly reports", "Summary"], breakdown: ["Monthly reports", "Branches"], highlights: ["Monthly reports", "Highlights"],
+  summary: ["Monthly reports", "Print version"], history: ["Monthly reports"],
+  add: ["Data", "Add a month"], setup: ["Data", "KPIs & setup"]
+};
+const NAV_ROUTE = { kpi: "dashboard", trends: "dashboard", overview: "history", breakdown: "history", highlights: "history", summary: "history" };
+
+function esc(s) {
+  return String(s == null ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function monthLabel(m) {
+  if (!m) return "";
+  const [y, mm] = String(m).split("-");
+  return MONTHS_SHORT[Number(mm) - 1] + " " + y;
+}
+
+function monthLong(m) {
+  if (!m) return "";
+  const [y, mm] = String(m).split("-");
+  return MONTHS_LONG[Number(mm) - 1] + " " + y;
+}
+
+function indian(n, dp = 0) {
+  return Number(n).toLocaleString("en-IN", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+}
+
+function currency() {
+  return (S.setup && S.setup.settings && S.setup.settings.currency) || "";
+}
+
+function fmt(value, unit) {
+  if (value == null || value === "" || isNaN(Number(value))) return "—";
+  const v = Number(value);
+  if (unit === "%") return (Math.round(v * 10) / 10) + "%";
+  if (unit === "₹") {
+    const sign = v < 0 ? "-" : "";
+    const a = Math.abs(v);
+    if (a >= 1e7) return sign + currency() + (a / 1e7).toFixed(2) + " Cr";
+    if (a >= 1e5) return sign + currency() + (a / 1e5).toFixed(1) + " L";
+    return sign + currency() + indian(Math.round(a));
+  }
+  return indian(Math.round(v * 100) / 100, Number.isInteger(v) ? 0 : 1);
+}
+
+function fmtFull(value, unit) {
+  if (value == null || value === "" || isNaN(Number(value))) return "—";
+  const v = Number(value);
+  if (unit === "%") return v.toLocaleString("en-IN", { maximumFractionDigits: 2 }) + "%";
+  const s = v.toLocaleString("en-IN", { maximumFractionDigits: 2 });
+  if (unit === "₹") return v < 0 ? "-" + currency() + s.slice(1) : currency() + s;
+  return s;
+}
+
+function pct(n) {
+  if (n == null || isNaN(Number(n))) return "—";
+  const v = Math.round(Number(n) * 10) / 10;
+  if (v > 0) return "+" + v + "%";
+  if (v < 0) return "−" + Math.abs(v) + "%";
+  return "0%";
+}
+
+function pill(status) {
+  const map = { green: "On target", amber: "Near target", red: "Off target" };
+  if (map[status]) return `<span class="pill pill-${status}">${map[status]}</span>`;
+  return `<span class="pill pill-grey">${esc(status || "No data")}</span>`;
+}
+
+function arrow(change_pct, higher_is_better) {
+  if (change_pct == null || isNaN(Number(change_pct))) return `<span class="chg flat">—</span>`;
+  const v = Number(change_pct);
+  if (v === 0) return `<span class="chg flat"><i data-lucide="minus"></i>${pct(v)}</span>`;
+  const good = higher_is_better === false ? v < 0 : v > 0;
+  const icon = v > 0 ? "trending-up" : "trending-down";
+  return `<span class="chg ${good ? "good" : "bad"}"><i data-lucide="${icon}"></i>${pct(v)}</span>`;
+}
+
+function pageHead(title, sub, actionsHtml = "", crumbs = []) {
+  const c = crumbs.length ? `<div class="page-crumbs">${crumbs.map(([label, route]) =>
+    route ? `<a onclick="go('${esc(route)}')">${esc(label)}</a>` : `<span>${esc(label)}</span>`
+  ).join('<span class="muted">/</span>')}</div>` : "";
+  return `<div class="page-head"><div>${c}<h1>${esc(title)}</h1>${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>` +
+    (actionsHtml ? `<div class="page-actions no-print">${actionsHtml}</div>` : "") + `</div>`;
+}
+
+/* a monthly report: one heading whose month you click to change ("Performance in November 2026"),
+   then tabs for its four views. Every view of a month shares this, so the switcher is always in the same place */
+const MONTH_ROUTES = ["overview", "breakdown", "highlights", "summary"];
+const REPORT_TABS = [["overview", "Summary", "layout-grid"], ["breakdown", "Branches", "table-2"], ["highlights", "Highlights", "message-square-text"], ["summary", "Print version", "printer"]];
+function monthDot(m) {
+  const x = (S.monthStats || []).find(r => r.month === m);
+  return x ? (x.red ? "var(--red)" : x.amber ? "var(--amber)" : "var(--green)") : "var(--border)";
+}
+function monthHead(subHtml, actionsHtml = "", crumbs = []) {
+  const months = (S.setup.months || []).slice().sort();
+  if (S.month && !months.includes(S.month)) months.push(S.month), months.sort();
+  const latest = S.setup.latest_month || months[months.length - 1];
+  const opts = months.slice().reverse().map(m =>
+    `<button type="button" role="option" aria-selected="${m === S.month}" class="mpick-opt${m === S.month ? " cur" : ""}" onclick="monthPick('${esc(m)}')">` +
+    `<span class="dot" style="background:${monthDot(m)}"></span>${esc(monthLong(m))}${m === latest ? '<span class="k">Latest</span>' : ""}</button>`).join("");
+  const h1 = `<h1>Performance in <span class="mpick">` +
+    `<button type="button" class="mpick-btn" aria-haspopup="listbox" aria-expanded="false" onclick="monthPop(event)">${esc(monthLong(S.month))}<i data-lucide="chevron-down"></i></button>` +
+    `<span class="mpick-pop" role="listbox" aria-label="Report month">${opts}</span></span></h1>`;
+  const tabs = `<nav class="rtabs no-print" aria-label="Report views">${REPORT_TABS.map(([r, l, ic]) =>
+    `<a class="rtab${S.route === r ? " on" : ""}" ${S.route === r ? 'aria-current="page"' : ""} onclick="go('${r}')"><i data-lucide="${ic}"></i>${l}</a>`).join("")}</nav>`;
+  return `<div class="page-head rhead"><div><div class="page-crumbs"><a onclick="go('history')">Monthly reports</a></div>${h1}${subHtml ? `<div class="sub">${subHtml}</div>` : ""}</div>` +
+    (actionsHtml ? `<div class="page-actions no-print">${actionsHtml}</div>` : "") + `</div>` + tabs;
+}
+function monthPop(e) {
+  e.stopPropagation();
+  const btn = e.currentTarget, pop = btn.nextElementSibling, on = !pop.classList.contains("on");
+  monthPopClose();
+  pop.classList.toggle("on", on); btn.setAttribute("aria-expanded", on);
+  if (on) (pop.querySelector(".cur") || pop.querySelector("button")).focus();
+}
+function monthPopClose() {
+  document.querySelectorAll(".mpick-pop.on").forEach(p => p.classList.remove("on"));
+  document.querySelectorAll('.mpick-btn[aria-expanded="true"]').forEach(b => b.setAttribute("aria-expanded", "false"));
+}
+function monthPick(m) { monthPopClose(); if (m !== S.month) setMonth(m); }
+document.addEventListener("click", (e) => { if (!e.target.closest(".mpick")) monthPopClose(); });
+document.addEventListener("keydown", (e) => {
+  const pop = document.querySelector(".mpick-pop.on"); if (!pop) return;
+  if (e.key === "Escape") { monthPopClose(); pop.previousElementSibling.focus(); }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    const items = [...pop.querySelectorAll("button")], i = items.indexOf(document.activeElement);
+    items[(i + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+  }
+});
+
+function card(title, bodyHtml, extraHeadHtml = "") {
+  return `<section class="card"><div class="card-head"><h2>${esc(title)}</h2>${extraHeadHtml ? `<div>${extraHeadHtml}</div>` : ""}</div>` +
+    `<div class="card-body">${bodyHtml}</div></section>`;
+}
+
+function emptyState(text, btnLabel = "", route = "") {
+  const btn = btnLabel && route ? `<button class="btn btn-primary btn-sm" type="button" onclick="go('${esc(route)}')">${esc(btnLabel)}</button>` : "";
+  return `<div class="empty"><i data-lucide="inbox"></i><div>${esc(text)}</div>${btn}</div>`;
+}
+
+function errorBox(err) {
+  const msg = (err && err.message) || String(err || "Something went wrong");
+  return `<section class="card error-box"><div class="card-body"><i data-lucide="alert-circle"></i><div>` +
+    `<div style="font-weight:600;margin-bottom:4px">Couldn't load this page</div><div class="muted">${esc(msg)}</div>` +
+    `<button class="btn btn-sm" type="button" style="margin-top:12px" onclick="go(S.route, S.params)"><i data-lucide="refresh-cw"></i>Try again</button>` +
+    `</div></div></section>`;
+}
+
+function toast(msg, kind = "ok") {
+  const el = document.createElement("div");
+  el.className = "toast" + (kind === "err" ? " err" : "");
+  el.innerHTML = `<i data-lucide="${kind === "err" ? "alert-circle" : "check-circle-2"}"></i><span>${esc(msg)}</span>`;
+  document.getElementById("toasts").appendChild(el);
+  lucide.createIcons();
+  setTimeout(() => el.remove(), 3000);
+}
+
+let drawerSubmit = null;
+
+function openDrawer(title, bodyHtml, submitLabel, onSubmit) {
+  drawerSubmit = onSubmit;
+  document.getElementById("drawerRoot").innerHTML =
+    `<div class="backdrop" onclick="closeDrawer()"></div>` +
+    `<aside class="drawer" role="dialog" aria-label="${esc(title)}"><form id="drawerForm" novalidate>` +
+    `<div class="drawer-head"><h2>${esc(title)}</h2><button class="btn btn-ghost btn-sm" type="button" aria-label="Close" onclick="closeDrawer()"><i data-lucide="x"></i></button></div>` +
+    `<div class="drawer-body">${bodyHtml}<div class="form-error" id="drawerError" hidden></div></div>` +
+    `<div class="drawer-foot"><button class="btn" type="button" onclick="closeDrawer()">Cancel</button>` +
+    `<button class="btn btn-primary" type="submit" id="drawerSubmitBtn">${esc(submitLabel)}</button></div>` +
+    `</form></aside>`;
+  const form = document.getElementById("drawerForm");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const errEl = document.getElementById("drawerError");
+    const btn = document.getElementById("drawerSubmitBtn");
+    errEl.hidden = true;
+    const data = {};
+    for (const el of form.elements) {
+      if (!el.name) continue;
+      if (el.type === "checkbox") data[el.name] = el.checked;
+      else if (el.type === "radio") { if (el.checked) data[el.name] = el.value; }
+      else data[el.name] = el.value;
+    }
+    btn.disabled = true;
+    try {
+      await drawerSubmit(data);
+    } catch (err) {
+      errEl.textContent = (err && err.message) || String(err);
+      errEl.hidden = false;
+    } finally {
+      if (document.body.contains(btn)) btn.disabled = false;
+    }
+  });
+  lucide.createIcons();
+  const first = form.querySelector("input, select, textarea");
+  if (first) first.focus();
+}
+
+function closeDrawer() {
+  document.getElementById("drawerRoot").innerHTML = "";
+  drawerSubmit = null;
+}
+
+function makeChart(canvasId, config) {
+  if (CHARTS[canvasId]) { CHARTS[canvasId].destroy(); delete CHARTS[canvasId]; }
+  const el = document.getElementById(canvasId);
+  if (!el) return null;
+  config.options = Object.assign({}, config.options, { animation: false, responsive: true, maintainAspectRatio: false });
+  CHARTS[canvasId] = new Chart(el, config);
+  return CHARTS[canvasId];
+}
+
+function kpis() {
+  return ((S.setup && S.setup.kpis) || []).filter(k => k.status !== "archived")
+    .sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
+}
+
+function branches() {
+  return ((S.setup && S.setup.branches) || []).filter(b => b.status !== "archived")
+    .sort((a, b) => (a.display_order || 0) - (b.display_order || 0));
+}
+
+function initials(name) {
+  return String(name || "").split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
+}
+
+function toggleNav(open) {
+  document.getElementById("shell").classList.toggle("nav-open", open);
+  document.getElementById("navBackdrop").hidden = !open;
+}
+
+function fillShell() {
+  const st = S.setup.settings || {};
+  document.getElementById("logoBadge").textContent = st.logo_text || initials(st.company_name);
+  document.getElementById("logoName").textContent = st.company_name || "";
+  document.getElementById("logoSub").textContent = st.report_title || "";
+  document.getElementById("sideFoot").textContent = st.tagline || "";
+  document.getElementById("avatar").textContent = initials(st.prepared_by);
+  document.getElementById("userName").textContent = st.prepared_by || "";
+  document.title = [st.company_name, st.report_title].filter(Boolean).join(" | ") || document.title;
+  const months = (S.setup.months || []).slice().sort().reverse();
+  if (S.month && !months.includes(S.month)) months.unshift(S.month);
+  updateHistoryBar();
+  const nc = document.getElementById("navCount"); if (nc) nc.textContent = (S.setup.months || []).length || "";
+}
+
+function updateHistoryBar() {
+  const bar = document.getElementById("historyBar");
+  const latest = S.setup && S.setup.latest_month;
+  /* the month heading now says Latest or Past month itself, so the amber bar stays hidden */
+  if (false) {
+    bar.innerHTML = `<i data-lucide="history"></i><span>Viewing ${esc(monthLong(S.month))} as reported ·</span> <a onclick="setMonth(S.setup.latest_month)">Back to latest</a>`;
+    bar.hidden = false;
+  } else {
+    bar.hidden = true;
+    bar.innerHTML = "";
+  }
+}
+
+function setCrumbs(route) {
+  const c = ROUTE_CRUMBS[route] || [route];
+  const parts = MONTH_ROUTES.includes(route) && S.month
+    ? [`<a onclick="go('history')">${esc(c[0])}</a>`, `<span>${esc(monthLong(S.month))}</span>`, `<b>${esc(c[1])}</b>`]
+    : (route === "kpi" ? ["Dashboard", ((S.setup.kpis || []).find(k => k.code === (S.params || {}).code) || {}).name || "KPI"] : c).map((x, i, c) => i === c.length - 1 ? `<b>${esc(x)}</b>` : (i === 0 && c.length > 1 ? `<a onclick="go('${route === "kpi" || route === "trends" ? "dashboard" : "history"}')">${esc(x)}</a>` : `<span>${esc(x)}</span>`));
+  document.getElementById("crumbs").innerHTML = parts.join('<span class="sep">/</span>');
+}
+
+function skeleton() {
+  return `<div class="skeleton sk-line" style="width:220px;height:22px"></div>` +
+    `<div class="skeleton sk-line" style="width:340px;margin-bottom:24px"></div>` +
+    `<div class="tiles" style="margin-bottom:16px">${'<div class="skeleton sk-tile"></div>'.repeat(4)}</div>` +
+    `<div class="card"><div class="card-body">${'<div class="skeleton sk-line"></div>'.repeat(6)}</div></div>`;
+}
+
+let goSeq = 0;
+
+async function go(route, params = {}) {
+  const seq = ++goSeq;
+  S.route = route;
+  S.params = params || {};
+  toggleNav(false);
+  const navRoute = NAV_ROUTE[route] || route;
+  document.querySelectorAll(".nav-item").forEach(a => a.classList.toggle("active", a.dataset.route === navRoute));
+  setCrumbs(route);
+  updateHistoryBar();
+  const page = document.getElementById("page");
+  page.classList.remove("loaded");
+  page.innerHTML = skeleton();
+  AFTER.length = 0;
+  let html;
+  try {
+    if (!ROUTES[route]) throw new Error("This page is not available yet.");
+    html = await ROUTES[route](S.params);
+  } catch (err) {
+    console.error(err);
+    html = errorBox(err);
+    AFTER.length = 0;
+  }
+  if (seq !== goSeq) return;
+  page.innerHTML = html;
+  page.classList.add("loaded");
+  window.scrollTo(0, 0);
+  const fns = AFTER.splice(0, AFTER.length);
+  for (const job of fns) {
+    try { await job.call(null); } catch (err) { console.error(err); }
+  }
+  lucide.createIcons();
+}
+
+function setMonth(m) {
+  if (!m) return;
+  S.month = m;
+  go(S.route, S.params);
+}
+
+async function refreshSetup() {
+  const res = await personaas.call("get_setup", {});
+  if (!res || !res.success) throw new Error((res && res.error) || "Could not load the report setup.");
+  S.setup = res;
+  if (!S.month) S.month = res.latest_month || "";
+  try { const lm = await personaas.call("list_months", {}); S.monthStats = (lm && lm.months) || []; } catch (e) { S.monthStats = []; }
+  fillShell();
+  return res;
+}
+
+/* PAGES:BEGIN */
+/* --- analysis --- */
+/* ===== parts/analysis.js — overview, trends, kpi, breakdown ===== */
+
+function analysisCheck(res) {
+  if (!res || res.success === false) {
+    throw new Error((res && res.error) || "The report tool did not answer.");
+  }
+  return res;
+}
+
+function analysisKpiByCode(code) {
+  return (S.setup.kpis || []).find(k => k.code === code) || null;
+}
+
+function analysisBranchTarget(kpi) {
+  if (!kpi || kpi.target == null) return null;
+  const n = branches().length || 1;
+  return kpi.aggregate === "avg" ? kpi.target : kpi.target / n;
+}
+
+function analysisBarPct(value, target, higherIsBetter) {
+  if (value == null || !target) return 0;
+  const ratio = higherIsBetter ? value / target : target / value;
+  return Math.max(4, Math.min(100, Math.round(ratio * 100)));
+}
+
+function analysisTargetDataset(target, count, label) {
+  return {
+    label: label || "Target",
+    data: Array(count).fill(target),
+    borderColor: "#9ca3af",
+    borderDash: [6, 4],
+    borderWidth: 1.5,
+    pointRadius: 0,
+    fill: false,
+    type: "line"
+  };
+}
+
+function analysisAxisTicks(unit) {
+  return { callback: v => fmt(v, unit) };
+}
+
+function analysisTooltip(unit) {
+  return {
+    callbacks: {
+      label: ctx => `${ctx.dataset.label}: ${fmtFull(ctx.parsed.y, unit)}`
+    }
+  };
+}
+
+function analysisTile(t) {
+  const statusCls = ["green", "amber", "red"].includes(t.status) ? t.status : "amber";
+  return `
+    <div class="tile click" style="cursor:pointer" onclick="go('kpi', {code: '${esc(t.kpi_code)}'})">
+      <div class="tile-top">
+        <span class="tile-name">${esc(t.name)}</span>
+        ${pill(t.status)}
+      </div>
+      <div class="tile-value">${fmt(t.value, t.unit)}</div>
+      <div class="tile-meta">${arrow(t.change_pct, t.higher_is_better)} <span class="muted">vs previous month</span></div>
+      <div class="tile-meta muted">Target ${fmt(t.target, t.unit)} · Gap ${t.gap == null ? "—" : (t.gap >= 0 ? "+" : "−") + fmt(Math.abs(t.gap), t.unit)} (${pct(t.gap_pct)})</div>
+      <div class="tile-bar"><i class="s-${statusCls}" style="width:${analysisBarPct(t.value, t.target, t.higher_is_better)}%"></i></div>
+    </div>`;
+}
+
+async function renderOverview(params) {
+  const r = analysisCheck(await personaas.call("get_month_report", { month: S.month }));
+  const label = r.label || monthLong(r.month);
+  const head = monthHead(
+    `${esc(S.setup.settings.company_name)}${r.prev_month ? " · compared with " + esc(monthLong(r.prev_month)) : ""}`,
+    "",
+    [["Report", "overview"], ["Overview"]]
+  );
+  if (!r.tiles || !r.tiles.length) {
+    return head + emptyState(`No figures recorded for ${label} yet.`, "Add a month", "add");
+  }
+
+  const c = r.counts || {};
+  const strip = `
+    <div class="toolbar" style="margin:0 0 16px">
+      <span class="badge"><b>${r.tiles.length}</b>&nbsp;KPIs</span>
+      <span class="pill pill-green">${c.green || 0} on target</span>
+      <span class="pill pill-amber">${c.amber || 0} near target</span>
+      <span class="pill pill-red">${c.red || 0} off target</span>
+      ${r.commentary && r.commentary.status ? `<span class="muted">Report ${esc(r.commentary.status)}</span>` : ""}
+    </div>`;
+
+  const tiles = `<div class="tiles">${r.tiles.map(analysisTile).join("")}</div>`;
+
+  const missed = r.missed && r.missed.length
+    ? `<div class="table-wrap"><table class="table">
+        <thead><tr><th>Branch</th><th>KPI</th><th class="num">Actual</th><th class="num">Target</th></tr></thead>
+        <tbody>${r.missed.map(m => {
+          const tile = r.tiles.find(t => t.name === m.kpi);
+          const unit = tile ? tile.unit : "";
+          return `<tr><td>${esc(m.branch)}</td><td>${esc(m.kpi)}</td>
+            <td class="num">${fmt(m.value, unit)}</td><td class="num">${fmt(m.target, unit)}</td></tr>`;
+        }).join("")}</tbody></table></div>`
+    : `<p class="muted">Every branch met every KPI target this month.</p>`;
+
+  const cm = r.commentary;
+  const teaser = cm
+    ? `<div class="kv"><span class="muted">What went well</span><div class="prose">${esc(cm.went_well || "—")}</div></div>
+       <div class="kv" style="margin-top:10px"><span class="muted">Problems</span><div class="prose">${esc(cm.problems || "—")}</div></div>
+       <button class="btn btn-ghost btn-sm" style="margin-top:12px" onclick="go('highlights')">Full commentary <i data-lucide="arrow-right"></i></button>`
+    : emptyState(`No commentary written for ${label}.`, "Write commentary", "highlights");
+
+  const ask = `
+    <div class="field">
+      <label for="analysisAskQ">Question</label>
+      <textarea id="analysisAskQ" rows="3" placeholder="For example: why did expenses rise, and which branch needs attention?"></textarea>
+    </div>
+    <div class="toolbar" style="margin-top:8px">
+      <button class="btn btn-primary btn-sm" id="analysisAskBtn" onclick="analysisAsk()"><i data-lucide="message-square"></i> Ask</button>
+      <button class="btn btn-ghost btn-sm" onclick="analysisAsk(true)">Summarise this month</button>
+    </div>
+    <div id="analysisAskOut" style="margin-top:12px"></div>`;
+
+  return head + strip + tiles + `
+    <div class="grid grid-2" style="margin-top:16px">
+      ${card("Branches that missed", missed, `<button class="btn btn-ghost btn-sm" onclick="go('breakdown')">All branches <i data-lucide="arrow-right"></i></button>`)}
+      ${card("Commentary", teaser)}
+    </div>
+    <div class="grid" style="margin-top:16px">${card("Ask about this month", ask)}</div>`;
+}
+
+async function analysisAsk(summarise) {
+  const q = document.getElementById("analysisAskQ");
+  const out = document.getElementById("analysisAskOut");
+  const btn = document.getElementById("analysisAskBtn");
+  const question = summarise
+    ? "Summarise the month in 4-5 short lines for management: results against targets, branches that missed, and what to do next."
+    : (q.value || "").trim();
+  if (!question) {
+    out.innerHTML = `<p class="muted">Type a question first.</p>`;
+    return;
+  }
+  out.innerHTML = `<div class="skeleton" style="height:60px"></div>`;
+  if (btn) btn.disabled = true;
+  try {
+    const answer = await personaas.ask(
+      `About the ${S.setup.settings.report_title} for ${monthLong(S.month)} (${S.month}): ${question}`
+    );
+    out.innerHTML = `<div class="prose">${esc(answer || "No answer came back.")}</div>`;
+  } catch (err) {
+    out.innerHTML = errorBox(err);
+  } finally {
+    if (btn) btn.disabled = false;
+    lucide.createIcons();
+  }
+}
+
+ROUTES.overview = renderOverview;
+
+function analysisBranchName(code) {
+  const b = (S.setup.branches || []).find(x => x.code === code);
+  return b ? b.name : code;
+}
+
+function analysisLineConfig(s, labels, view) {
+  let datasets;
+  let target = s.target;
+  if (view === "branch") {
+    const codes = Object.keys(s.by_branch || {});
+    datasets = codes.map((code, i) => ({
+      label: analysisBranchName(code),
+      data: s.by_branch[code],
+      borderColor: CHART_COLORS[i % CHART_COLORS.length],
+      backgroundColor: CHART_COLORS[i % CHART_COLORS.length],
+      borderWidth: 2,
+      pointRadius: 3,
+      spanGaps: true
+    }));
+    target = analysisBranchTarget(analysisKpiByCode(s.kpi_code) || s);
+  } else {
+    datasets = [{
+      label: s.name,
+      data: s.values,
+      borderColor: CHART_COLORS[0],
+      backgroundColor: CHART_COLORS[0],
+      borderWidth: 2,
+      pointRadius: 3,
+      pointBackgroundColor: (s.statuses || []).map(st => STATUS_COLORS[st] || CHART_COLORS[0]),
+      spanGaps: true
+    }];
+  }
+  if (target != null) {
+    datasets.push(analysisTargetDataset(target, labels.length, view === "branch" ? "Target per branch" : "Target"));
+  }
+  return {
+    type: "line",
+    data: { labels, datasets },
+    options: {
+      animation: false,
+      plugins: {
+        legend: { position: "bottom", labels: { boxWidth: 12 } },
+        tooltip: analysisTooltip(s.unit)
+      },
+      scales: { y: { ticks: analysisAxisTicks(s.unit) } }
+    }
+  };
+}
+
+function analysisLastValue(values) {
+  for (let i = values.length - 1; i >= 0; i--) {
+    if (values[i] != null) return { value: values[i], index: i };
+  }
+  return { value: null, index: -1 };
+}
+
+async function renderTrends(params) {
+  const view = params && params.view === "branch" ? "branch" : "combined";
+  const r = analysisCheck(await personaas.call("get_trends", {}));
+  const toggle = `
+    <div class="tabs no-print">
+      <button class="tab ${view === "combined" ? "active" : ""}" onclick="go('trends', {view: 'combined'})">Combined</button>
+      <button class="tab ${view === "branch" ? "active" : ""}" onclick="go('trends', {view: 'branch'})">By branch</button>
+    </div>`;
+  const first = r.months && r.months.length ? monthLabel(r.months[0]) : "";
+  const last = r.months && r.months.length ? monthLabel(r.months[r.months.length - 1]) : "";
+  const head = pageHead(
+    "All KPI trends",
+    first ? `${first} – ${last} · ${view === "branch" ? "each branch against its share of the target" : "all branches combined against the monthly target"}` : "",
+    "",
+    [["Dashboard", "dashboard"], ["All KPI trends"]]
+  );
+  if (!r.series || !r.series.length || !r.months || !r.months.length) {
+    return head + emptyState("No monthly figures yet.", "Add a month", "add");
+  }
+  const labels = r.labels || r.months.map(monthLabel);
+  const cards = r.series.map((s, i) => {
+    const id = `analysisTrend${i}`;
+    const lastV = analysisLastValue(s.values || []);
+    const extra = `<span class="toolbar">
+        ${lastV.index >= 0 ? `<span class="muted">${esc(labels[lastV.index])}: ${fmt(lastV.value, s.unit)}</span> ${pill((s.statuses || [])[lastV.index])}` : ""}
+        <button class="btn btn-ghost btn-sm" onclick="go('kpi', {code: '${esc(s.kpi_code)}'})">Open</button>
+      </span>`;
+    AFTER.push(() => makeChart(id, analysisLineConfig(s, labels, view)));
+    return card(esc(s.name), `<div class="chart-box"><canvas id="${id}"></canvas></div>
+      <p class="muted" style="margin-top:8px">Target ${fmt(view === "branch" ? analysisBranchTarget(analysisKpiByCode(s.kpi_code) || s) : s.target, s.unit)}${view === "branch" ? " per branch" : ""} · ${s.higher_is_better ? "higher is better" : "lower is better"}</p>`, extra);
+  }).join("");
+  return head + `<div class="toolbar" style="margin-bottom:16px">${toggle}</div><div class="grid grid-2">${cards}</div>`;
+}
+
+ROUTES.trends = renderTrends;
+
+async function renderKpi(params) {
+  const code = params && params.code;
+  const tab = (params && params.tab) || "overview";
+  const kpi = analysisKpiByCode(code);
+  if (!kpi) {
+    return pageHead("KPI", "", "", [["Report", "overview"], ["KPI"]]) +
+      emptyState("This KPI was not found.", "Back to overview", "overview");
+  }
+  const r = analysisCheck(await personaas.call("get_trends", { kpi_code: code }));
+  const s = (r.series || [])[0];
+  const head = pageHead(
+    kpi.name,
+    `${esc(kpi.description || "")}${kpi.description ? " · " : ""}Target ${fmt(kpi.target, kpi.unit)} a month · ${kpi.higher_is_better ? "higher is better" : "lower is better"} · branches ${kpi.aggregate === "avg" ? "averaged" : "added up"}`,
+    kpi.status === "archived" ? pill("Archived") : "",
+    [["Dashboard", "dashboard"], [kpi.name]]
+  );
+  const tabs = `<div class="tabs no-print" style="margin-bottom:16px">
+    ${[["overview", "Overview"], ["branch", "By branch"], ["months", "Months"]].map(([k, l]) =>
+      `<button class="tab ${tab === k ? "active" : ""}" onclick="go('kpi', {code: '${esc(code)}', tab: '${k}'})">${l}</button>`).join("")}
+  </div>`;
+  if (!s || !r.months || !r.months.length) {
+    return head + tabs + emptyState("No figures recorded for this KPI yet.", "Add a month", "add");
+  }
+  const labels = r.labels || r.months.map(monthLabel);
+  const values = s.values || [];
+  const statuses = s.statuses || [];
+  const idx = r.months.indexOf(S.month);
+  const cur = idx >= 0 ? idx : analysisLastValue(values).index;
+  let body = "";
+
+  if (tab === "overview") {
+    const v = cur >= 0 ? values[cur] : null;
+    const prev = cur > 0 ? values[cur - 1] : null;
+    const change = v != null && prev ? Math.round((v - prev) / prev * 1000) / 10 : null;
+    const gap = v != null && s.target != null ? v - s.target : null;
+    const gapPct = gap != null && s.target ? Math.round(gap / s.target * 1000) / 10 : null;
+    const best = values.reduce((b, x, i) => x == null ? b : (b < 0 || (s.higher_is_better ? x > values[b] : x < values[b]) ? i : b), -1);
+    const onTarget = statuses.filter(x => x === "green").length;
+    const recorded = values.filter(x => x != null).length;
+    body = `
+      <div class="tiles" style="margin-bottom:16px">
+        ${analysisTile({ kpi_code: code, name: cur >= 0 ? labels[cur] : kpi.name, unit: s.unit, higher_is_better: s.higher_is_better,
+          value: v, change_pct: change, target: s.target, gap, gap_pct: gapPct, status: statuses[cur] })}
+        <div class="tile"><div class="tile-top"><span class="tile-name">Best month</span></div>
+          <div class="tile-value">${best >= 0 ? fmt(values[best], s.unit) : "—"}</div>
+          <div class="tile-meta muted">${best >= 0 ? esc(labels[best]) : ""}</div></div>
+        <div class="tile"><div class="tile-top"><span class="tile-name">Months on target</span></div>
+          <div class="tile-value">${onTarget} of ${recorded}</div>
+          <div class="tile-meta muted">${esc(labels[0])} – ${esc(labels[labels.length - 1])}</div></div>
+      </div>
+      ${card("Combined trend", `<div class="chart-box"><canvas id="analysisKpiChart"></canvas></div>`)}`;
+    AFTER.push(() => makeChart("analysisKpiChart", analysisLineConfig(s, labels, "combined")));
+  } else if (tab === "branch") {
+    const codes = Object.keys(s.by_branch || {});
+    const bt = analysisBranchTarget(kpi);
+    const table = `<div class="table-wrap"><table class="table">
+      <thead><tr><th>Branch</th>${labels.map(l => `<th class="num">${esc(l)}</th>`).join("")}</tr></thead>
+      <tbody>${codes.map(c => `<tr><td>${esc(analysisBranchName(c))}</td>${(s.by_branch[c] || []).map(x =>
+        `<td class="num">${fmt(x, s.unit)}</td>`).join("")}</tr>`).join("")}
+      <tr><td class="muted">Target per branch</td>${labels.map(() => `<td class="num muted">${fmt(bt, s.unit)}</td>`).join("")}</tr>
+      </tbody></table></div>`;
+    body = card("Branches over time", `<div class="chart-box"><canvas id="analysisKpiChart"></canvas></div>`) +
+      `<div style="margin-top:16px">${card("Figures by branch", codes.length ? table : `<p class="muted">No branch figures.</p>`)}</div>`;
+    AFTER.push(() => makeChart("analysisKpiChart", analysisLineConfig(s, labels, "branch")));
+  } else {
+    const rows = r.months.map((m, i) => {
+      const v = values[i];
+      const prev = i > 0 ? values[i - 1] : null;
+      const change = v != null && prev ? Math.round((v - prev) / prev * 1000) / 10 : null;
+      const gap = v != null && s.target != null ? v - s.target : null;
+      return `<tr class="click" onclick="analysisOpenMonth('${esc(m)}')">
+        <td>${esc(labels[i])}</td><td class="num">${fmtFull(v, s.unit)}</td><td class="num">${fmt(s.target, s.unit)}</td>
+        <td class="num">${gap == null ? "—" : (gap >= 0 ? "+" : "−") + fmt(Math.abs(gap), s.unit)}</td>
+        <td>${arrow(change, s.higher_is_better)}</td><td>${v == null ? `<span class="muted">No figure</span>` : pill(statuses[i])}</td></tr>`;
+    }).reverse().join("");
+    body = card("Month by month", `<div class="table-wrap"><table class="table">
+      <thead><tr><th>Month</th><th class="num">Actual</th><th class="num">Target</th><th class="num">Gap</th><th>Change</th><th>Status</th></tr></thead>
+      <tbody>${rows}</tbody></table></div><p class="muted" style="margin-top:8px">Click a month to open its overview.</p>`);
+  }
+  return head + tabs + body;
+}
+
+ROUTES.kpi = renderKpi;
+
+function analysisOpenMonth(m) {
+  S.route = "overview";
+  S.params = {};
+  setMonth(m);
+}
+
+function analysisCellClass(status) {
+  return ["green", "amber", "red"].includes(status) ? `cell-${status}` : "";
+}
+
+async function renderBreakdown(params) {
+  const r = analysisCheck(await personaas.call("get_month_report", { month: S.month }));
+  const label = r.label || monthLong(r.month);
+  const tiles = r.tiles || [];
+  const rows = r.branches || [];
+  const head = monthHead(
+    `Each branch against its share of the target`,
+    "",
+    [["Report", "overview"], ["Breakdown"]]
+  );
+  if (!tiles.length || !rows.length) {
+    return head + emptyState(`No branch figures recorded for ${label}.`, "Add a month", "add");
+  }
+  const sel = (params && params.kpi && tiles.some(t => t.kpi_code === params.kpi)) ? params.kpi : tiles[0].kpi_code;
+  const selTile = tiles.find(t => t.kpi_code === sel);
+
+  const table = `<div class="table-wrap"><table class="table">
+    <thead><tr><th>Branch</th>${tiles.map(t =>
+      `<th class="num"><a href="javascript:void 0" onclick="go('kpi', {code: '${esc(t.kpi_code)}'})">${esc(t.name)}</a></th>`).join("")}</tr></thead>
+    <tbody>
+      ${rows.map(b => `<tr><td><b>${esc(b.name)}</b></td>${tiles.map(t => {
+        const c = (b.cells || {})[t.kpi_code];
+        if (!c) return `<td class="num muted">—</td>`;
+        return `<td class="num ${analysisCellClass(c.status)}" title="Target ${esc(fmtFull(c.target, t.unit))}">
+          ${fmt(c.value, t.unit)}<div class="muted" style="font-size:11px">of ${fmt(c.target, t.unit)}</div></td>`;
+      }).join("")}</tr>`).join("")}
+      <tr><td><b>All branches</b></td>${tiles.map(t =>
+        `<td class="num ${analysisCellClass(t.status)}"><b>${fmt(t.value, t.unit)}</b><div class="muted" style="font-size:11px">of ${fmt(t.target, t.unit)}</div></td>`).join("")}</tr>
+    </tbody></table></div>
+    <div class="toolbar muted" style="margin-top:8px">${pill("green")} ${pill("amber")} ${pill("red")}</div>`;
+
+  const select = `<select id="analysisKpiSel" onchange="go('breakdown', {kpi: this.value})">
+    ${tiles.map(t => `<option value="${esc(t.kpi_code)}" ${t.kpi_code === sel ? "selected" : ""}>${esc(t.name)}</option>`).join("")}
+  </select>`;
+
+  const names = rows.map(b => b.name);
+  const cells = rows.map(b => (b.cells || {})[sel] || null);
+  const branchTarget = (cells.find(c => c && c.target != null) || {}).target;
+  AFTER.push(() => {
+    const datasets = [{
+      type: "bar",
+      label: selTile.name,
+      data: cells.map(c => c ? c.value : null),
+      backgroundColor: cells.map(c => (c && STATUS_COLORS[c.status]) || CHART_COLORS[1]),
+      borderRadius: 4,
+      maxBarThickness: 56
+    }];
+    if (branchTarget != null) {
+      datasets.push(analysisTargetDataset(branchTarget, names.length, "Target per branch"));
+    }
+    makeChart("analysisBreakdownChart", {
+      type: "bar",
+      data: { labels: names, datasets },
+      options: {
+        animation: false,
+        plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } }, tooltip: analysisTooltip(selTile.unit) },
+        scales: { y: { beginAtZero: true, ticks: analysisAxisTicks(selTile.unit) } }
+      }
+    });
+  });
+
+  const chartCard = card(
+    `${esc(selTile.name)} by branch`,
+    `<div class="chart-box"><canvas id="analysisBreakdownChart"></canvas></div>
+     <p class="muted" style="margin-top:8px">${selTile.higher_is_better ? "Higher is better" : "Lower is better"} · dashed line is the target per branch</p>`,
+    `<span class="no-print">${select}</span>`
+  );
+
+  return head + card(`Branch × KPI · ${esc(label)}`, table) + `<div style="margin-top:16px">${chartCard}</div>`;
+}
+
+ROUTES.breakdown = renderBreakdown;
+
+/* --- archive --- */
+/* ===== parts/archive.js — highlights, history, summary ===== */
+
+const ARCHIVE_SECTIONS = [
+  ["went_well", "What went well", "thumbs-up"],
+  ["problems", "Problems", "alert-triangle"],
+  ["impact", "Impact", "activity"],
+  ["actions_taken", "Actions taken", "wrench"],
+  ["next_steps", "Next steps", "arrow-right-circle"],
+];
+
+const archiveState = { report: null, compare: { a: "", b: "" } };
+
+function archiveFail(res) {
+  if (!res || res.success === false) {
+    throw new Error((res && res.error) || "The report tool did not answer.");
+  }
+  return res;
+}
+
+function archiveMonthNeighbours(month) {
+  const months = (S.setup.months || []).slice().sort();
+  const i = months.indexOf(month);
+  return {
+    prev: i > 0 ? months[i - 1] : "",
+    next: i >= 0 && i < months.length - 1 ? months[i + 1] : "",
+  };
+}
+
+function archiveFmtDate(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d)) return esc(iso);
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+}
+
+function archiveStatusPill(status) {
+  if (status === "final") return '<span class="pill pill-green">Final</span>';
+  if (status === "draft") return '<span class="pill pill-amber">Draft</span>';
+  return pill(status || "—");
+}
+
+/* ---------- Highlights ---------- */
+
+async function renderHighlights(params) {
+  const rep = archiveFail(await personaas.call("get_month_report", { month: S.month }));
+  archiveState.report = rep;
+  const c = rep.commentary;
+  const nb = archiveMonthNeighbours(rep.month);
+
+  const actions =
+    `<button class="btn btn-primary btn-sm" onclick="archiveEditCommentary()">` +
+    `<i data-lucide="pencil"></i> ${c ? "Edit commentary" : "Write commentary"}</button>`;
+
+  const sub = c
+    ? `${archiveStatusPill(c.status)} <span class="muted">Updated ${archiveFmtDate(c.updated_at)}</span>`
+    : '<span class="muted">No commentary written yet</span>';
+
+  const head = monthHead(
+    sub,
+    actions,
+    [["Report", "overview"], ["Highlights"]]
+  );
+
+  const counts = rep.counts || {};
+  const strip =
+    `<div class="toolbar">` +
+    `<span class="pill pill-green">${counts.green || 0} on target</span>` +
+    `<span class="pill pill-amber">${counts.amber || 0} near target</span>` +
+    `<span class="pill pill-red">${counts.red || 0} off target</span>` +
+    `</div>`;
+
+  if (!c) {
+    return head + strip +
+      emptyState(`No commentary for ${monthLong(rep.month)} yet. Use “Write commentary” to add it.`);
+  }
+
+  const blocks = ARCHIVE_SECTIONS.map(([key, title, icon]) => {
+    const text = (c[key] || "").trim();
+    const body = text
+      ? `<div class="prose">${esc(text)}</div>`
+      : '<p class="muted">Nothing written for this section.</p>';
+    return card(title, body).replace(`<h2>${esc(title)}</h2>`, `<h2 class="h2-ico"><i data-lucide="${icon}"></i>${esc(title)}</h2>`);
+  });
+
+  const tiles = (rep.tiles || []).map(t =>
+    `<tr><td>${esc(t.name)}</td><td class="num">${fmt(t.value, t.unit)}</td>` +
+    `<td class="num">${fmt(t.target, t.unit)}</td><td>${arrow(t.change_pct, t.higher_is_better)}</td>` +
+    `<td>${pill(t.status)}</td></tr>`
+  ).join("");
+  const kpiCard = card(
+    "Numbers behind the story",
+    tiles
+      ? `<div class="table-wrap"><table class="table"><thead><tr><th>KPI</th><th class="num">Value</th>` +
+        `<th class="num">Target</th><th>vs ${esc(rep.prev_month ? monthLabel(rep.prev_month) : "prev")}</th>` +
+        `<th>Status</th></tr></thead><tbody>${tiles}</tbody></table></div>`
+      : emptyState("No figures for this month.", "Add a month", "add")
+  );
+
+  return head + strip +
+    `<div class="grid grid-2">${blocks[0]}${blocks[1]}</div>` +
+    `<div class="grid grid-3">${blocks[2]}${blocks[3]}${blocks[4]}</div>` +
+    kpiCard;
+}
+
+function archiveGoMonth(m) {
+  if (m) setMonth(m);
+}
+
+function archiveEditCommentary() {
+  const rep = archiveState.report;
+  if (!rep) return;
+  const c = rep.commentary || {};
+  const fields = ARCHIVE_SECTIONS.map(([key, title]) =>
+    `<div class="field"><label for="arc_${key}">${title}</label>` +
+    `<textarea id="arc_${key}" name="${key}" rows="4">${esc(c[key] || "")}</textarea></div>`
+  ).join("");
+  const status = c.status || "final";
+  const body = fields +
+    `<div class="field"><label for="arc_status">Status</label><select id="arc_status" name="status">` +
+    `<option value="final"${status === "final" ? " selected" : ""}>Final</option>` +
+    `<option value="draft"${status === "draft" ? " selected" : ""}>Draft</option>` +
+    `</select></div>`;
+
+  openDrawer(`Commentary · ${monthLong(rep.month)}`, body, "Save commentary", async data => {
+    const payload = { updated_at: new Date().toISOString() };
+    ARCHIVE_SECTIONS.forEach(([key]) => { payload[key] = (data[key] || "").trim(); });
+    payload.status = data.status || "final";
+    let res;
+    if (rep.commentary && rep.commentary.code) {
+      res = await personaas.call("update_record", { kind: "month_report", code: rep.commentary.code, fields: payload });
+    } else {
+      payload.month = rep.month;
+      payload.label = monthLong(rep.month);
+      res = await personaas.call("add_record", { kind: "month_report", fields: payload });
+    }
+    archiveFail(res);
+    closeDrawer();
+    toast("Commentary saved");
+    go("highlights", {});
+  });
+}
+
+/* ---------- History ---------- */
+
+function archivePeriodOptions() {
+  const months = (S.setup.months || []).slice().sort();
+  const quarters = {};
+  months.forEach(m => {
+    const [y, mm] = m.split("-");
+    const q = `${y}-Q${Math.floor((parseInt(mm, 10) - 1) / 3) + 1}`;
+    quarters[q] = true;
+  });
+  return {
+    months: months.slice().reverse(),
+    quarters: Object.keys(quarters).sort().reverse(),
+  };
+}
+
+function archivePeriodSelect(id, selected) {
+  const o = archivePeriodOptions();
+  const qOpts = o.quarters.map(q =>
+    `<option value="${esc(q)}"${q === selected ? " selected" : ""}>${esc(q.replace("-", " "))}</option>`).join("");
+  const mOpts = o.months.map(m =>
+    `<option value="${esc(m)}"${m === selected ? " selected" : ""}>${esc(monthLabel(m))}</option>`).join("");
+  return `<select id="${id}">` +
+    (qOpts ? `<optgroup label="Quarters">${qOpts}</optgroup>` : "") +
+    (mOpts ? `<optgroup label="Months">${mOpts}</optgroup>` : "") +
+    `</select>`;
+}
+
+async function renderHistory(params) {
+  const res = archiveFail(await personaas.call("list_months", {}));
+  const rows = res.months || [];
+  const head = pageHead(
+    "Monthly reports",
+    `${rows.length} month${rows.length === 1 ? "" : "s"} reported · open one to see its summary, branches and highlights`,
+    `<button class="btn btn-primary btn-sm" onclick="go('add')"><i data-lucide="calendar-plus"></i> Add a month</button>`
+  );
+
+  const table = rows.length
+    ? `<div class="table-wrap"><table class="table"><thead><tr>` +
+      `<th>Month</th><th class="num">On target</th><th class="num">Near</th><th class="num">Off</th>` +
+      `<th class="num">Figures</th><th>Commentary</th><th>Status</th><th>Updated</th></tr></thead><tbody>` +
+      rows.map(r =>
+        `<tr class="click" onclick="archiveOpenMonth('${esc(r.month)}')">` +
+        `<td><strong>${esc(r.label || monthLong(r.month))}</strong>` +
+        `${r.month === (S.setup && S.setup.latest_month) ? ' <span class="badge">Latest</span>' : ""}</td>` +
+        `<td class="num cell-green">${r.green || 0}</td>` +
+        `<td class="num cell-amber">${r.amber || 0}</td>` +
+        `<td class="num cell-red">${r.red || 0}</td>` +
+        `<td class="num">${r.figure_count || 0}</td>` +
+        `<td>${r.has_commentary ? "Written" : '<span class="muted">Missing</span>'}</td>` +
+        `<td>${archiveStatusPill(r.status)}</td>` +
+        `<td class="muted">${archiveFmtDate(r.updated_at)}</td></tr>`
+      ).join("") +
+      `</tbody></table></div>`
+    : emptyState("No months reported yet.", "Add a month", "add");
+
+  const o = archivePeriodOptions();
+  const st = archiveState.compare;
+  if (!st.a || !st.b) {
+    if (o.quarters.length >= 2) { st.a = o.quarters[0]; st.b = o.quarters[1]; }
+    else if (o.months.length >= 2) { st.a = o.months[0]; st.b = o.months[1]; }
+    else { st.a = o.months[0] || ""; st.b = o.months[0] || ""; }
+  }
+
+  const compareBody =
+    `<div class="toolbar">` +
+    `<div class="field"><label for="archCmpA">Period A</label>${archivePeriodSelect("archCmpA", st.a)}</div>` +
+    `<div class="field"><label for="archCmpB">Period B</label>${archivePeriodSelect("archCmpB", st.b)}</div>` +
+    `<button class="btn btn-primary btn-sm" onclick="archiveRunCompare()"><i data-lucide="git-compare"></i> Compare</button>` +
+    `</div><div id="archCmpOut"><div class="skeleton" style="height:120px"></div></div>`;
+
+  if (st.a && st.b) AFTER.push(() => archiveRunCompare());
+  else AFTER.push(() => {
+    const el = document.getElementById("archCmpOut");
+    if (el) el.innerHTML = emptyState("Need at least one reported month to compare.");
+  });
+
+  return head +
+    card("Reports", table, '<span class="muted">Click a month to open its report</span>') +
+    card("Compare periods", compareBody);
+}
+
+function archiveOpenMonth(m) {
+  S.route = "overview";
+  S.params = {};
+  setMonth(m);
+}
+
+async function archiveRunCompare() {
+  const out = document.getElementById("archCmpOut");
+  const a = document.getElementById("archCmpA");
+  const b = document.getElementById("archCmpB");
+  if (!out || !a || !b) return;
+  archiveState.compare = { a: a.value, b: b.value };
+  out.innerHTML = '<div class="skeleton" style="height:120px"></div>';
+  try {
+    const res = archiveFail(await personaas.call("compare_periods", { period_a: a.value, period_b: b.value }));
+    const rows = res.rows || [];
+    const la = archivePeriodName(res.a);
+    const lb = archivePeriodName(res.b);
+    if (!rows.length) {
+      out.innerHTML = emptyState("No figures in these periods.");
+    } else {
+      out.innerHTML =
+        `<div class="table-wrap"><table class="table"><thead><tr><th>KPI</th>` +
+        `<th class="num">${esc(la)}</th><th class="num">${esc(lb)}</th><th class="num">Change</th><th>Better</th>` +
+        `</tr></thead><tbody>` +
+        rows.map(r => {
+          const better = r.better === "a" ? la : r.better === "b" ? lb : "Same";
+          const cls = r.better === "a" ? "cell-green" : r.better === "b" ? "cell-amber" : "";
+          return `<tr><td>${esc(r.name)}</td>` +
+            `<td class="num">${fmt(r.a_value, r.unit)}</td>` +
+            `<td class="num">${fmt(r.b_value, r.unit)}</td>` +
+            `<td class="num">${arrow(r.change_pct, r.higher_is_better)}</td>` +
+            `<td class="${cls}">${esc(better)}</td></tr>`;
+        }).join("") +
+        `</tbody></table></div>` +
+        `<p class="muted">Change is Period A against Period B. Sums for totals, averages for rates.</p>`;
+    }
+  } catch (err) {
+    out.innerHTML = errorBox(err);
+  }
+  if (window.lucide) lucide.createIcons();
+}
+
+function archivePeriodName(p) {
+  if (!p) return "";
+  const months = p.months || [];
+  if (/^\d{4}-Q\d$/.test(p.period || "")) return p.period.replace("-", " ");
+  if (months.length === 1) return monthLabel(months[0]);
+  if (months.length > 1) return `${monthLabel(months[0])} – ${monthLabel(months[months.length - 1])}`;
+  return p.period || "";
+}
+
+
+/* ---------- One-page summary ---------- */
+
+const ARCHIVE_CLAMP =
+  "display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;line-clamp:4;overflow:hidden;";
+
+function archiveSparkData(trends, kpiCode, month) {
+  const months = trends.months || [];
+  let end = months.indexOf(month);
+  if (end < 0) end = months.filter(m => m <= month).length - 1;
+  const series = (trends.series || []).find(s => s.kpi_code === kpiCode);
+  if (!series || end < 0) return null;
+  return {
+    labels: (trends.labels || months).slice(0, end + 1),
+    values: (series.values || []).slice(0, end + 1),
+    target: series.target,
+  };
+}
+
+function archiveSummaryTile(t, i) {
+  const ratio = t.target ? Math.max(0, Math.min(100, (t.value / t.target) * 100)) : 0;
+  return `<div class="tile" style="padding:8px 10px">` +
+    `<div class="tile-top"><span class="tile-name">${esc(t.name)}</span>${pill(t.status)}</div>` +
+    `<div class="tile-value">${fmt(t.value, t.unit)}</div>` +
+    `<div class="tile-meta">Target ${fmt(t.target, t.unit)} · ${arrow(t.change_pct, t.higher_is_better)}</div>` +
+    `<div class="tile-bar"><i class="s-${esc(t.status)}" style="width:${ratio.toFixed(0)}%"></i></div>` +
+    `<div class="chart-sm" style="margin-top:4px"><canvas id="archSpark${i}"></canvas></div>` +
+    `</div>`;
+}
+
+function archiveSummaryBranchTable(rep) {
+  const tiles = rep.tiles || [];
+  const rows = rep.branches || [];
+  if (!rows.length || !tiles.length) return '<p class="muted">No branch figures for this month.</p>';
+  return `<table class="table" style="font-size:inherit"><thead><tr><th>Branch</th>` +
+    tiles.map(t => `<th class="num">${esc(t.name)}</th>`).join("") +
+    `</tr></thead><tbody>` +
+    rows.map(b => `<tr><td>${esc(b.name)}</td>` +
+      tiles.map(t => {
+        const c = (b.cells || {})[t.kpi_code];
+        if (!c) return '<td class="num muted">—</td>';
+        return `<td class="num cell-${esc(c.status)}">${fmt(c.value, t.unit)}</td>`;
+      }).join("") + `</tr>`).join("") +
+    `<tr><td><strong>Combined</strong></td>` +
+    tiles.map(t => `<td class="num cell-${esc(t.status)}"><strong>${fmt(t.value, t.unit)}</strong></td>`).join("") +
+    `</tr></tbody></table>`;
+}
+
+function archiveSummaryCommentary(c) {
+  if (!c) return '<p class="muted">No commentary written for this month.</p>';
+  return `<div class="grid grid-3" style="gap:8px">` +
+    ARCHIVE_SECTIONS.map(([key, title]) => {
+      const text = (c[key] || "").trim();
+      return `<div><div style="font-weight:600;margin-bottom:2px">${title}</div>` +
+        (text
+          ? `<div class="prose" style="${ARCHIVE_CLAMP}">${esc(text)}</div>`
+          : '<div class="muted">—</div>') +
+        `</div>`;
+    }).join("") +
+    `</div>`;
+}
+
+async function renderSummary(params) {
+  const [rep, trends] = await Promise.all([
+    personaas.call("get_month_report", { month: S.month }),
+    personaas.call("get_trends", {}),
+  ]);
+  archiveFail(rep);
+  archiveFail(trends);
+  const set = S.setup.settings || {};
+  const counts = rep.counts || {};
+  const tiles = rep.tiles || [];
+  const c = rep.commentary;
+
+  const actions =
+    `<button class="btn btn-primary btn-sm" onclick="window.print()"><i data-lucide="printer"></i> Print</button>`;
+  const head = `<div class="no-print">` +
+    monthHead("The whole month on one printed page", actions,
+      [["Archive", "history"], ["One-page summary"]]) +
+    `</div>`;
+
+  const header =
+    `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;` +
+    `border-bottom:2px solid var(--brand);padding-bottom:6px;margin-bottom:8px">` +
+    `<div style="display:flex;align-items:center;gap:8px">` +
+    `<span class="badge" style="background:var(--brand);color:#fff;font-weight:700">${esc(set.logo_text || "")}</span>` +
+    `<div><div style="font-size:1.6em;font-weight:700">${esc(set.company_name || "")}</div>` +
+    `<div class="muted">${esc(set.report_title || "")}${set.tagline ? " · " + esc(set.tagline) : ""}</div></div></div>` +
+    `<div style="text-align:right"><div style="font-size:1.4em;font-weight:600">${esc(rep.label || monthLong(rep.month))}</div>` +
+    `<div class="muted">Prepared by ${esc(set.prepared_by || "")}` +
+    `${c ? " · " + esc(c.status === "final" ? "Final" : "Draft") + " · " + archiveFmtDate(c.updated_at) : ""}</div></div>` +
+    `</div>`;
+
+  const strip =
+    `<div class="toolbar" style="margin-bottom:8px">` +
+    `<span class="pill pill-green">${counts.green || 0} on target</span>` +
+    `<span class="pill pill-amber">${counts.amber || 0} near target</span>` +
+    `<span class="pill pill-red">${counts.red || 0} off target</span>` +
+    (rep.prev_month ? `<span class="muted">Change vs ${esc(monthLabel(rep.prev_month))}</span>` : "") +
+    `</div>`;
+
+  const tileHtml = tiles.length
+    ? `<div class="tiles" style="gap:8px;margin-bottom:8px">${tiles.map(archiveSummaryTile).join("")}</div>`
+    : emptyState("No figures for this month.", "Add a month", "add");
+
+  const missed = rep.missed || [];
+  const missedHtml = missed.length
+    ? `<div class="muted" style="margin-top:4px">Missed: ` +
+      missed.slice(0, 6).map(m => `${esc(m.branch)} ${esc(m.kpi)}`).join(" · ") +
+      (missed.length > 6 ? ` · +${missed.length - 6} more` : "") + `</div>`
+    : "";
+
+  tiles.forEach((t, i) => {
+    const d = archiveSparkData(trends, t.kpi_code, rep.month);
+    if (!d) return;
+    AFTER.push(() => archiveDrawSpark(`archSpark${i}`, d));
+  });
+
+  return head +
+    `<div class="a4">` + header + strip + tileHtml +
+    card("Branches", `<div class="table-wrap">${archiveSummaryBranchTable(rep)}</div>${missedHtml}`) +
+    card("Commentary", archiveSummaryCommentary(c)) +
+    `</div>`;
+}
+
+function archiveDrawSpark(id, d) {
+  if (!document.getElementById(id)) return;
+  makeChart(id, {
+    type: "line",
+    data: {
+      labels: d.labels,
+      datasets: [
+        { data: d.values, borderColor: CHART_COLORS[0], borderWidth: 1.5, pointRadius: 1.5, tension: 0.25, spanGaps: true },
+        { data: d.labels.map(() => d.target), borderColor: "#9ca3af", borderDash: [6, 4], borderWidth: 1, pointRadius: 0 },
+      ],
+    },
+    options: {
+      animation: false,
+      plugins: { legend: { display: false }, tooltip: { enabled: false } },
+      scales: { x: { display: false }, y: { display: false } },
+      layout: { padding: 2 },
+    },
+  });
+}
+
+
+/* ===== v2: the dashboard. All months at once: where each KPI stands now, how it got there, and which months and branches went wrong.
+   Opening a month from here goes to that month's report. ===== */
+const DASH_STATUS = { green: "On target", amber: "Near target", red: "Off target" };
+function dashOpenMonth(m, route = "overview") { S.route = route; S.params = {}; setMonth(m); }
+function dashSum(values, agg) {
+  const v = values.filter(x => x != null);
+  if (!v.length) return null;
+  const t = v.reduce((a, b) => a + b, 0);
+  return agg === "avg" ? t / v.length : t;
+}
+async function renderDashboard() {
+  const [tr, lm] = await Promise.all([personaas.call("get_trends", {}), personaas.call("list_months", {})]);
+  analysisCheck(tr); archiveFail(lm);
+  const months = tr.months || [];
+  const set = S.setup.settings || {};
+  if (!months.length) {
+    return pageHead(`${set.company_name || ""} performance`, "") + emptyState("No months reported yet.", "Add a month", "add");
+  }
+  const reps = await Promise.all(months.map(m => personaas.call("get_month_report", { month: m })));
+  const latest = months[months.length - 1], latestRep = reps[reps.length - 1];
+  const stats = Object.fromEntries((lm.months || []).map(x => [x.month, x]));
+  const n = months.length;
+
+  const head = pageHead(
+    `${set.company_name || "Company"} performance`,
+    `${esc(monthLong(months[0]))} to ${esc(monthLong(latest))} · ${n} monthly report${n === 1 ? "" : "s"}`,
+    `<button class="btn btn-primary btn-sm" onclick="dashOpenMonth('${esc(latest)}')"><i data-lucide="file-text"></i> Open ${esc(monthLabel(latest))} report</button>`
+  );
+
+  /* 1. month by month: each month's split of on, near and off-target KPIs; click opens its report */
+  const strip = `<div class="mstrip">${months.map(m => {
+    const x = stats[m] || {}, tot = (x.green || 0) + (x.amber || 0) + (x.red || 0) || 1;
+    const seg = (k, c) => x[k] ? `<i style="flex:${x[k]};background:var(--${c})"></i>` : "";
+    return `<button class="mcell${m === latest ? " latest" : ""}" onclick="dashOpenMonth('${esc(m)}')" title="Open the ${esc(monthLong(m))} report">` +
+      `<span class="mc-top"><b>${esc(MONTHS_SHORT[+m.slice(5) - 1])}</b>${m === latest ? '<span class="mc-tag">Latest</span>' : `<span class="muted">${esc(m.slice(0, 4))}</span>`}</span>` +
+      `<span class="mc-bar">${seg("green", "green")}${seg("amber", "amber")}${seg("red", "red")}</span>` +
+      `<span class="mc-n">${x.green || 0} of ${tot} on target</span></button>`;
+  }).join("")}</div>
+  <div class="mlegend"><span><i style="background:var(--green)"></i>On target</span><span><i style="background:var(--amber)"></i>Near target</span><span><i style="background:var(--red)"></i>Off target</span></div>`;
+
+  /* 2. one card per KPI: latest value and status, the line across every month against target, and the total so far */
+  const series = tr.series || [];
+  const kcards = series.map((s, i) => {
+    const kp = (S.setup.kpis || []).find(k => k.code === s.kpi_code) || {};
+    const vals = s.values || [], sts = s.statuses || [];
+    const last = vals[vals.length - 1], prev = vals[vals.length - 2];
+    const chg = prev ? ((last - prev) / Math.abs(prev)) * 100 : null;
+    const st = sts[sts.length - 1] || "amber";
+    const hits = sts.filter(x => x === "green").length;
+    const agg = kp.aggregate || "sum";
+    const tot = dashSum(vals, agg === "avg" ? "avg" : "sum"), tgt = agg === "avg" ? s.target : s.target * vals.filter(v => v != null).length;
+    const totLine = s.unit === "count" && /incident/i.test(s.name)
+      ? `${indian(tot)} in ${n} months · limit ${indian(tgt)}`
+      : `${fmt(tot, s.unit)} ${agg === "avg" ? "average" : "so far"} · target ${fmt(tgt, s.unit)}`;
+    const dots = sts.map((x, k) => `<i class="s-${esc(x)}" title="${esc(MONTHS_SHORT[+months[k].slice(5) - 1])}: ${esc(DASH_STATUS[x] || x)}"></i>`).join("");
+    AFTER.push(() => dashSpark(`dashSpark${i}`, s));
+    return `<div class="kcard" onclick="go('kpi', {code: '${esc(s.kpi_code)}'})" title="Open ${esc(s.name)}">
+      <div class="tile-top"><span class="tile-name">${esc(s.name)}</span>${pill(st)}</div>
+      <div class="kc-val"><span class="tile-value">${fmt(last, s.unit)}</span><span class="kc-when">${esc(monthLabel(latest))}</span></div>
+      <div class="tile-meta">${chg == null ? "" : arrow(Number(chg.toFixed(1)), s.higher_is_better) + ' <span class="muted">vs ' + esc(monthLabel(months[months.length - 2])) + "</span>"}</div>
+      <div class="kc-chart"><canvas id="dashSpark${i}"></canvas></div>
+      <div class="kc-hits"><span class="kc-dots">${dots}</span><span>${hits} of ${n} on target</span></div>
+      <div class="kc-tot">${totLine}</div>
+    </div>`;
+  }).join("");
+
+  /* 3. the latest report, in brief */
+  const cm = latestRep.commentary, lc = latestRep.counts || {};
+  const firstLines = (t) => esc(String(t || "").split("\n").filter(Boolean).slice(0, 2).join(" "));
+  const latestCard = card(`Latest report · ${monthLong(latest)}`,
+    `<div class="toolbar" style="margin:0 0 12px"><span class="pill pill-green">${lc.green || 0} on target</span><span class="pill pill-amber">${lc.amber || 0} near target</span><span class="pill pill-red">${lc.red || 0} off target</span></div>` +
+    (cm ? `<div class="kv"><span class="muted">What went well</span><div class="prose">${firstLines(cm.went_well)}</div></div>
+           <div class="kv" style="margin-top:10px"><span class="muted">Problems</span><div class="prose">${firstLines(cm.problems)}</div></div>`
+        : `<p class="muted">No commentary written yet.</p>`) +
+    `<button class="btn btn-ghost btn-sm" style="margin-top:12px" onclick="dashOpenMonth('${esc(latest)}')">Open the report <i data-lucide="arrow-right"></i></button>`);
+
+  /* 4. branches over time: how many KPIs each branch missed (near or off target) each month */
+  const brs = branches();
+  const missCell = (b, k) => {
+    const row = (reps[k].branches || []).find(x => x.code === b.code);
+    const cells = row ? Object.values(row.cells || {}) : [];
+    const red = cells.filter(c => c.status === "red").length, amber = cells.filter(c => c.status === "amber").length, miss = red + amber;
+    const cls = red ? "cell-red" : amber ? "cell-amber" : "cell-green";
+    return `<td class="num bm ${cls}" onclick="dashOpenMonth('${esc(months[k])}', 'breakdown')" title="${esc(b.name)}, ${esc(monthLong(months[k]))}: ${miss ? miss + " missed" : "all on target"}">${miss || "✓"}</td>`;
+  };
+  const brTable = `<div class="table-wrap"><table class="table btable"><thead><tr><th>Branch</th>${months.map(m => `<th class="num">${esc(MONTHS_SHORT[+m.slice(5) - 1])}</th>`).join("")}<th class="num">Missed</th></tr></thead><tbody>` +
+    brs.map(b => {
+      let total = 0;
+      const tds = months.map((m, k) => { const row = (reps[k].branches || []).find(x => x.code === b.code); total += row ? Object.values(row.cells || {}).filter(c => c.status !== "green").length : 0; return missCell(b, k); }).join("");
+      return `<tr><td><strong>${esc(b.name)}</strong></td>${tds}<td class="num"><strong>${total}</strong></td></tr>`;
+    }).join("") + `</tbody></table></div>`;
+  const brCard = card("Branches over time", brTable + `<p class="muted" style="margin:10px 0 0;font-size:12px">KPIs missed each month (near or off target). Click a month to see that month's branches.</p>`);
+
+  return head +
+    `<section class="dsec"><div class="dsec-h"><h2>Month by month</h2><span class="muted">Click a month to open its report</span></div>${strip}</section>` +
+    `<section class="dsec"><div class="dsec-h"><h2>KPIs</h2><a onclick="go('trends')">All KPI trends <i data-lucide="arrow-right"></i></a></div><div class="kgrid">${kcards}</div></section>` +
+    `<div class="grid grid-2" style="margin-top:16px">${latestCard}${brCard}</div>`;
+}
+function dashSpark(id, s) {
+  if (!document.getElementById(id)) return;
+  const col = { green: STATUS_COLORS.green, amber: STATUS_COLORS.amber, red: STATUS_COLORS.red };
+  makeChart(id, {
+    type: "line",
+    data: {
+      labels: (s.values || []).map((_, i) => i),
+      datasets: [
+        { data: s.values, borderColor: CHART_COLORS[0], borderWidth: 1.75, tension: 0.3, spanGaps: true,
+          pointRadius: 3, pointBorderWidth: 0, pointBackgroundColor: (s.statuses || []).map(x => col[x] || CHART_COLORS[0]) },
+        { data: (s.values || []).map(() => s.target), borderColor: "#9ca3af", borderDash: [5, 4], borderWidth: 1, pointRadius: 0 },
+      ],
+    },
+    options: { plugins: { legend: { display: false }, tooltip: { enabled: false } }, scales: { x: { display: false }, y: { display: false, grace: "12%" } }, layout: { padding: 4 } },
+  });
+}
+ROUTES.dashboard = renderDashboard;
+
+ROUTES.highlights = renderHighlights;
+ROUTES.history = renderHistory;
+ROUTES.summary = renderSummary;
+
+/* --- data --- */
+/* ===== parts/data.js — Add a month, KPIs & setup ===== */
+
+function dataCheck(res) {
+  if (!res || !res.success) throw new Error((res && res.error) || "The request failed");
+  return res;
+}
+
+function dataNextMonth(m) {
+  if (!m) {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+  }
+  let [y, mo] = m.split("-").map(Number);
+  mo += 1;
+  if (mo > 12) { mo = 1; y += 1; }
+  return y + "-" + String(mo).padStart(2, "0");
+}
+
+function dataUnitHint(unit) {
+  return unit || "";
+}
+
+function dataBranchTarget(k) {
+  if (k.target == null) return null;
+  const n = branches().length || 1;
+  return k.aggregate === "avg" ? k.target : k.target / n;
+}
+
+const DATA_TEXT_FIELDS = [
+  ["went_well", "What went well"],
+  ["problems", "Problems"],
+  ["impact", "Impact"],
+  ["actions_taken", "Actions taken"],
+  ["next_steps", "Next steps"],
+];
+
+async function renderAddMonth(params = {}) {
+  const ks = kpis();
+  const bs = branches();
+  const month = params.month || dataNextMonth(S.setup.latest_month);
+  const crumbs = [["Data", "add"], ["Add a month"]];
+  if (!ks.length || !bs.length) {
+    return pageHead("Add a month", "Enter the figures and commentary for one month.", "", crumbs) +
+      emptyState("Add at least one active KPI and one active branch first.", "Open KPIs & setup", "setup");
+  }
+
+  const head = "<tr><th>KPI</th>" + bs.map(b =>
+    `<th class="num">${esc(b.name)}</th>`).join("") + "</tr>";
+  const rows = ks.map(k => {
+    const bt = dataBranchTarget(k);
+    const cells = bs.map(b => `<td class="num">
+        <input type="number" step="any" name="v__${esc(b.code)}__${esc(k.code)}"
+          data-branch="${esc(b.code)}" data-kpi="${esc(k.code)}"
+          placeholder="${bt == null ? "" : esc(String(Math.round(bt * 100) / 100))}"
+          style="width:100%;min-width:110px;text-align:right">
+        <div class="muted" style="font-size:11px">Target ${esc(fmt(bt, k.unit))}</div>
+      </td>`).join("");
+    return `<tr>
+      <td><div style="font-weight:600">${esc(k.name)}</div>
+        <div class="muted" style="font-size:12px">${esc(dataUnitHint(k.unit))} · ${k.higher_is_better ? "higher is better" : "lower is better"}</div></td>
+      ${cells}</tr>`;
+  }).join("");
+
+  const figuresCard = card("Figures",
+    `<p class="muted" style="margin:0 0 10px">One row per KPI, one column per branch. Leave a box empty to skip it.</p>
+     <div class="table-wrap"><table class="table">${head}${rows}</table></div>`);
+
+  const texts = DATA_TEXT_FIELDS.map(([name, label]) => `<div class="field">
+      <label for="data_${name}">${esc(label)}</label>
+      <textarea id="data_${name}" name="${name}" rows="3"></textarea></div>`).join("");
+  const commentCard = card("Commentary",
+    `<div class="form-grid">${texts}
+       <div class="field"><label for="data_status">Status</label>
+         <select id="data_status" name="status">
+           <option value="final">Final</option><option value="draft">Draft</option>
+         </select></div>
+     </div>`);
+
+  const monthCard = card("Month",
+    `<div class="toolbar">
+       <div class="field"><label for="dataMonth">Month</label>
+         <input type="month" id="dataMonth" name="month" value="${esc(month)}" required
+           onchange="dataMonthChanged()"></div>
+       <button type="button" class="btn btn-ghost" id="dataLoadBtn" onclick="dataLoadExisting()">
+         <i data-lucide="download"></i> Load existing</button>
+       <span class="muted" id="dataMonthNote"></span>
+     </div>`);
+
+  AFTER.push(() => {
+    dataMonthChanged();
+    if (params.load) dataLoadExisting();
+  });
+
+  return pageHead("Add a month", "Enter the figures and commentary for one month.", "", crumbs) +
+    `<form id="dataAddForm" class="grid" onsubmit="dataSubmitMonth(event)">
+       ${monthCard}${figuresCard}${commentCard}
+       <div class="toolbar">
+         <button type="submit" class="btn btn-primary" id="dataSaveBtn"><i data-lucide="save"></i> Save month</button>
+         <button type="button" class="btn btn-ghost" onclick="go('overview')">Cancel</button>
+         <span class="muted" id="dataSaveMsg"></span>
+       </div>
+     </form>`;
+}
+ROUTES.add = renderAddMonth;
+
+function dataMonthChanged() {
+  const m = document.getElementById("dataMonth");
+  const note = document.getElementById("dataMonthNote");
+  const btn = document.getElementById("dataLoadBtn");
+  if (!m || !note || !btn) return;
+  const exists = (S.setup.months || []).includes(m.value);
+  btn.disabled = !exists;
+  note.textContent = exists
+    ? monthLong(m.value) + " already has data. Saving updates it; load it to edit."
+    : (m.value ? monthLong(m.value) + " is a new month." : "Pick a month.");
+}
+
+async function dataLoadExisting() {
+  const m = document.getElementById("dataMonth");
+  const note = document.getElementById("dataMonthNote");
+  const form = document.getElementById("dataAddForm");
+  if (!m || !form || !m.value) return;
+  note.textContent = "Loading " + monthLong(m.value) + "…";
+  try {
+    const r = dataCheck(await personaas.call("get_month_report", { month: m.value }));
+    (r.branches || []).forEach(b => {
+      Object.entries(b.cells || {}).forEach(([kc, cell]) => {
+        const input = form.querySelector(`input[name="v__${b.code}__${kc}"]`);
+        if (input) input.value = cell && cell.value != null ? cell.value : "";
+      });
+    });
+    const c = r.commentary;
+    DATA_TEXT_FIELDS.forEach(([name]) => {
+      form.elements[name].value = c && c[name] ? c[name] : "";
+    });
+    if (c && c.status) form.elements.status.value = c.status;
+    note.textContent = "Loaded " + (r.label || monthLong(m.value)) + ".";
+  } catch (err) {
+    note.textContent = "Could not load: " + (err.message || err);
+    toast("Could not load the month", "err");
+  }
+}
+
+async function dataSubmitMonth(ev) {
+  ev.preventDefault();
+  const form = ev.target;
+  const month = form.elements.month.value;
+  const msg = document.getElementById("dataSaveMsg");
+  const btn = document.getElementById("dataSaveBtn");
+  if (!/^\d{4}-\d{2}$/.test(month)) { msg.textContent = "Pick a month."; return; }
+  const figures = [];
+  form.querySelectorAll("input[data-branch]").forEach(inp => {
+    if (inp.value.trim() === "") return;
+    const v = Number(inp.value);
+    if (!isNaN(v)) figures.push({ branch: inp.dataset.branch, kpi: inp.dataset.kpi, value: v });
+  });
+  const payload = { month, figures, status: form.elements.status.value };
+  DATA_TEXT_FIELDS.forEach(([name]) => { payload[name] = form.elements[name].value.trim(); });
+  const hasText = DATA_TEXT_FIELDS.some(([name]) => payload[name]);
+  if (!figures.length && !hasText) { msg.textContent = "Enter at least one figure or some commentary."; return; }
+  btn.disabled = true;
+  msg.textContent = "Saving…";
+  try {
+    const r = dataCheck(await personaas.call("save_month", payload));
+    await refreshSetup();
+    const skipped = (r.skipped || []).length;
+    toast(`${monthLong(month)} saved: ${r.saved || 0} new, ${r.updated || 0} updated` +
+      (skipped ? `, ${skipped} skipped` : ""));
+    setMonth(month);
+    go("overview");
+  } catch (err) {
+    btn.disabled = false;
+    msg.textContent = "Could not save: " + (err.message || err);
+    toast("Could not save the month", "err");
+  }
+}
+
+/* ----- KPIs & setup ----- */
+
+async function renderSetup(params = {}) {
+  const tab = params.tab || "kpis";
+  const tabs = [["kpis", "KPIs"], ["branches", "Branches"], ["company", "Company"]];
+  const tabsHtml = `<div class="tabs">` + tabs.map(([id, label]) =>
+    `<button type="button" class="tab${id === tab ? " active" : ""}" onclick="go('setup',{tab:'${id}'})">${label}</button>`
+  ).join("") + `</div>`;
+  let body;
+  if (tab === "branches") body = dataBranchesTab();
+  else if (tab === "company") body = dataCompanyTab();
+  else body = dataKpisTab();
+  return pageHead("KPIs & setup", "What the report measures, for which branches, and the company details.", "",
+    [["Data", "setup"], ["KPIs & setup"]]) + tabsHtml + body;
+}
+ROUTES.setup = renderSetup;
+
+function dataSorted(list) {
+  return [...list].sort((a, b) =>
+    (a.status === "archived") - (b.status === "archived") || (a.display_order || 0) - (b.display_order || 0));
+}
+
+function dataStatusCell(status) {
+  return status === "archived" ? pill("Archived") : `<span class="pill pill-green">Active</span>`;
+}
+
+function dataKpisTab() {
+  const list = dataSorted(S.setup.kpis || []);
+  const add = `<button type="button" class="btn btn-primary btn-sm" onclick="dataEditKpi('')"><i data-lucide="plus"></i> Add KPI</button>`;
+  if (!list.length) return card("KPIs", emptyState("No KPIs yet. Add the first one."), add);
+  const rows = list.map(k => `<tr>
+      <td>${esc(k.code)}</td>
+      <td><div style="font-weight:600">${esc(k.name)}</div><div class="muted" style="font-size:12px">${esc(k.description || "")}</div></td>
+      <td>${esc(dataUnitHint(k.unit))}</td>
+      <td class="num">${esc(fmt(k.target, k.unit))}</td>
+      <td>${k.higher_is_better ? "Higher" : "Lower"}</td>
+      <td>${k.aggregate === "avg" ? "Average" : "Sum"}</td>
+      <td class="num">${esc(String(k.display_order ?? ""))}</td>
+      <td>${dataStatusCell(k.status)}</td>
+      <td class="num" style="white-space:nowrap">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="dataEditKpi('${esc(k.code)}')"><i data-lucide="pencil"></i> Edit</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="dataToggleArchive('kpi','${esc(k.code)}')">
+          ${k.status === "archived" ? '<i data-lucide="rotate-ccw"></i> Restore' : '<i data-lucide="archive"></i> Archive'}</button>
+      </td></tr>`).join("");
+  return card("KPIs",
+    `<div class="table-wrap"><table class="table">
+      <tr><th>Code</th><th>Name</th><th>Unit</th><th class="num">Monthly target (all branches)</th>
+      <th>Better when</th><th>Branches combine</th><th class="num">Order</th><th>Status</th><th></th></tr>
+      ${rows}</table></div>`, add);
+}
+
+function dataBranchesTab() {
+  const list = dataSorted(S.setup.branches || []);
+  const add = `<button type="button" class="btn btn-primary btn-sm" onclick="dataEditBranch('')"><i data-lucide="plus"></i> Add branch</button>`;
+  if (!list.length) return card("Branches", emptyState("No branches yet. Add the first one."), add);
+  const rows = list.map(b => `<tr>
+      <td>${b.image ? `<img src="${esc(b.image)}" alt="" style="width:56px;height:40px;object-fit:cover;border-radius:6px">` : ""}</td>
+      <td>${esc(b.code)}</td>
+      <td style="font-weight:600">${esc(b.name)}</td>
+      <td>${esc(b.city || "")}</td>
+      <td>${esc(b.manager || "")}</td>
+      <td class="num">${esc(String(b.display_order ?? ""))}</td>
+      <td>${dataStatusCell(b.status)}</td>
+      <td class="num" style="white-space:nowrap">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="dataEditBranch('${esc(b.code)}')"><i data-lucide="pencil"></i> Edit</button>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="dataToggleArchive('branch','${esc(b.code)}')">
+          ${b.status === "archived" ? '<i data-lucide="rotate-ccw"></i> Restore' : '<i data-lucide="archive"></i> Archive'}</button>
+      </td></tr>`).join("");
+  return card("Branches",
+    `<div class="table-wrap"><table class="table">
+      <tr><th></th><th>Code</th><th>Name</th><th>City</th><th>Manager</th><th class="num">Order</th><th>Status</th><th></th></tr>
+      ${rows}</table></div>`, add);
+}
+
+const DATA_COMPANY_FIELDS = [
+  ["company_name", "Company name"],
+  ["report_title", "Report title"],
+  ["logo_text", "Wordmark initials"],
+  ["currency", "Currency symbol"],
+  ["tagline", "Tagline"],
+  ["prepared_by", "Prepared by"],
+];
+
+function dataCompanyTab() {
+  const s = S.setup.settings || {};
+  const inputs = DATA_COMPANY_FIELDS.map(([name, label]) => `<div class="field">
+      <label for="dataCo_${name}">${esc(label)}</label>
+      <input id="dataCo_${name}" name="${name}" value="${esc(s[name] || "")}"></div>`).join("");
+  return card("Company",
+    `<form id="dataCompanyForm" onsubmit="dataSaveCompany(event)">
+       <div class="form-grid">${inputs}</div>
+       <div class="toolbar" style="margin-top:12px">
+         <button type="submit" class="btn btn-primary"><i data-lucide="save"></i> Save company details</button>
+         <span class="muted" id="dataCompanyMsg"></span>
+       </div>
+     </form>`);
+}
+
+async function dataSaveCompany(ev) {
+  ev.preventDefault();
+  const form = ev.target;
+  const msg = document.getElementById("dataCompanyMsg");
+  const fields = {};
+  DATA_COMPANY_FIELDS.forEach(([name]) => { fields[name] = form.elements[name].value.trim(); });
+  if (!fields.company_name) { msg.textContent = "Company name is required."; return; }
+  msg.textContent = "Saving…";
+  try {
+    dataCheck(await personaas.call("update_record", { kind: "settings", code: "SET-1", fields }));
+    await refreshSetup();
+    toast("Company details saved");
+    go("setup", { tab: "company" });
+  } catch (err) {
+    msg.textContent = "Could not save: " + (err.message || err);
+    toast("Could not save company details", "err");
+  }
+}
+
+function dataOptions(list, current) {
+  return list.map(([v, label]) =>
+    `<option value="${esc(v)}"${v === current ? " selected" : ""}>${esc(label)}</option>`).join("");
+}
+
+function dataNum(v) {
+  if (v === undefined || v === null || String(v).trim() === "") return null;
+  const n = Number(v);
+  if (isNaN(n)) throw new Error("Please enter a number");
+  return n;
+}
+
+function dataEditKpi(code) {
+  const k = (S.setup.kpis || []).find(x => x.code === code) || null;
+  const cur = S.setup.settings.currency;
+  const v = k || { name: "", unit: cur, target: "", higher_is_better: true, aggregate: "sum", display_order: "", description: "" };
+  const units = [[cur, "Money (" + cur + ")"], ["count", "Count"], ["%", "Percent (%)"]];
+  if (v.unit && !units.some(u => u[0] === v.unit)) units.unshift([v.unit, v.unit]);
+  const body = `<div class="form-grid">
+      <div class="field"><label>Name</label><input name="name" required value="${esc(v.name)}"></div>
+      <div class="field"><label>Unit</label><select name="unit">${dataOptions(units, v.unit)}</select></div>
+      <div class="field"><label>Monthly target (all branches combined)</label>
+        <input type="number" step="any" name="target" required value="${esc(v.target ?? "")}"></div>
+      <div class="field"><label>Branches combine by</label>
+        <select name="aggregate">${dataOptions([["sum", "Sum"], ["avg", "Average"]], v.aggregate)}</select></div>
+      <div class="field"><label>Display order</label>
+        <input type="number" step="1" name="display_order" value="${esc(v.display_order ?? "")}" placeholder="Last"></div>
+      <div class="field"><label><input type="checkbox" name="higher_is_better"${v.higher_is_better ? " checked" : ""}>
+        Higher is better</label></div>
+    </div>
+    <div class="field"><label>Description</label><textarea name="description" rows="3">${esc(v.description || "")}</textarea></div>`;
+  openDrawer(k ? "Edit KPI " + k.code : "Add KPI", body, k ? "Save KPI" : "Add KPI", async data => {
+    if (!String(data.name || "").trim()) throw new Error("Name is required");
+    const fields = {
+      name: data.name.trim(),
+      unit: data.unit,
+      target: dataNum(data.target),
+      higher_is_better: !!data.higher_is_better,
+      aggregate: data.aggregate,
+      description: (data.description || "").trim(),
+    };
+    if (fields.target === null) throw new Error("Target is required");
+    const order = dataNum(data.display_order);
+    if (order !== null) fields.display_order = order;
+    const res = k
+      ? await personaas.call("update_record", { kind: "kpi", code: k.code, fields })
+      : await personaas.call("add_record", { kind: "kpi", fields });
+    dataCheck(res);
+    closeDrawer();
+    await refreshSetup();
+    toast(k ? "KPI saved" : "KPI " + res.code + " added");
+    go("setup", { tab: "kpis" });
+  });
+}
+
+function dataEditBranch(code) {
+  const b = (S.setup.branches || []).find(x => x.code === code) || null;
+  const v = b || { name: "", city: "", manager: "", display_order: "", image: "" };
+  const body = `<div class="form-grid">
+      <div class="field"><label>Name</label><input name="name" required value="${esc(v.name)}"></div>
+      <div class="field"><label>City</label><input name="city" value="${esc(v.city || "")}"></div>
+      <div class="field"><label>Manager</label><input name="manager" value="${esc(v.manager || "")}"></div>
+      <div class="field"><label>Display order</label>
+        <input type="number" step="1" name="display_order" value="${esc(v.display_order ?? "")}" placeholder="Last"></div>
+    </div>
+    <div class="field"><label>Image URL</label><input name="image" value="${esc(v.image || "")}"></div>`;
+  openDrawer(b ? "Edit branch " + b.code : "Add branch", body, b ? "Save branch" : "Add branch", async data => {
+    if (!String(data.name || "").trim()) throw new Error("Name is required");
+    const fields = {
+      name: data.name.trim(),
+      city: (data.city || "").trim(),
+      manager: (data.manager || "").trim(),
+      image: (data.image || "").trim(),
+    };
+    const order = dataNum(data.display_order);
+    if (order !== null) fields.display_order = order;
+    const res = b
+      ? await personaas.call("update_record", { kind: "branch", code: b.code, fields })
+      : await personaas.call("add_record", { kind: "branch", fields });
+    dataCheck(res);
+    closeDrawer();
+    await refreshSetup();
+    toast(b ? "Branch saved" : "Branch " + res.code + " added");
+    go("setup", { tab: "branches" });
+  });
+}
+
+async function dataToggleArchive(kind, code) {
+  const list = kind === "kpi" ? S.setup.kpis : S.setup.branches;
+  const rec = (list || []).find(x => x.code === code);
+  if (!rec) return;
+  const status = rec.status === "archived" ? "active" : "archived";
+  try {
+    dataCheck(await personaas.call("update_record", { kind, code, fields: { status } }));
+    await refreshSetup();
+    toast(`${rec.name} ${status === "archived" ? "archived" : "restored"}`);
+    go("setup", { tab: kind === "kpi" ? "kpis" : "branches" });
+  } catch (err) {
+    toast("Could not update: " + (err.message || err), "err");
+  }
+}
+/* PAGES:END */
+
+async function boot() {
+  try {
+    S.setup = await personaas.call("get_setup", {});
+    if (!S.setup || !S.setup.success) throw new Error((S.setup && S.setup.error) || "Could not load the report setup.");
+    S.month = S.setup.latest_month || "";
+    try { const lm = await personaas.call("list_months", {}); S.monthStats = (lm && lm.months) || []; } catch (e) { S.monthStats = []; }
+    fillShell();
+    lucide.createIcons();
+    go("dashboard");
+  } catch (err) {
+    console.error(err);
+    document.getElementById("page").innerHTML = errorBox(err).replace("go(S.route, S.params)", "boot()");
+    lucide.createIcons();
+  }
+}
+
+boot();
+</script>
+</body>
+</html>
