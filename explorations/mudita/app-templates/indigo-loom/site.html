@@ -466,6 +466,22 @@ a.media:hover img,button.media:hover img,.card:hover .media img{transform:scale(
 .price--card small{font:400 14px/1.2 var(--font-body);color:var(--muted);margin:0}
 .price--card .price__moq{margin-left:auto;font:500 13px/1.2 var(--font-body);color:var(--muted)}
 .rail{--rail-card:min(80%,284px)}
+/* the row's edges: a soft fade in the band's own colour where more cards wait, and a chevron button on top of it */
+.rail{--fade:var(--bg)}
+.band--tint .rail{--fade:var(--tint)}
+.rail::before,.rail::after{content:"";position:absolute;top:0;bottom:0;width:clamp(56px,10vw,150px);pointer-events:none;z-index:1;transition:opacity .3s ease}
+.rail::after{right:0;background:linear-gradient(to left,var(--fade) 0%,color-mix(in srgb,var(--fade) 82%,transparent) 22%,color-mix(in srgb,var(--fade) 45%,transparent) 55%,transparent 100%)}
+.rail::before{left:0;background:linear-gradient(to right,var(--fade) 0%,color-mix(in srgb,var(--fade) 82%,transparent) 22%,color-mix(in srgb,var(--fade) 45%,transparent) 55%,transparent 100%)}
+.rail.at-start::before,.rail.at-end::after{opacity:0}
+.rail__edge{position:absolute;z-index:2;top:var(--rail-mid,40%);width:48px;height:48px;border-radius:50%;display:grid;place-items:center;
+  background:var(--surface);color:var(--dark);box-shadow:0 0 0 1px var(--line),0 10px 24px -10px rgb(51 32 26/.45);
+  transform:translateY(-50%);transition:opacity .25s ease,transform .25s cubic-bezier(.23,1,.32,1),background .15s ease,color .15s ease}
+.rail__edge--prev{left:12px}.rail__edge--next{right:12px}
+.rail__edge:hover{background:var(--dark);color:var(--on-dark)}
+.rail__edge:active{transform:translateY(-50%) scale(.95)}
+.rail.at-start .rail__edge--prev,.rail.at-end .rail__edge--next{opacity:0;pointer-events:none;transform:translateY(-50%) scale(.9)}
+@media (hover:none){.rail__edge{display:none}}
+@media (prefers-reduced-motion:reduce){.rail::before,.rail::after,.rail__edge{transition:none}}
 .rail__nav button{color:var(--dark)}
 .rail__nav button:hover{background:var(--dark);color:var(--on-dark)}
 .steps{row-gap:clamp(40px,5vw,56px)}
@@ -690,6 +706,17 @@ const kit = (() => {
     const step = () => (track.firstElementChild ? track.firstElementChild.getBoundingClientRect().width + 16 : 320);
     box.querySelector("[data-rail-prev]")?.addEventListener("click", () => track.scrollBy({ left: -step(), behavior: "smooth" }));
     box.querySelector("[data-rail-next]")?.addEventListener("click", () => track.scrollBy({ left: step(), behavior: "smooth" }));
+    /* edge state: fades and chevrons show only on a side that has more to scroll to; chevrons sit at the middle of the photos */
+    const edges = () => {
+      const max = track.scrollWidth - track.clientWidth;
+      box.classList.toggle("at-start", track.scrollLeft <= 4);
+      box.classList.toggle("at-end", track.scrollLeft >= max - 4);
+      const m = track.querySelector(".media");
+      if (m) box.style.setProperty("--rail-mid", (m.offsetTop + m.offsetHeight / 2) + "px");
+    };
+    track.addEventListener("scroll", edges, { passive: true });
+    window.addEventListener("resize", edges);
+    edges(); setTimeout(edges, 400);
     let down = null;
     track.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") down = { x: e.clientX, left: track.scrollLeft }; });
     window.addEventListener("pointerup", () => { down = null; track.style.scrollSnapType = ""; });
@@ -1490,7 +1517,7 @@ function renderHome(el) {
 
   const rail = featured.length
     ? `<div class="rail" data-rail data-reveal><div class="rail__track">${featured.map(productCard).join("")}</div>
-        <div class="rail__nav"><button data-rail-prev aria-label="Previous">&larr;</button><button data-rail-next aria-label="Next">&rarr;</button></div></div>`
+        <button class="rail__edge rail__edge--prev" data-rail-prev aria-label="Previous products"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button><button class="rail__edge rail__edge--next" data-rail-next aria-label="More products"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button></div>`
     : `<div class="empty">Our featured pieces will appear here soon. <button class="link-arrow" data-go="catalogue">Browse the catalogue</button></div>`;
 
   el.innerHTML = `
