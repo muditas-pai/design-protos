@@ -130,9 +130,18 @@ user alone knows becomes a spot. Example: a November board update for Granola.
 
 - **To fill** sits in the top bar next to Review, Verify and Coverage: a blue-tinted chip with a count, which turns green at *All filled*.
   It toggles the panel, and the panel is **open on first load** so no coach mark is needed.
-- **Panel: only what's left.** "To fill in" with a count, **Paste notes**, **Connect a source**, then the remaining spots grouped
-  by slide, one line each: kind icon + name, no description (the hint already shows in the spot on the slide). No progress bar and no list of filled spots: a filled or removed spot just leaves the list, and a slide's heading
-  goes when its last spot does. Click a row → go to that slide and start typing in the spot. Empty list → "Nothing left to fill".
+- **Panel: a form of your details.** "Your details" with how many are left, **Paste notes**, **Connect a source**, then one
+  field per spot, grouped by slide: text box, number field (the mask as placeholder), one small field per chart month, or an
+  image upload. Empty fields carry the blue spot tint. Typing updates the slide as you go, and focusing a field shows its
+  slide with the spot selected; editing on the slide fills the field too. Web facts aren't in the form; they aren't missing.
+- **Refresh deck** (bottom of the panel) reworks the story around the new details. It turns blue once anything has changed.
+  Because it can change the narrative, it never does so silently:
+  - **Your own words are never rewritten.** Refresh only changes titles, order and things it can work out or draft.
+  - What it does, from the example: titles become the finding (*"ARR up 71% since Jun, to $41M"*), it works out what follows
+    from your numbers (runway from cash and burn), drafts the one-line summary if it's empty, and **reorders** when the data
+    says so (46 months of runway → Cash moves after Risks, because the class action is the story).
+  - Afterwards, a **"What changed"** card at the top of the form lists each change with a kind tag (Title, Drafted, Worked
+    out, Moved) and the reason; each line jumps to its slide. **Undo** restores the deck as it was in one click, **Keep** accepts it.
 - **Thumbnails:** a blue dot under the slide number while it has spots; nothing once it's done. Nothing on the thumbnail itself.
 - **Type straight into the spot. No popover, no modal.** Click a spot (or its panel row) and it becomes the field: the
   hint shows as greyed text until you type. `Enter` commits and jumps to the next spot, even on another slide. `Esc` cancels. Clicking away commits.
