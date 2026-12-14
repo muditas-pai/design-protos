@@ -47,9 +47,10 @@ HOME ── send ──► CHAT
 - The **three quick questions become one docked card**, using the same docking, width and look as `QuickQuestionsCard`:
   - a title written for this deck (*"What happened at Granola in November?"*)
   - chips naming what the deck needs (*Key metrics · Wins and launches · What slipped · December priorities*)
-  - a free-text field (*"Paste notes, numbers or a doc link. Rough is fine."*)
-  - **Attach** and **Connect apps**, with connectors suggested for this kind of deck
-  - **Skip** and **Continue**
+  - option rows, like the live card's answer rows (icon box, label, hint, chevron, hairline between rows):
+    **Attach files** (*"A report, a doc or last month's deck"*) and **Connect an app**, with connectors suggested for this deck
+  - the free-text field as the last row, as in the live card (*"Paste notes, numbers or a doc link. Rough is fine."*)
+  - **one button in that row: Skip while it's empty, Continue once there's text.** `Enter` sends.
 - **No invented answer options.** Option rows that are figures (*"$12M ARR"*) are how made-up numbers get into a deck.
 - **Skip builds straight away**: no plan step, no confirmation. The answer collapses to *"Q: … A: Skipped"* (live pattern),
   and one line says what happens next: *"We'll design the whole deck and highlight every spot that needs your numbers, so nothing is made up."*

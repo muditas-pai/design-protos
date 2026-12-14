@@ -104,6 +104,26 @@
     .qfield:focus-within { box-shadow: inset 0 0 0 1.5px var(--blue); }
     .qfield textarea { flex: 1; border: 0; outline: 0; resize: none; font-size: 14px; line-height: 1.5; min-height: 66px; background: none; color: var(--ink); }
     .qfield textarea::placeholder { color: #8f8f8f; }
+    /* option rows, as in the live quick-question card: icon box, label, hairline between rows, field last */
+    .qrow { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 12px; border: 0; border-radius: 10px;
+      background: none; text-align: left; cursor: pointer; transition: background .12s var(--ease-out); }
+    .qrow + .qrow::before { content: ""; position: absolute; left: 12px; right: 12px; top: 0; border-top: 1px solid #ececec; }
+    .qrow:hover { background: #f5f5f5; }
+    .qrow:hover::before, .qrow:hover + .qrow::before { border-color: transparent; }
+    .qrow:active { transform: scale(.995); }
+    .qbox { width: 28px; height: 28px; flex: none; border-radius: 6px; background: #f2f2f2; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-2); font-size: 15px; }
+    .qbox-apps { width: auto; padding: 0 6px; background: none; }
+    .qlab { font-size: 15px; color: var(--ink); }
+    .qsub { font-size: 13px; color: var(--ink-3); margin-top: 1px; }
+    .qchev { color: #b5b5b5; font-size: 16px; transition: transform .15s var(--ease-out), color .15s; }
+    .qrow:hover .qchev { color: var(--ink-2); transform: translateX(2px); }
+    .qrow-field { cursor: text; margin-top: 8px; background: #fafafa; box-shadow: inset 0 0 0 1px #e3e3e3; }
+    .qrow-field::before { display: none; }
+    .qrow-field:hover { background: #fafafa; }
+    .qrow-field:focus-within { background: #fff; box-shadow: inset 0 0 0 1.5px var(--blue); }
+    .qrow-field:active { transform: none; }
+    .qrow-field textarea { flex: 1; border: 0; outline: 0; resize: none; font-size: 15px; line-height: 1.45; background: none; color: var(--ink); padding: 0; }
+    .qrow-field textarea::placeholder { color: #8f8f8f; }
     .qico { width: 26px; height: 26px; flex: none; border-radius: 6px; background: #f5f5f5; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-3); font-size: 14px; }
     .app-dot { width: 18px; height: 18px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #fff; box-shadow: 0 0 0 2px #fff; }
     .qa { background: var(--blue-soft); border-radius: 12px; padding: 14px 16px; font-size: 14px; line-height: 1.5; max-width: 612px; }
@@ -576,20 +596,33 @@ function goChat() {
           <div class="flex flex-wrap gap-1.5" style="margin-top:10px;">${a.needs.map(n => `<span class="need"><i class="ph ${n[0]}"></i>${n[1]}</span>`).join("")}</div>
         </div>
       </div>
-      <div class="qfield" style="margin-top:16px;">
-        <span class="qico"><i class="ph ph-pencil-simple"></i></span>
-        <textarea id="askText" placeholder="${a.placeholder}"></textarea>
-      </div>
-      <div class="flex items-center gap-2" style="margin-top:12px;">
-        <button class="chip-b" onclick="toast('File picker opens here')"><i class="ph ph-paperclip"></i>Attach</button>
-        <button class="chip-b" onclick="toast('Connector picker opens here')"><span class="flex -space-x-1">${a.apps.map(p => `<span class="app-dot" style="background:${p[1]}">${p[0]}</span>`).join("")}</span>Connect apps</button>
-        <div class="flex-1"></div>
-        <button class="b b-grey" onclick="answer(false)">Skip</button>
-        <button id="askGo" class="b b-blue dim" onclick="answer(true)">Continue<i class="ph ph-arrow-right"></i></button>
+      <div style="margin-top:14px;">
+        <button class="qrow" onclick="toast('File picker opens here')">
+          <span class="qbox"><i class="ph ph-paperclip"></i></span>
+          <span class="flex-1 min-w-0"><span class="block qlab">Attach files</span><span class="block qsub">A report, a doc or last month's deck</span></span>
+          <i class="ph ph-caret-right qchev"></i>
+        </button>
+        <button class="qrow" onclick="toast('Connector picker opens here')">
+          <span class="qbox"><i class="ph ph-plugs-connected"></i></span>
+          <span class="flex-1 min-w-0"><span class="block qlab">Connect an app</span><span class="block qsub">${a.apps.map(p => p[2]).join(", ")} or any other</span></span>
+          <span class="flex -space-x-1" style="margin-right:4px">${a.apps.map(p => `<span class="app-dot" style="background:${p[1]}">${p[0]}</span>`).join("")}</span>
+          <i class="ph ph-caret-right qchev"></i>
+        </button>
+        <div class="qrow qrow-field">
+          <span class="qbox"><i class="ph ph-pencil-simple"></i></span>
+          <textarea id="askText" rows="1" placeholder="${a.placeholder}"></textarea>
+          <button id="askBtn" class="b b-grey b-sm" onclick="answer(!!document.getElementById('askText').value.trim())">Skip</button>
+        </div>
       </div>
     </div>`;
   const ta = document.getElementById("askText");
-  ta.addEventListener("input", () => document.getElementById("askGo").classList.toggle("dim", !ta.value.trim()));
+  // one button: Skip while the field is empty, Continue once there's something in it
+  ta.addEventListener("input", () => {
+    const has = !!ta.value.trim(), btn = document.getElementById("askBtn");
+    btn.className = "b b-sm " + (has ? "b-blue" : "b-grey");
+    btn.innerHTML = has ? `Continue<i class="ph ph-arrow-right"></i>` : "Skip";
+    ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 140) + "px";
+  });
   ta.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey && ta.value.trim()) { e.preventDefault(); answer(true); } });
 }
 function answer(withNotes) {
