@@ -47,10 +47,18 @@ HOME ── send ──► CHAT
 - The **three quick questions become one docked card**, using the same docking, width and look as `QuickQuestionsCard`:
   - a title written for this deck (*"What happened at Granola in November?"*)
   - chips naming what the deck needs (*Key metrics · Wins and launches · What slipped · December priorities*)
-  - option rows, like the live card's answer rows (icon box, label, hint, chevron, hairline between rows):
-    **Attach files** (*"A report, a doc or last month's deck"*) and **Connect an app**, with connectors suggested for this deck
-  - the free-text field as the last row, as in the live card (*"Paste notes, numbers or a doc link. Rough is fine."*)
-  - **one button in that row: Skip while it's empty, Continue once there's text.** `Enter` sends.
+  - **first, a tall paste box** (four lines, grows to fit) so it's clear a whole block of text is welcome. The placeholder shows
+    a sample in bullets (*"- paid workspaces up about 20%"*). `Enter` is a new line; `⌘ Enter` sends.
+  - then two option rows, like the live card's answer rows (icon box, label, hint, chevron, hairline between):
+    **Attach files** and **Connect an app**, with connectors suggested for this deck. Each row has three states:
+
+    | | Attach files | Connect an app |
+    |---|---|---|
+    | Working | spinner + *"Uploading Granola November metrics.xlsx"* + progress bar | spinner + *"Connecting to Google Sheets"* · *"Sign in opens in a new tab"* |
+    | Filled | file-type icon · file name · ✓ *Attached · Spreadsheet · 3 sheets · 48 KB* · **Add another** · ✕ | app icon with a green check · *"Google Sheets connected"* · *Using "Growth metrics 2026"* · **Change** · ✕ |
+
+  - **one button in the footer: Skip until anything is added (text, a file or an app), then Continue.** It's disabled while an upload or connection is still working.
+  - The collapsed answer lists what was given: *"A: Granola November metrics.xlsx · Google Sheets"*, or *"A: Skipped"*.
 - **No invented answer options.** Option rows that are figures (*"$12M ARR"*) are how made-up numbers get into a deck.
 - **Skip builds straight away**: no plan step, no confirmation. The answer collapses to *"Q: … A: Skipped"* (live pattern),
   and one line says what happens next: *"We'll design the whole deck and highlight every spot that needs your numbers, so nothing is made up."*
