@@ -1075,7 +1075,7 @@ function fieldHTML(id) {
   if (s.kind === "img") return `<div class="pf ${empty ? "is-empty" : ""}" data-field="${id}">${lab}
       ${empty ? `<button class="pf-drop" onclick="vals['${id}']='img'; justFilled.add('${id}'); dirty=true; cur=slideOf('${id}'); renderAll();"><i class="ph ph-upload-simple"></i>Upload an image<span>${s.hint}</span></button>`
               : `<div class="pf-file"><i class="ph-fill ph-image"></i>Image added<button class="b b-ghost b-sm" onclick="delete vals['${id}']; dirty=true; renderAll();">Replace</button></div>`}</div>`;
-  const tag = s.kind === "text" ? "textarea" : "input";
+  const tag = s.kind === "num" ? "input" : "textarea";   // anything wordy grows with its text
   const ph = s.kind === "num" ? `${s.mask}` : s.hint;
   return `<div class="pf ${empty ? "is-empty" : ""}" data-field="${id}">${lab}
     <${tag} id="f-${id}" class="pf-in ${s.kind === "num" ? "pf-num" : ""}" data-id="${id}" ${tag === "textarea" ? `rows="1"` : ""} placeholder="${esc(ph)}" ${tag === "input" ? `value="${esc(v ?? "")}"` : ""}>${tag === "textarea" ? esc(v ?? "") : ""}${tag === "textarea" ? "</textarea>" : ""}</div>`;
@@ -1127,7 +1127,12 @@ function renderDeckOnly() {
 function wireForm(p) {
   p.querySelectorAll(".pf-in").forEach(inp => {
     const id = inp.dataset.id, s = S.slots[id];
-    if (inp.tagName === "TEXTAREA") { const fitH = () => { inp.style.height = "auto"; inp.style.height = inp.scrollHeight + "px"; }; fitH(); inp.addEventListener("input", fitH); }
+    if (inp.tagName === "TEXTAREA") {
+      // one line to start, grows with the text, stops at about five lines and scrolls from there
+      const MAX = 128;
+      const fitH = () => { inp.style.height = "auto"; const h = inp.scrollHeight + 2; inp.style.height = Math.min(h, MAX) + "px"; inp.style.overflowY = h > MAX ? "auto" : "hidden"; };
+      requestAnimationFrame(fitH); inp.addEventListener("input", fitH);
+    }
     inp.addEventListener("focus", () => {
       openId = id; const i = slideOf(id);
       if (i !== cur) cur = i;
