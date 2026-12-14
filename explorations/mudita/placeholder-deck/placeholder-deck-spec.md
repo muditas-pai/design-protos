@@ -124,7 +124,7 @@ user alone knows becomes a spot. Example: a November board update for Granola.
   including Granola's greens. On dark slides the edge brightens and the text goes light so it still reads.
 - It belongs to the editor, not the slide: it never exports and never appears in present mode.
 - Hover → solid edge. Filled → the text takes the theme's own styling, with a brief green settle.
-- **Show highlights** toggle (panel footer) previews the deck as an audience would see it.
+- To see the deck as the audience will, use Present: highlights never show there.
 
 ## 4 · Editor (live chrome)
 
