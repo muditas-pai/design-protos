@@ -47,8 +47,9 @@ HOME ── send ──► CHAT
 - The **three quick questions become one docked card**, using the same docking, width and look as `QuickQuestionsCard`:
   - a title written for this deck (*"What happened at Granola in November?"*)
   - chips naming what the deck needs (*Key metrics · Wins and launches · What slipped · December priorities*)
-  - **first, a tall paste box** (four lines, grows to fit) so it's clear a whole block of text is welcome. The placeholder shows
-    a sample in bullets (*"- paid workspaces up about 20%"*). `Enter` is a new line; `⌘ Enter` sends.
+  - **first, a tall paste box** (five lines, grows to fit) so it's clear a whole block of text is welcome. No separate chips for
+    what the deck needs: the placeholder says it (*"Paste your key metrics, wins and launches, what slipped and December
+    priorities. Rough notes are fine."*), then a sample in bullets (*"- paid workspaces up about 20%"*). `Enter` is a new line; `⌘ Enter` sends.
   - then two option groups, like the live card's answer rows (icon box, label, hint; hairline between). **Both take more than one.**
     - **Attach files** opens a multi-select picker. Once anything is picked, the row becomes a header, **Files** with a count and
       **+ Add more**, over a list of one line per file: file-type icon · name · a progress bar while uploading, then
