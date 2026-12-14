@@ -75,20 +75,24 @@ HOME ── send ──► CHAT
 
 ## 3 · The highlight
 
-- One fixed highlighter on **every theme**: amber tint + 2px dashed edge. It belongs to the editor, not the slide,
-  so it never exports and never appears in present mode.
+- **Blue, our selected-state colour** (`#0D99FF`): a light blue tint + 2px dashed blue edge. It stays clear of any deck theme,
+  including Granola's greens. On dark slides the edge brightens and the text goes light so it still reads.
+- It belongs to the editor, not the slide: it never exports and never appears in present mode.
 - Hover → solid edge. Filled → the text takes the theme's own styling, with a brief green settle.
 - **Show highlights** toggle (panel footer) previews the deck as an audience would see it.
 
 ## 4 · Editor (live chrome)
 
-- **To fill** sits in the top bar next to Review, Verify and Coverage: an amber chip with a count, which turns green at *All filled*.
+- **To fill** sits in the top bar next to Review, Verify and Coverage: a blue-tinted chip with a count, which turns green at *All filled*.
   It toggles the panel, and the panel is **open on first load** so no coach mark is needed.
 - **Panel:** a segmented progress bar (one segment per spot, so progress reads as a picture), **Paste notes**, **Connect a source**,
   then spots grouped by slide. Click a row → go to that slide and open the spot.
-- **Thumbnails:** an amber square under the slide number while it has spots, and a green check when it's done. Nothing on the thumbnail itself.
-- **Popover:** label, hint, field matched to the kind. `Enter` = **Fill and next**, which moves across slides in deck order. `Esc` closes.
-  **Remove** is always there.
+- **Thumbnails:** a blue dot under the slide number while it has spots, and a green check when it's done. Nothing on the thumbnail itself.
+- **Type straight into the spot. No popover, no modal.** Click a spot (or its panel row) and it becomes the field: the
+  hint shows as greyed text until you type. `Enter` commits and jumps to the next spot, even on another slide. `Esc` cancels. Clicking away commits.
+  A small dark tag above the spot shows the label, the hint, `Enter next` and **Remove**.
+  - **Chart:** each bar gets a number field on top. Bars grow as you type; `Enter` moves to the next month, and the last `Enter` commits.
+  - **Image:** clicking opens the file picker directly.
 - **Paste notes / Connect a source:** spots fill a beat apart, and the canvas follows each one to its slide so the user sees where it landed.
   The toast then says how many still need them, with **Next spot**.
 - **Remove:** the element leaves and the layout reflows (4 metric tiles → 3). **Undo** sits in the toast, and the panel row stays, struck through, with a restore icon.
