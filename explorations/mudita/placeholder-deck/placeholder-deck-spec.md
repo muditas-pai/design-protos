@@ -87,6 +87,9 @@ user alone knows becomes a spot. Example: a November board update for Granola.
  Board ask    ·                                       the ask
 ```
 
+- **The deck type sets the structure, not the search.** A board update gets the same slides with or without web results;
+  the web only fills spots inside them. It may add a slide only for something material the structure has no place for
+  (a lawsuit, an acquisition, a leadership change), and never drops one because it found nothing.
 - **Board structure:** numbers first (brief, ARR), then what changed (shipped, market), then cash, risks, priorities and the
   ask. Public facts cluster in the middle, so the deck reads as well researched even before the user adds anything.
 - **Web facts aren't highlighted.** They aren't missing, so they don't count toward "to fill" and aren't in the panel.
