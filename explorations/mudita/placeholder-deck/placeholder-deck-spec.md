@@ -1,61 +1,63 @@
 # Placeholder decks: when the prompt has nothing behind it
 
-Proto: `placeholder-deck.html` · Started 14 Dec 2026
+Proto: `placeholder-deck.html` · Started 14 Dec 2026 · Built on the live app as of 14 Dec 2026 · Code mapping: `grounding.md`
 
 ## The problem
 
 Some prompts depend on facts only the user has: *"Monthly progress update for Granola"*, *"My self-review for H2"*.
-We ask for notes, files or a connector. Many people skip that. Today the skip still produces a deck, and we fill the gaps
-with invented numbers and generic claims. It looks finished, but it's wrong, and the user has to hunt for what to replace.
+Today, when the user skips, the deck is filled with **estimates written as plain figures**. Two places in the live
+flow do this:
 
-**Principle: design everything, write what we know, and highlight what we don't. Never invent a fact.**
+- The quick questions offer made-up answers as one-click options (*"$2.5M ARR (+12% MoM)"*).
+- After the skips, the brief runs *"Estimating missing data"*.
+
+The deck looks finished, but its numbers are invented, and nothing on the slide says which ones.
+
+**Principle: design everything, write what we know, highlight what we don't. Never invent a fact. Fewest clicks to a deck.**
+
+## Clicks from prompt to deck, when the user has no details
+
+```
+live today   ██████  6+  send · keep original · audience · skip ×3 · …
+this design  ██      2   send · skip
+```
+
+The live count stops where the 14 Dec walk stopped, at "Estimating missing data".
 
 ## The flow
 
 ```
-PROMPT
-  │
-  ▼
-ASK ── paste / attach / connect ──────┐
-  │                                   │
-  └─ "Build it with placeholders" ────┤
-                                      ▼
-PLAN    "We'll write" · "You'll add" · spots per slide
-  │
-  ▼
-BUILD
-  │
-  ▼
-EDITOR
-  ├─ click a spot ........ fill it, Enter moves to the next
-  ├─ Paste notes ......... fills many spots at once
-  ├─ Connect a source .... fills metrics and charts
-  ├─ Remove from slide ... the layout closes the gap
-  └─ Present / Share ..... guard if any spot is empty
+HOME ── send ──► CHAT
+                   brief: "Your audience will want to know"
+                   ONE docked card: paste · attach · connect
+                     ├─ Continue → build from notes, gaps marked ──┐
+                     └─ Skip     → build with every gap marked  ───┤
+                                                                   ▼
+                 EDITOR  one slide at a time, To fill panel open
+                   ├─ click a spot ......... Enter fills it, moves on
+                   ├─ Paste notes .......... fills many at once
+                   ├─ Connect a source ..... fills metrics, charts
+                   ├─ Remove ............... the layout closes the gap
+                   └─ Share / Present / Export → guard if spots are empty
 ```
 
-Partial details follow the same path. Whatever the notes cover gets written, and the rest is highlighted.
+## 1 · Chat: one ask, one Skip
 
-## 1 · Ask
+- The live chat's brief stays (*"Your audience will want to know … The deck answers each one."*).
+- The **three quick questions become one docked card**, using the same docking, width and look as `QuickQuestionsCard`:
+  - a title written for this deck (*"What happened at Granola in November?"*)
+  - chips naming what the deck needs (*Key metrics · Wins and launches · What slipped · December priorities*)
+  - a free-text field (*"Paste notes, numbers or a doc link. Rough is fine."*)
+  - **Attach** and **Connect apps**, with connectors suggested for this kind of deck
+  - **Skip** and **Continue**
+- **No invented answer options.** Option rows that are figures (*"$12M ARR"*) are how made-up numbers get into a deck.
+- **Skip builds straight away**: no plan step, no confirmation. The answer collapses to *"Q: … A: Skipped"* (live pattern),
+  and one line says what happens next: *"We'll design the whole deck and highlight every spot that needs your numbers, so nothing is made up."*
+- Skipping sets this deck's missing-data mode to **placeholder**. The user doesn't have to find Options → Missing data.
+- Out of scope but on the path: for a prompt that depends on the user's facts, the *Suggested prompt* card and the audience
+  question each add a click. Worth dropping both for these prompts.
 
-- Name what this deck needs, specific to its type (*Key metrics · Wins and launches · What slipped · December priorities*).
-  A generic "add more context" doesn't tell anyone what to go and find.
-- Three inputs on one card: a paste area, **Attach files** and **Connect an app**, with connectors suggested for the deck type.
-- **The skip is a real choice, not a grey link:** a full-width row, *"No details yet? Build it with placeholders"*,
-  with one line on what happens next. Skipping is a normal path, not a failure.
-- After choosing, the card collapses into the user's answer, as `QuickQuestionsCard` does today.
-
-## 2 · Plan
-
-Before building, a two-column split:
-
-| We'll write | You'll add |
-|---|---|
-| The company's look, the structure, labels that fit the domain, chart and layout choices | Numbers, wins, names, owners, screenshots |
-
-Below it, the outline with **one highlighter dot per spot**, so the user can see where the work sits before any slide exists.
-
-## 3 · What counts as a spot
+## 2 · What counts as a spot
 
 | Kind | Shown on the slide as | Filled by |
 |---|---|---|
@@ -65,44 +67,40 @@ Below it, the outline with **one highlighter dot per spot**, so the user can see
 | Chart data | **hatched sample shape** + tag *"Sample shape. Add your numbers"* | month grid, connector |
 | Image | dashed area with the hint | upload |
 
-Rules:
-- **Masks, not example values.** `00K` shows the format and can't be mistaken for data. `48K` would get presented.
+- **Masks, not example values.** `00K` holds the layout and can't be mistaken for data. `48K` would get presented.
 - **Labels are real content.** "Weekly active users" and "Meetings captured" are chosen for a meeting-notes product. That tailoring
-  is what makes it a template *for Granola* and not a generic one.
-- Public facts we can verify (the company name, what it does, its colours) are written. Anything internal is a spot.
+  makes it a template *for Granola*, not a generic one.
+- Public facts we're sure of (name, what the company does, its look) are written. Anything internal is a spot.
 
-## 4 · The highlight
+## 3 · The highlight
 
-- One fixed highlighter: amber tint + 2px dashed edge, the same on **every theme**. It belongs to the editor, not to the slide,
+- One fixed highlighter on **every theme**: amber tint + 2px dashed edge. It belongs to the editor, not the slide,
   so it never exports and never appears in present mode.
-- Hover → solid edge. Filled → the text takes the theme's own styling, with a brief green settle so you see it land.
+- Hover → solid edge. Filled → the text takes the theme's own styling, with a brief green settle.
 - **Show highlights** toggle (panel footer) previews the deck as an audience would see it.
 
-## 5 · Editor: filling in
+## 4 · Editor (live chrome)
 
-- **First open:** a single coach mark: *"Highlighted means yours"*, plus *Start with the first spot*. Shown once.
-- **To fill in panel** (right): a segmented progress bar (**one segment per spot**, so progress shows as a picture, not a number),
-  then spots grouped by slide. Click a row → scroll to the slide and open its popover.
-- **Popover:** label, hint, field matched to the kind. `Enter` = **Fill and next** (moves through spots in deck order),
-  `Esc` closes. *Remove from slide* is always there.
-- **Thumbnails** carry *"3 to fill"* tags, which turn to a check when the slide is done. A top-bar chip *"8 to fill"* jumps to the next spot.
-- **Paste notes:** one box → we place each fact in its spot, staggered so the user sees where things land, then
-  *"We filled 11 spots from your notes. 8 still need you."* plus **Next spot**.
-- **Connect a source:** suggested app + file → fills what it can answer (metrics, charts). Every change is visible in the panel.
-- **Remove from slide:** the element leaves and **the layout reflows** (4 KPIs → 3 columns). Undo in the toast; the panel row
-  shows struck through with a restore icon.
+- **To fill** sits in the top bar next to Review, Verify and Coverage: an amber chip with a count, which turns green at *All filled*.
+  It toggles the panel, and the panel is **open on first load** so no coach mark is needed.
+- **Panel:** a segmented progress bar (one segment per spot, so progress reads as a picture), **Paste notes**, **Connect a source**,
+  then spots grouped by slide. Click a row → go to that slide and open the spot.
+- **Thumbnails:** an amber square under the slide number while it has spots, and a green check when it's done. Nothing on the thumbnail itself.
+- **Popover:** label, hint, field matched to the kind. `Enter` = **Fill and next**, which moves across slides in deck order. `Esc` closes.
+  **Remove** is always there.
+- **Paste notes / Connect a source:** spots fill a beat apart, and the canvas follows each one to its slide so the user sees where it landed.
+  The toast then says how many still need them, with **Next spot**.
+- **Remove:** the element leaves and the layout reflows (4 metric tiles → 3). **Undo** sits in the toast, and the panel row stays, struck through, with a restore icon.
 
-## 6 · Present and share guard
+## 5 · Guard on Share, Present and Export
 
-If anything is empty: *"5 spots are still empty"*. **Fill them in** (primary) or **Present anyway**, which hides empty
-spots and closes the gaps they leave. Nothing is deleted. The same guard applies to Share and Export.
+If any spot is empty: *"5 spots are still empty"*, with **Fill them in** (primary) or **Present / Share / Export anyway**.
+Going ahead anyway hides the empty spots and closes the gaps they leave. Nothing is deleted.
 
 ## Open questions
 
-1. **Which prompts trigger this?** We need a "facts-dependent" signal from the planner (self-review, status update, QBR, board update,
-   sales report) so we don't highlight half of an evergreen topic like *"Intro to photosynthesis"*.
-2. **Export with empty spots:** PPTX keeps the masks as normal text (user edits in PowerPoint), or blocks with the guard?
-3. **Spot data model:** spots need to survive regenerate and remix, so they belong on the slide node (`slot: {kind, label, hint}`),
-   not in a separate list.
-4. **Coming back later:** a dashboard card for decks with open spots (*"Granola update · 8 to fill"*) is a natural return
-   trigger, and it links to the retention work.
+1. **Which prompts get the one-card ask?** The brief stage already knows which questions are about the user's own facts;
+   those are the trigger. An evergreen topic (*"Intro to photosynthesis"*) keeps today's flow.
+2. **PPTX with empty spots:** export the masks as plain text for editing in PowerPoint, or always hide them?
+3. **Spots need to survive** regenerate, remix and Edit with AI, so they belong on the slide node, not in a side list.
+4. **Coming back later:** a dashboard card for decks with spots left (*"Granola update · 8 to fill"*) is a natural return trigger.
