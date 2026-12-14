@@ -132,7 +132,7 @@ user alone knows becomes a spot. Example: a November board update for Granola.
   It toggles the panel, and the panel is **open on first load** so no coach mark is needed.
 - **Panel: a form of your details.** "Your details" with how many are left, **Paste notes**, **Connect a source**, then one
   field per spot, grouped by slide: text box, number field (the mask as placeholder), one small field per chart month, or an
-  image upload. Empty fields carry the blue spot tint. Typing updates the slide as you go, and focusing a field shows its
+  image upload. Fields are plain inputs, no blue; the blue stays on the slide. Typing updates the slide as you go, and focusing a field shows its
   slide with the spot selected; editing on the slide fills the field too. Web facts aren't in the form; they aren't missing.
 - **Refresh deck** (bottom of the panel) reworks the story around the new details. It turns blue once anything has changed.
   Because it can change the narrative, it never does so silently:
