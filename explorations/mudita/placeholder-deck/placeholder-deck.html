@@ -140,13 +140,22 @@
     .qi-x { width: 28px; height: 28px; flex: none; border: 0; border-radius: 6px; background: none; color: #a3a3a3; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
     .qi-x:hover { background: #f3f3f3; color: var(--ink); }
     .qhead-apps { flex-wrap: wrap; row-gap: 8px; }
-    .app-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 5px; border: 0; border-radius: 8px; background: #fff; cursor: pointer;
-      box-shadow: inset 0 0 0 1px #e3e3e3; font-size: 13px; color: var(--ink); transition: background .12s, box-shadow .12s; }
-    .app-chip:hover { background: #f7f7f7; box-shadow: inset 0 0 0 1px #d0d0d0; }
-    .app-chip:active { transform: scale(.97); }
+    .logo-stack { display: inline-flex; margin-right: 4px; }
+    .logo-stack .app-logo { box-shadow: 0 0 0 2px #fff; }
+    .logo-stack .app-logo + .app-logo { margin-left: -5px; }
+    .app-menu { position: fixed; z-index: 70; width: 260px; padding: 6px; border-radius: 12px; background: #fff;
+      box-shadow: 0 0 0 1px rgba(11,15,20,.07), 0 12px 32px -8px rgba(11,15,20,.22); animation: popIn .14s var(--ease-out) both; transform-origin: top right; }
+    .am-cap { padding: 6px 8px 4px; font-size: 12px; color: var(--ink-3); }
+    .am-row { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 8px; border: 0; border-radius: 8px; background: none; cursor: pointer; font-size: 14px; color: var(--ink); text-align: left; }
+    .am-row:hover:not([disabled]) { background: #f4f4f4; }
+    .am-row[disabled] { cursor: default; }
+    .am-go { font-size: 13px; color: var(--blue); opacity: 0; transition: opacity .12s; }
+    .am-row:hover .am-go { opacity: 1; }
+    .am-state { font-size: 12.5px; color: var(--ink-3); display: inline-flex; align-items: center; gap: 4px; }
+    .am-state.ok { color: var(--done); }
+    .am-sep { height: 1px; background: #eee; margin: 4px 2px; }
+    .am-ico { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-2); font-size: 16px; }
     .app-logo { display: inline-flex; flex: none; align-items: center; justify-content: center; }
-    .app-chip .app-dot { width: 20px; height: 20px; font-size: 10px; border-radius: 5px; box-shadow: none; }
-    .app-more { padding: 0 10px; color: var(--ink-2); }
     .qrow.is-busy, .qrow.is-filled { cursor: default; }
     .qrow.is-busy:hover, .qrow.is-filled:hover { background: none; }
     .qrow.is-busy:active, .qrow.is-filled:active { transform: none; }
@@ -742,17 +751,18 @@ function renderAskRows() {
       <button class="qi-x" title="Remove" onclick="ask.files.splice(${i},1); renderAskRows(); syncAskBtn();"><i class="ph ph-x"></i></button>
     </div>`; }).join("");
   const left = a.apps.filter(p => !apps.some(x => x.name === p[2]));
-  const chips = left.map(p => `<button class="app-chip" onclick="event.stopPropagation(); askConnect('${p[2]}')">${appLogo(p[2], 20)}${p[2]}</button>`).join("")
-    + `<button class="app-chip app-more" onclick="event.stopPropagation(); toast('The full connector list opens here')"><i class="ph ph-dots-three"></i>More</button>`;
-  const appHead = `
-    <div class="qrow qhead ${apps.length ? "" : "qhead-top"}">
+  const appHead = apps.length ? `
+    <div class="qrow qhead">
       <span class="qbox"><i class="ph ph-plugs-connected"></i></span>
-      ${apps.length
-        ? `<span class="min-w-0" style="margin-right:auto;"><span class="block qlab">Apps <span class="qcount">${apps.length}</span></span></span>
-           <span class="flex items-center gap-1.5">${chips}</span>`
-        : `<span class="flex-1 min-w-0"><span class="block qlab">Connect apps</span><span class="block qsub">We pull the numbers straight from the source</span>
-           <span class="flex items-center gap-1.5 flex-wrap" style="margin-top:10px;">${chips}</span></span>`}
-    </div>`;
+      <span class="flex-1 min-w-0"><span class="block qlab">Apps <span class="qcount">${apps.length}</span></span></span>
+      <button class="b b-ghost b-sm" onclick="event.stopPropagation(); appMenu(this)"><i class="ph ph-plus"></i>Add more</button>
+    </div>` : `
+    <button class="qrow" onclick="event.stopPropagation(); appMenu(this)">
+      <span class="qbox"><i class="ph ph-plugs-connected"></i></span>
+      <span class="flex-1 min-w-0"><span class="block qlab">Connect apps</span><span class="block qsub">We pull the numbers straight from the source</span></span>
+      <span class="logo-stack">${a.apps.map(p => appLogo(p[2], 20)).join("")}</span>
+      <i class="ph ph-caret-right qchev"></i>
+    </button>`;
   const appItems = apps.map((x, i) => { const p = a.apps.find(q => q[2] === x.name); return `
     <div class="qitem">
       <span class="qi-ico" style="position:relative;">${appLogo(x.name, 24)}${x.busy ? "" : `<span class="ok-badge"><i class="ph-bold ph-check"></i></span>`}</span>
@@ -766,15 +776,44 @@ function renderAskRows() {
     `<div class="qgroup">${fileHead}${files.length ? `<div class="qitems">${fileItems}</div>` : ""}</div>
      <div class="qgroup">${appHead}${apps.length ? `<div class="qitems">${appItems}</div>` : ""}</div>`;
 }
+/* the app menu: a small dropdown off the row, like the live app's menus. It stays open so several apps connect in a row. */
+let menuEl = null;
+function closeAppMenu() { if (menuEl) menuEl.remove(); menuEl = null; }
+function appMenu(anchor) {
+  if (menuEl) return closeAppMenu();
+  const r = anchor.getBoundingClientRect();
+  menuEl = document.createElement("div");
+  menuEl.className = "app-menu";
+  const draw = () => {
+    menuEl.innerHTML = `<div class="am-cap">Suggested for this deck</div>` + S.ask.apps.map(p => {
+      const x = ask.apps.find(y => y.name === p[2]);
+      return `<button class="am-row" ${x ? "disabled" : ""} data-app="${p[2]}">${appLogo(p[2], 22)}<span class="flex-1">${p[2]}</span>${
+        x ? (x.busy ? `<span class="am-state">Connecting…</span>` : `<span class="am-state ok"><i class="ph-bold ph-check"></i>Connected</span>`) : `<span class="am-go">Connect</span>`}</button>`;
+    }).join("") + `<div class="am-sep"></div><button class="am-row" data-more="1"><span class="am-ico"><i class="ph ph-magnifying-glass"></i></span><span class="flex-1">Search all apps</span></button>`;
+  };
+  draw();
+  menuEl.addEventListener("click", e => {
+    e.stopPropagation();
+    const b = e.target.closest(".am-row"); if (!b || b.disabled) return;
+    if (b.dataset.more) { closeAppMenu(); toast("The full connector list opens here"); return; }
+    askConnect(b.dataset.app, draw);
+    draw();
+  });
+  document.body.appendChild(menuEl);
+  const below = r.bottom + 6 + menuEl.offsetHeight < innerHeight;
+  menuEl.style.left = Math.min(r.right - menuEl.offsetWidth, innerWidth - menuEl.offsetWidth - 12) + "px";
+  menuEl.style.top = (below ? r.bottom + 6 : r.top - menuEl.offsetHeight - 6) + "px";
+}
+document.addEventListener("click", () => closeAppMenu());
 function askAttach() {
   const pool = ASK_FILES[scen], n = ask.files.length ? 1 : 2;           // first pick: two files at once
   const add = pool.slice(ask.files.length, ask.files.length + n).map(([name, type, meta]) => ({ name, type, meta, busy: true }));
   ask.files.push(...add); renderAskRows(); syncAskBtn();
   add.forEach((f, i) => later(() => { f.busy = false; renderAskRows(); syncAskBtn(); }, 900 + i * 500));
 }
-function askConnect(name) {
+function askConnect(name, after) {
   const x = { name, busy: true }; ask.apps.push(x); renderAskRows(); syncAskBtn();
-  later(() => { x.busy = false; renderAskRows(); syncAskBtn(); }, 1300);
+  later(() => { x.busy = false; renderAskRows(); syncAskBtn(); if (menuEl && after) after(); }, 1300);
 }
 function askHas() { const t = document.getElementById("askText"); return !!(t && t.value.trim()) || askDone(); }
 function syncAskBtn() {

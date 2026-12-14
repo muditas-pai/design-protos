@@ -53,9 +53,10 @@ HOME ── send ──► CHAT
     - **Attach files** opens a multi-select picker. Once anything is picked, the row becomes a header, **Files** with a count and
       **+ Add more**, over a list of one line per file: file-type icon · name · a progress bar while uploading, then
       ✓ type · size · pages · ✕ to remove.
-    - **Connect apps** shows this deck's suggested apps as one-click chips (Notion, Google Sheets, Linear, then **More** for the full list),
-      so connecting takes one click, not two. Each connected app leaves the chips and joins a list under an **Apps** header with a count:
-      app icon with a green check · name · *Using "Growth metrics 2026"* · **Change** · ✕. While connecting it reads *"Connecting to Notion…"*.
+    - **Connect apps** is a row like Attach: label, hint, the suggested apps' logos overlapped on the right, chevron. Clicking
+      opens a small menu ("Suggested for this deck": Notion, Google Sheets, Linear, then **Search all apps**). The menu stays open,
+      so several apps connect in a row; each shows *Connecting…* then *✓ Connected*. Connected apps list under an **Apps** header
+      with a count and **+ Add more** (same menu): app logo with a green check · name · *Using "Growth metrics 2026"* · **Change** · ✕.
     - Lists are single lines so the card stays short with several items in it.
 
   - **one button in the footer: Skip until anything is added (text, a file or an app), then Continue.** It's disabled while an upload or connection is still working.
