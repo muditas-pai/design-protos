@@ -120,6 +120,32 @@
     .qrow:hover .qchev { color: var(--ink-2); transform: translateX(2px); }
     .qrow-field { cursor: text; margin-bottom: 6px; align-items: flex-start; padding: 12px; background: #fafafa; box-shadow: inset 0 0 0 1px #e3e3e3; }
     .qrow-field + div .qrow:first-child::before, .qrow-field + .qrow::before { display: none; }
+    .qgroup + .qgroup { position: relative; }
+    .qgroup + .qgroup::before { content: ""; position: absolute; left: 12px; right: 12px; top: 0; border-top: 1px solid #ececec; z-index: 1; }
+    .qgroup:has(> .qrow:hover) + .qgroup::before, .qgroup + .qgroup:has(> .qrow:hover)::before { border-color: transparent; }
+    .qhead { cursor: default; }
+    .qhead:hover { background: none; }
+    .qhead:active { transform: none; }
+    .qcount { display: inline-flex; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 4px; border-radius: 10px; background: #f0f0f0; color: var(--ink-2);
+      font-size: 12px; font-weight: 500; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; vertical-align: 1px; }
+    .qitems { padding: 0 12px 10px 54px; display: flex; flex-direction: column; gap: 2px; margin-top: -4px; }
+    .qitem { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 4px 4px 7px; border-radius: 8px; box-shadow: inset 0 0 0 1px #ededed; animation: fadeIn .25s var(--ease-out) both; }
+    .qitem + .qitem { margin-top: 2px; }
+    .qi-ico { width: 24px; height: 24px; flex: none; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
+    .qi-name { font-size: 14px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+    .qi-meta { flex: 1 1 0; min-width: 0; font-size: 12.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; gap: 4px; }
+    .qbar.qbar-in { flex: 1 1 0; width: auto; max-width: 160px; margin: 0 8px 0 0; }
+    .qhead-top { align-items: flex-start; }
+    .qhead-top .qbox { margin-top: 2px; }
+    .qi-x { width: 28px; height: 28px; flex: none; border: 0; border-radius: 6px; background: none; color: #a3a3a3; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .qi-x:hover { background: #f3f3f3; color: var(--ink); }
+    .qhead-apps { flex-wrap: wrap; row-gap: 8px; }
+    .app-chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 5px; border: 0; border-radius: 8px; background: #fff; cursor: pointer;
+      box-shadow: inset 0 0 0 1px #e3e3e3; font-size: 13px; color: var(--ink); transition: background .12s, box-shadow .12s; }
+    .app-chip:hover { background: #f7f7f7; box-shadow: inset 0 0 0 1px #d0d0d0; }
+    .app-chip:active { transform: scale(.97); }
+    .app-chip .app-dot { width: 20px; height: 20px; font-size: 10px; border-radius: 5px; box-shadow: none; }
+    .app-more { padding: 0 10px; color: var(--ink-2); }
     .qrow.is-busy, .qrow.is-filled { cursor: default; }
     .qrow.is-busy:hover, .qrow.is-filled:hover { background: none; }
     .qrow.is-busy:active, .qrow.is-filled:active { transform: none; }
@@ -634,7 +660,7 @@ function goChat() {
         <div style="margin-top:4px;">The deck answers each one.</div>
       </div>
     </div>`;
-  ask = { file: null, app: null };
+  ask = { files: [], apps: [] };
   document.getElementById("dock").innerHTML = `
     <div class="qcard" id="qcard">
       <div style="font-size:17px; font-weight:600;">${B.q}</div>
@@ -660,75 +686,101 @@ function goChat() {
 }
 
 /* ---------- the ask's option rows, with their working and filled states ---------- */
-let ask = { file: null, app: null };
+let ask = { files: [], apps: [] };
 const ASK_PH = {
   granola: "Paste notes, numbers or a whole doc. Rough is fine.&#10;&#10;- paid workspaces up about 20%&#10;- Android moved to January …",
   review: "Paste your goals, a brag doc or notes from the half. Rough is fine.&#10;&#10;- shipped the editor redesign in October&#10;- time to first slide down a third …",
 };
-const ASK_FILE = {
-  granola: { name: "Granola November metrics.xlsx", meta: "Spreadsheet · 3 sheets · 48 KB", ico: "ph-file-xls", tint: "#E7F5EC", ink: "#1F8A4C" },
-  review:  { name: "H2 brag doc.pdf", meta: "PDF · 4 pages · 210 KB", ico: "ph-file-pdf", tint: "#FDECEC", ink: "#C2382F" },
+const FT = { xls: ["ph-file-xls", "#E7F5EC", "#1F8A4C"], pdf: ["ph-file-pdf", "#FDECEC", "#C2382F"], doc: ["ph-file-doc", "#E8F0FE", "#2B63D9"], ppt: ["ph-file-ppt", "#FFF0E6", "#D4570E"] };
+// what the file picker returns: the first pick is a multi-select of two, "Add more" brings the next
+const ASK_FILES = {
+  granola: [["Granola November metrics.xlsx", "xls", "Spreadsheet · 3 sheets · 48 KB"], ["October board update.pptx", "ppt", "Deck · 14 slides · 3.2 MB"], ["Launch notes.docx", "doc", "Doc · 6 pages · 120 KB"]],
+  review:  [["H2 brag doc.pdf", "pdf", "PDF · 4 pages · 210 KB"], ["Peer feedback.docx", "doc", "Doc · 3 pages · 64 KB"], ["2026 goals.xlsx", "xls", "Spreadsheet · 1 sheet · 22 KB"]],
 };
+// what each app is pointed at once connected
+const ASK_USE = {
+  granola: { "Notion": "Product updates, November", "Google Sheets": "Growth metrics 2026", "Linear": "November cycle" },
+  review:  { "Jira": "Design board, H2", "Notion": "1:1 notes", "Google Docs": "H2 goals" },
+};
+const askBusy = () => ask.files.some(f => f.busy) || ask.apps.some(x => x.busy);
+const askDone = () => ask.files.some(f => !f.busy) || ask.apps.some(x => !x.busy);
 function renderAskRows() {
-  const a = S.ask, src = S.fromSource, app = a.apps.find(p => p[2] === src.app) || a.apps[0], f = ASK_FILE[scen];
-  let fileRow, appRow;
-  if (ask.file === "loading") fileRow = `
-    <div class="qrow is-busy">
-      <span class="qbox"><span class="spin"></span></span>
-      <span class="flex-1 min-w-0"><span class="block qlab">Uploading ${f.name}</span><span class="qbar"><span></span></span></span>
-    </div>`;
-  else if (ask.file) fileRow = `
-    <div class="qrow is-filled">
-      <span class="qbox" style="background:${f.tint}; color:${f.ink};"><i class="ph-fill ${f.ico}"></i></span>
-      <span class="flex-1 min-w-0"><span class="block qlab">${f.name}</span><span class="block qsub"><i class="ph-bold ph-check" style="color:var(--done)"></i> Attached · ${f.meta}</span></span>
-      <button class="b b-ghost b-sm" onclick="askAttach()">Add another</button>
-      <button class="b b-ghost b-icon b-sm" title="Remove" onclick="ask.file=null; renderAskRows(); syncAskBtn();"><i class="ph ph-x"></i></button>
-    </div>`;
-  else fileRow = `
+  const a = S.ask, files = ask.files, apps = ask.apps, pool = ASK_FILES[scen];
+  const moreFiles = files.length < pool.length;
+  const fileHead = files.length ? `
+    <div class="qrow qhead">
+      <span class="qbox"><i class="ph ph-paperclip"></i></span>
+      <span class="flex-1 min-w-0"><span class="block qlab">Files <span class="qcount">${files.length}</span></span></span>
+      ${moreFiles ? `<button class="b b-ghost b-sm" onclick="askAttach()"><i class="ph ph-plus"></i>Add more</button>` : ""}
+    </div>` : `
     <button class="qrow" onclick="askAttach()">
       <span class="qbox"><i class="ph ph-paperclip"></i></span>
-      <span class="flex-1 min-w-0"><span class="block qlab">Attach files</span><span class="block qsub">A report, a doc or last month's deck</span></span>
+      <span class="flex-1 min-w-0"><span class="block qlab">Attach files</span><span class="block qsub">Reports, docs or last month's deck. Pick as many as you like.</span></span>
       <i class="ph ph-caret-right qchev"></i>
     </button>`;
-  if (ask.app === "loading") appRow = `
-    <div class="qrow is-busy">
-      <span class="qbox"><span class="spin"></span></span>
-      <span class="flex-1 min-w-0"><span class="block qlab">Connecting to ${src.app}</span><span class="block qsub">Sign in opens in a new tab</span></span>
-    </div>`;
-  else if (ask.app) appRow = `
-    <div class="qrow is-filled">
-      <span class="qbox" style="position:relative; background:none;"><span class="app-dot" style="width:26px; height:26px; font-size:12px; border-radius:6px; box-shadow:none; background:${app[1]}">${app[0]}</span><span class="ok-badge"><i class="ph-bold ph-check"></i></span></span>
-      <span class="flex-1 min-w-0"><span class="block qlab">${src.app} connected</span><span class="block qsub">Using “${src.file}”</span></span>
-      <button class="b b-ghost b-sm" onclick="toast('File picker in ${src.app} opens here')">Change</button>
-      <button class="b b-ghost b-icon b-sm" title="Disconnect" onclick="ask.app=null; renderAskRows(); syncAskBtn();"><i class="ph ph-x"></i></button>
-    </div>`;
-  else appRow = `
-    <button class="qrow" onclick="askConnect()">
+  const fileItems = files.map((f, i) => { const t = FT[f.type]; return `
+    <div class="qitem">
+      <span class="qi-ico" style="background:${t[1]}; color:${t[2]};"><i class="ph-fill ${t[0]}"></i></span>
+      <span class="qi-name">${f.name}</span>${f.busy
+        ? `<span class="qbar qbar-in"><span></span></span>`
+        : `<span class="qi-meta"><i class="ph-bold ph-check" style="color:var(--done)"></i>${f.meta}</span>`}
+      <button class="qi-x" title="Remove" onclick="ask.files.splice(${i},1); renderAskRows(); syncAskBtn();"><i class="ph ph-x"></i></button>
+    </div>`; }).join("");
+  const left = a.apps.filter(p => !apps.some(x => x.name === p[2]));
+  const chips = left.map(p => `<button class="app-chip" onclick="event.stopPropagation(); askConnect('${p[2]}')"><span class="app-dot" style="background:${p[1]}">${p[0]}</span>${p[2]}</button>`).join("")
+    + `<button class="app-chip app-more" onclick="event.stopPropagation(); toast('The full connector list opens here')"><i class="ph ph-dots-three"></i>More</button>`;
+  const appHead = `
+    <div class="qrow qhead ${apps.length ? "" : "qhead-top"}">
       <span class="qbox"><i class="ph ph-plugs-connected"></i></span>
-      <span class="flex-1 min-w-0"><span class="block qlab">Connect an app</span><span class="block qsub">${a.apps.map(p => p[2]).join(", ")} or any other</span></span>
-      <span class="flex -space-x-1" style="margin-right:4px">${a.apps.map(p => `<span class="app-dot" style="background:${p[1]}">${p[0]}</span>`).join("")}</span>
-      <i class="ph ph-caret-right qchev"></i>
-    </button>`;
-  document.getElementById("askRows").innerHTML = fileRow + appRow;
+      ${apps.length
+        ? `<span class="min-w-0" style="margin-right:auto;"><span class="block qlab">Apps <span class="qcount">${apps.length}</span></span></span>
+           <span class="flex items-center gap-1.5">${chips}</span>`
+        : `<span class="flex-1 min-w-0"><span class="block qlab">Connect apps</span><span class="block qsub">We pull the numbers straight from the source</span>
+           <span class="flex items-center gap-1.5 flex-wrap" style="margin-top:10px;">${chips}</span></span>`}
+    </div>`;
+  const appItems = apps.map((x, i) => { const p = a.apps.find(q => q[2] === x.name); return `
+    <div class="qitem">
+      <span class="qi-ico" style="position:relative; background:${p[1]}; color:#fff; font-weight:700; font-size:11px;">${p[0]}${x.busy ? "" : `<span class="ok-badge"><i class="ph-bold ph-check"></i></span>`}</span>
+      ${x.busy
+        ? `<span class="qi-name" style="color:var(--ink-2)">Connecting to ${x.name}…</span><span class="qi-meta">Sign in opens in a new tab</span>`
+        : `<span class="qi-name">${x.name}</span><span class="qi-meta">Using “${ASK_USE[scen][x.name]}”</span>`}
+      ${x.busy ? "" : `<button class="b b-ghost b-sm" onclick="toast('Pick what to use from ${x.name}')">Change</button>`}
+      <button class="qi-x" title="Disconnect" onclick="ask.apps.splice(${i},1); renderAskRows(); syncAskBtn();"><i class="ph ph-x"></i></button>
+    </div>`; }).join("");
+  document.getElementById("askRows").innerHTML =
+    `<div class="qgroup">${fileHead}${files.length ? `<div class="qitems">${fileItems}</div>` : ""}</div>
+     <div class="qgroup">${appHead}${apps.length ? `<div class="qitems">${appItems}</div>` : ""}</div>`;
 }
-function askAttach() { ask.file = "loading"; renderAskRows(); syncAskBtn(); later(() => { ask.file = true; renderAskRows(); syncAskBtn(); }, 1100); }
-function askConnect() { ask.app = "loading"; renderAskRows(); syncAskBtn(); later(() => { ask.app = true; renderAskRows(); syncAskBtn(); }, 1400); }
-function askHas() { const t = document.getElementById("askText"); return !!(t && t.value.trim()) || ask.file === true || ask.app === true; }
+function askAttach() {
+  const pool = ASK_FILES[scen], n = ask.files.length ? 1 : 2;           // first pick: two files at once
+  const add = pool.slice(ask.files.length, ask.files.length + n).map(([name, type, meta]) => ({ name, type, meta, busy: true }));
+  ask.files.push(...add); renderAskRows(); syncAskBtn();
+  add.forEach((f, i) => later(() => { f.busy = false; renderAskRows(); syncAskBtn(); }, 900 + i * 500));
+}
+function askConnect(name) {
+  const x = { name, busy: true }; ask.apps.push(x); renderAskRows(); syncAskBtn();
+  later(() => { x.busy = false; renderAskRows(); syncAskBtn(); }, 1300);
+}
+function askHas() { const t = document.getElementById("askText"); return !!(t && t.value.trim()) || askDone(); }
 function syncAskBtn() {
-  const btn = document.getElementById("askBtn"), has = askHas(), busy = ask.file === "loading" || ask.app === "loading";
+  const btn = document.getElementById("askBtn"), has = askHas(), busy = askBusy();
   btn.className = "b " + (has ? "b-blue" : "b-grey") + (busy ? " dim" : "");
   btn.innerHTML = has ? `Continue<i class="ph ph-arrow-right"></i>` : "Skip";
   const t = document.getElementById("askText");
-  document.getElementById("askHint").innerHTML = t && t.value.trim() ? `<span class="kbd">⌘ Enter</span> to continue` : "";
+  document.getElementById("askHint").innerHTML = busy ? "Still adding. Continue waits for it."
+    : t && t.value.trim() ? `<span class="kbd">⌘ Enter</span> to continue` : "";
 }
 function answer() {
   const B = BRIEF[scen], t = document.getElementById("askText");
-  const text = !!(t && t.value.trim()), file = ask.file === true, app = ask.app === true;
+  if (askBusy()) return;
+  const files = ask.files.filter(f => !f.busy), apps = ask.apps.filter(x => !x.busy);
+  const text = !!(t && t.value.trim()), file = files.length > 0, app = apps.length > 0;
   const given = text || file || app;
   document.getElementById("dock").innerHTML = "";
-  if (text || file) S.fromNotes.forEach(id => vals[id] = S.slots[id].val);
-  if (app) S.fromSource.ids.forEach(id => vals[id] = S.slots[id].val);
-  const parts = [text && "Notes", file && ASK_FILE[scen].name, app && S.fromSource.app].filter(Boolean);
+  const viaSource = apps.some(x => x.name === S.fromSource.app);
+  if (text || file || apps.some(x => x.name !== S.fromSource.app)) S.fromNotes.forEach(id => vals[id] = S.slots[id].val);
+  if (viaSource) S.fromSource.ids.forEach(id => vals[id] = S.slots[id].val);
+  const parts = [text && "Notes", file && (files.length === 1 ? files[0].name : files.length + " files"), ...apps.map(x => x.name)].filter(Boolean);
   const col = document.getElementById("chatCol");
   const el = document.createElement("div");
   el.innerHTML = `
@@ -892,7 +944,7 @@ function renderAll(anim) {
       const ids = slotIdsOf(sl).filter(id => !gone.has(id));
       const o = ids.filter(id => !isDone(id)).length;
       return `<button class="thumb ${i === cur ? "cur" : ""}" onclick="goSlide(${i})">
-        <span class="tn">${i + 1}${ids.length ? (o ? `<span class="t-dot" title="${o} to fill"></span>` : `<i class="ph-bold ph-check t-ok"></i>`) : ""}</span>
+        <span class="tn">${i + 1}${o ? `<span class="t-dot" title="${o} to fill"></span>` : ""}</span>
         <div class="t-frame ${hl ? "" : "hl-off"}"><div class="slide-scale" style="pointer-events:none">${renderSlide(sl, i)}</div></div>
       </button>`;
     }).join("");

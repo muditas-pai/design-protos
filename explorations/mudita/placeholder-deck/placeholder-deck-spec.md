@@ -49,16 +49,17 @@ HOME ── send ──► CHAT
   - chips naming what the deck needs (*Key metrics · Wins and launches · What slipped · December priorities*)
   - **first, a tall paste box** (four lines, grows to fit) so it's clear a whole block of text is welcome. The placeholder shows
     a sample in bullets (*"- paid workspaces up about 20%"*). `Enter` is a new line; `⌘ Enter` sends.
-  - then two option rows, like the live card's answer rows (icon box, label, hint, chevron, hairline between):
-    **Attach files** and **Connect an app**, with connectors suggested for this deck. Each row has three states:
-
-    | | Attach files | Connect an app |
-    |---|---|---|
-    | Working | spinner + *"Uploading Granola November metrics.xlsx"* + progress bar | spinner + *"Connecting to Google Sheets"* · *"Sign in opens in a new tab"* |
-    | Filled | file-type icon · file name · ✓ *Attached · Spreadsheet · 3 sheets · 48 KB* · **Add another** · ✕ | app icon with a green check · *"Google Sheets connected"* · *Using "Growth metrics 2026"* · **Change** · ✕ |
+  - then two option groups, like the live card's answer rows (icon box, label, hint; hairline between). **Both take more than one.**
+    - **Attach files** opens a multi-select picker. Once anything is picked, the row becomes a header, **Files** with a count and
+      **+ Add more**, over a list of one line per file: file-type icon · name · a progress bar while uploading, then
+      ✓ type · size · pages · ✕ to remove.
+    - **Connect apps** shows this deck's suggested apps as one-click chips (Notion, Google Sheets, Linear, then **More** for the full list),
+      so connecting takes one click, not two. Each connected app leaves the chips and joins a list under an **Apps** header with a count:
+      app icon with a green check · name · *Using "Growth metrics 2026"* · **Change** · ✕. While connecting it reads *"Connecting to Notion…"*.
+    - Lists are single lines so the card stays short with several items in it.
 
   - **one button in the footer: Skip until anything is added (text, a file or an app), then Continue.** It's disabled while an upload or connection is still working.
-  - The collapsed answer lists what was given: *"A: Granola November metrics.xlsx · Google Sheets"*, or *"A: Skipped"*.
+  - The collapsed answer lists what was given: *"A: 3 files · Google Sheets · Notion"*, or *"A: Skipped"*.
 - **No invented answer options.** Option rows that are figures (*"$12M ARR"*) are how made-up numbers get into a deck.
 - **Skip builds straight away**: no plan step, no confirmation. The answer collapses to *"Q: … A: Skipped"* (live pattern),
   and one line says what happens next: *"We'll design the whole deck and highlight every spot that needs your numbers, so nothing is made up."*
