@@ -140,8 +140,8 @@ user alone knows becomes a spot. Example: a November board update for Granola.
   - What it does, from the example: titles become the finding (*"ARR up 71% since Jun, to $41M"*), it works out what follows
     from your numbers (runway from cash and burn), drafts the one-line summary if it's empty, and **reorders** when the data
     says so (46 months of runway → Cash moves after Risks, because the class action is the story).
-  - Afterwards, a **"What changed"** card at the top of the form lists each change with a kind tag (Title, Drafted, Worked
-    out, Moved) and the reason; each line jumps to its slide. **Undo** restores the deck as it was in one click, **Keep** accepts it.
+  - Afterwards there's no review step: the deck shows the new version, and a toast says it was refreshed, with **Undo**,
+    which restores titles, order and values in one click.
 - **Thumbnails:** a blue dot under the slide number while it has spots; nothing once it's done. Nothing on the thumbnail itself.
 - **Type straight into the spot. No popover, no modal.** Click a spot (or its panel row) and it becomes the field: the
   hint shows as greyed text until you type. `Enter` commits and jumps to the next spot, even on another slide. `Esc` cancels. Clicking away commits.
