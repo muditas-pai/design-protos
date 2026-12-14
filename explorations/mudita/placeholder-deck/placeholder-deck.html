@@ -143,18 +143,6 @@
     .logo-stack { display: inline-flex; margin-right: 4px; }
     .logo-stack .app-logo { box-shadow: 0 0 0 2px #fff; }
     .logo-stack .app-logo + .app-logo { margin-left: -5px; }
-    .app-menu { position: fixed; z-index: 70; width: 260px; padding: 6px; border-radius: 12px; background: #fff;
-      box-shadow: 0 0 0 1px rgba(11,15,20,.07), 0 12px 32px -8px rgba(11,15,20,.22); animation: popIn .14s var(--ease-out) both; transform-origin: top right; }
-    .am-cap { padding: 6px 8px 4px; font-size: 12px; color: var(--ink-3); }
-    .am-row { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 8px; border: 0; border-radius: 8px; background: none; cursor: pointer; font-size: 14px; color: var(--ink); text-align: left; }
-    .am-row:hover:not([disabled]) { background: #f4f4f4; }
-    .am-row[disabled] { cursor: default; }
-    .am-go { font-size: 13px; color: var(--blue); opacity: 0; transition: opacity .12s; }
-    .am-row:hover .am-go { opacity: 1; }
-    .am-state { font-size: 12.5px; color: var(--ink-3); display: inline-flex; align-items: center; gap: 4px; }
-    .am-state.ok { color: var(--done); }
-    .am-sep { height: 1px; background: #eee; margin: 4px 2px; }
-    .am-ico { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-2); font-size: 16px; }
     .app-logo { display: inline-flex; flex: none; align-items: center; justify-content: center; }
     .qrow.is-busy, .qrow.is-filled { cursor: default; }
     .qrow.is-busy:hover, .qrow.is-filled:hover { background: none; }
@@ -755,9 +743,9 @@ function renderAskRows() {
     <div class="qrow qhead">
       <span class="qbox"><i class="ph ph-plugs-connected"></i></span>
       <span class="flex-1 min-w-0"><span class="block qlab">Apps <span class="qcount">${apps.length}</span></span></span>
-      <button class="b b-ghost b-sm" onclick="event.stopPropagation(); appMenu(this)"><i class="ph ph-plus"></i>Add more</button>
+      <button class="b b-ghost b-sm" onclick="appMenu()"><i class="ph ph-plus"></i>Add more</button>
     </div>` : `
-    <button class="qrow" onclick="event.stopPropagation(); appMenu(this)">
+    <button class="qrow" onclick="appMenu()">
       <span class="qbox"><i class="ph ph-plugs-connected"></i></span>
       <span class="flex-1 min-w-0"><span class="block qlab">Connect apps</span><span class="block qsub">We pull the numbers straight from the source</span></span>
       <span class="logo-stack">${a.apps.map(p => appLogo(p[2], 20)).join("")}</span>
@@ -776,44 +764,21 @@ function renderAskRows() {
     `<div class="qgroup">${fileHead}${files.length ? `<div class="qitems">${fileItems}</div>` : ""}</div>
      <div class="qgroup">${appHead}${apps.length ? `<div class="qitems">${appItems}</div>` : ""}</div>`;
 }
-/* the app menu: a small dropdown off the row, like the live app's menus. It stays open so several apps connect in a row. */
-let menuEl = null;
-function closeAppMenu() { if (menuEl) menuEl.remove(); menuEl = null; }
-function appMenu(anchor) {
-  if (menuEl) return closeAppMenu();
-  const r = anchor.getBoundingClientRect();
-  menuEl = document.createElement("div");
-  menuEl.className = "app-menu";
-  const draw = () => {
-    menuEl.innerHTML = `<div class="am-cap">Suggested for this deck</div>` + S.ask.apps.map(p => {
-      const x = ask.apps.find(y => y.name === p[2]);
-      return `<button class="am-row" ${x ? "disabled" : ""} data-app="${p[2]}">${appLogo(p[2], 22)}<span class="flex-1">${p[2]}</span>${
-        x ? (x.busy ? `<span class="am-state">Connecting…</span>` : `<span class="am-state ok"><i class="ph-bold ph-check"></i>Connected</span>`) : `<span class="am-go">Connect</span>`}</button>`;
-    }).join("") + `<div class="am-sep"></div><button class="am-row" data-more="1"><span class="am-ico"><i class="ph ph-magnifying-glass"></i></span><span class="flex-1">Search all apps</span></button>`;
-  };
-  draw();
-  menuEl.addEventListener("click", e => {
-    e.stopPropagation();
-    const b = e.target.closest(".am-row"); if (!b || b.disabled) return;
-    if (b.dataset.more) { closeAppMenu(); toast("The full connector list opens here"); return; }
-    askConnect(b.dataset.app, draw);
-    draw();
-  });
-  document.body.appendChild(menuEl);
-  const below = r.bottom + 6 + menuEl.offsetHeight < innerHeight;
-  menuEl.style.left = Math.min(r.right - menuEl.offsetWidth, innerWidth - menuEl.offsetWidth - 12) + "px";
-  menuEl.style.top = (below ? r.bottom + 6 : r.top - menuEl.offsetHeight - 6) + "px";
+/* Connect opens the app's existing connector modal (not drawn here); the proto stands in for its result:
+   the next suggested app goes straight to Connecting…, then Connected */
+function appMenu() {
+  const next = S.ask.apps.find(p => !ask.apps.some(x => x.name === p[2]));
+  if (next) askConnect(next[2]); else toast("The connector modal opens here");
 }
-document.addEventListener("click", () => closeAppMenu());
 function askAttach() {
   const pool = ASK_FILES[scen], n = ask.files.length ? 1 : 2;           // first pick: two files at once
   const add = pool.slice(ask.files.length, ask.files.length + n).map(([name, type, meta]) => ({ name, type, meta, busy: true }));
   ask.files.push(...add); renderAskRows(); syncAskBtn();
   add.forEach((f, i) => later(() => { f.busy = false; renderAskRows(); syncAskBtn(); }, 900 + i * 500));
 }
-function askConnect(name, after) {
+function askConnect(name) {
   const x = { name, busy: true }; ask.apps.push(x); renderAskRows(); syncAskBtn();
-  later(() => { x.busy = false; renderAskRows(); syncAskBtn(); if (menuEl && after) after(); }, 1300);
+  later(() => { x.busy = false; renderAskRows(); syncAskBtn(); }, 1300);
 }
 function askHas() { const t = document.getElementById("askText"); return !!(t && t.value.trim()) || askDone(); }
 function syncAskBtn() {
