@@ -95,8 +95,8 @@ user alone knows becomes a spot. Example: a November board update for Granola.
   have anyway. It exports and presents.
 - **Pairing:** where a public fact needs an inside view, the layout pairs them, e.g. each risk (public) beside where it stands
   (spot), and three public market cards beside one card for what the team sees in deals.
-- **Chat:** before the ask, a "Found on the web" list (each fact with its source), and the ask becomes *"We found the public
-  side. What's the inside view?"*, with the placeholder listing only what's still needed.
+- **Chat:** no list of what was found; the facts show up on the slides. The ask becomes *"What happened inside Granola
+  in November?"*, with the placeholder listing only what's still needed.
 - **Judgement stays with the user.** The one-line summary, the trend explanation and the ask are never written from the web,
   even when the web has a lot to say.
 
