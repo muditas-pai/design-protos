@@ -98,7 +98,10 @@ HOME ── send ──► CHAT
 - **Thumbnails:** a blue dot under the slide number while it has spots, and a green check when it's done. Nothing on the thumbnail itself.
 - **Type straight into the spot. No popover, no modal.** Click a spot (or its panel row) and it becomes the field: the
   hint shows as greyed text until you type. `Enter` commits and jumps to the next spot, even on another slide. `Esc` cancels. Clicking away commits.
-  A small dark tag above the spot shows the label, the hint, `Enter next` and **Remove**.
+  The toolbar is the **live editor's own selection toolbar** (white, centred just above the slide), with two additions:
+  the spot's name in front (blue dashed icon box) and, at the end, **Next spot ↵** and a **trash** button that removes the
+  spot and lets the layout close the gap. Text spots keep the live text tools (Highlight, colour, B / I / U, link);
+  chart spots show **Edit as table**. Editing shows the live selection: a thin solid blue box, no tint.
   - **Chart:** each bar gets a number field on top. Bars grow as you type; `Enter` moves to the next month, and the last `Enter` commits.
   - **Image:** clicking opens the file picker directly.
 - **Paste notes / Connect a source:** spots fill a beat apart, and the canvas follows each one to its slide so the user sees where it landed.
