@@ -970,42 +970,39 @@ function renderAll(anim) {
   tf.innerHTML = left ? `<i class="ph ph-highlighter"></i>${left} to fill` : `<i class="ph-bold ph-check"></i>All filled`;
 }
 function renderPanel() {
+  // only what's left: a filled or removed spot simply leaves the list
   const p = document.getElementById("panel");
   p.className = "panel " + (panelOpen ? "" : "closed");
-  const l = live(), rem = remaining(), doneN = l.length - rem.length;
-  const head = rem.length
-    ? `<div class="flex items-center justify-between"><div style="font-size:15px; font-weight:600;">To fill in</div><button class="b b-ghost b-icon b-sm" onclick="togglePanel()" title="Close"><i class="ph ph-x"></i></button></div>
-       <div style="font-size:13px; color:var(--ink-2); margin-top:2px;">${doneN === 0 ? "The design is done. Highlighted spots need your details, and your audience never sees the highlights." : `${doneN} of ${l.length} filled.`}</div>`
-    : `<div class="flex items-center justify-between"><div style="font-size:15px; font-weight:600;" class="flex items-center gap-2"><i class="ph-fill ph-check-circle" style="color:var(--done)"></i>Every spot is filled</div><button class="b b-ghost b-icon b-sm" onclick="togglePanel()"><i class="ph ph-x"></i></button></div>
-       <div style="font-size:13px; color:var(--ink-2); margin-top:2px;">Ready to present, share or export.</div>`;
-  p.innerHTML = `
+  const rem = remaining();
+  const close = `<button class="b b-ghost b-icon b-sm" onclick="togglePanel()" title="Close"><i class="ph ph-x"></i></button>`;
+  p.innerHTML = rem.length ? `
     <div class="pn-head">
-      ${head}
-      <div class="seg-bar">${order.map(id => `<span class="${gone.has(id) ? "gone" : isDone(id) ? "done" : ""}"></span>`).join("")}</div>
-      ${rem.length ? `<div class="pn-actions">
+      <div class="flex items-center justify-between"><div style="font-size:15px; font-weight:600;">To fill in <span class="qcount">${rem.length}</span></div>${close}</div>
+      <div style="font-size:13px; color:var(--ink-2); margin-top:2px;">Your audience never sees the highlights.</div>
+      <div class="pn-actions">
         <button class="b b-out b-sm" onclick="openNotes()"><i class="ph ph-clipboard-text"></i>Paste notes</button>
         <button class="b b-out b-sm" onclick="openSource()"><i class="ph ph-plugs-connected"></i>Connect a source</button>
-      </div>` : ""}
+      </div>
     </div>
     <div class="pn-list">
       ${S.slides.map((sl, i) => {
-        const ids = slotIdsOf(sl); if (!ids.length) return "";
-        const o = ids.filter(id => !gone.has(id) && !isDone(id)).length;
-        return `<div class="pn-group"><span>${i + 1} · ${sl.h.replace(/<br>/g, " ")}</span><span>${o ? "" : "done"}</span></div>` +
-          ids.map(id => {
-            const s = S.slots[id], g = gone.has(id), d = isDone(id);
-            const sub = g ? "Removed from slide" : d ? (s.kind === "chart" ? vals[id].join(", ") : s.kind === "img" ? "Image added" : vals[id]) : s.hint;
-            return `<button class="pn-row ${d ? "done" : ""} ${g ? "gone" : ""} ${openId === id ? "is-open" : ""}" data-row="${id}" onclick="${g ? `restore('${id}')` : `focusSlot('${id}')`}">
-              <span class="pn-ico"><i class="ph ${d ? "ph-check" : g ? "ph-minus" : KIND[s.kind].ico}"></i></span>
-              <span class="min-w-0"><span class="pn-lab block">${s.label}</span><span class="pn-sub block">${esc(sub)}</span></span>
-              <span style="color:var(--ink-3)">${g ? `<i class="ph ph-arrow-counter-clockwise" title="Put back"></i>` : d ? "" : `<i class="ph ph-caret-right"></i>`}</span>
-            </button>`;
-          }).join("");
+        const ids = slotIdsOf(sl).filter(id => rem.includes(id)); if (!ids.length) return "";
+        return `<div class="pn-group"><span>${i + 1} · ${sl.h.replace(/<br>/g, " ")}</span></div>` +
+          ids.map(id => { const s = S.slots[id]; return `
+            <button class="pn-row ${editId === id ? "is-open" : ""}" data-row="${id}" onclick="focusSlot('${id}')">
+              <span class="pn-ico"><i class="ph ${KIND[s.kind].ico}"></i></span>
+              <span class="min-w-0"><span class="pn-lab block">${s.label}</span><span class="pn-sub block">${esc(s.hint)}</span></span>
+              <span style="color:var(--ink-3)"><i class="ph ph-caret-right"></i></span>
+            </button>`; }).join("");
       }).join("")}
     </div>
     <div class="pn-foot">
       <span class="flex items-center gap-2"><i class="ph ph-highlighter"></i>Show highlights</span>
       <label class="pai-toggle"><input type="checkbox" ${hl ? "checked" : ""} onchange="hl=this.checked; renderAll();"><span class="track"></span><span class="knob"></span></label>
+    </div>` : `
+    <div class="pn-head" style="border:0;">
+      <div class="flex items-center justify-between"><div style="font-size:15px; font-weight:600;" class="flex items-center gap-2"><i class="ph-fill ph-check-circle" style="color:var(--done)"></i>Nothing left to fill</div>${close}</div>
+      <div style="font-size:13px; color:var(--ink-2); margin-top:2px;">Ready to present, share or export.</div>
     </div>`;
 }
 function togglePanel() { panelOpen = !panelOpen; closePop(); renderAll(); }

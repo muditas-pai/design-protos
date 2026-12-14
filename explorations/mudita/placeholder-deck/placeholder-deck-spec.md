@@ -94,9 +94,10 @@ HOME ── send ──► CHAT
 
 - **To fill** sits in the top bar next to Review, Verify and Coverage: a blue-tinted chip with a count, which turns green at *All filled*.
   It toggles the panel, and the panel is **open on first load** so no coach mark is needed.
-- **Panel:** a segmented progress bar (one segment per spot, so progress reads as a picture), **Paste notes**, **Connect a source**,
-  then spots grouped by slide. Click a row → go to that slide and open the spot.
-- **Thumbnails:** a blue dot under the slide number while it has spots, and a green check when it's done. Nothing on the thumbnail itself.
+- **Panel: only what's left.** "To fill in" with a count, **Paste notes**, **Connect a source**, then the remaining spots grouped
+  by slide. No progress bar and no list of filled spots: a filled or removed spot just leaves the list, and a slide's heading
+  goes when its last spot does. Click a row → go to that slide and start typing in the spot. Empty list → "Nothing left to fill".
+- **Thumbnails:** a blue dot under the slide number while it has spots; nothing once it's done. Nothing on the thumbnail itself.
 - **Type straight into the spot. No popover, no modal.** Click a spot (or its panel row) and it becomes the field: the
   hint shows as greyed text until you type. `Enter` commits and jumps to the next spot, even on another slide. `Esc` cancels. Clicking away commits.
   The toolbar is the **live editor's own selection toolbar** (white, centred just above the slide), with two additions:
