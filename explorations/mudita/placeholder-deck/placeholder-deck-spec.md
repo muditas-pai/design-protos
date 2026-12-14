@@ -69,6 +69,37 @@ HOME ── send ──► CHAT
 - Out of scope but on the path: for a prompt that depends on the user's facts, the *Suggested prompt* card and the audience
   question each add a click. Worth dropping both for these prompts.
 
+## 2a · What the web already knows
+
+We search the web for the subject before asking. Anything public and checkable goes in as written; only what the
+user alone knows becomes a spot. Example: a November board update for Granola.
+
+```
+              public (web, filled + sourced)          private (spots)
+ Title        ·                                       presenter
+ In brief     ·                                       one line · ARR · net new ARR · NRR · paid
+ ARR chart    ·                                       six months · what it shows
+ Shipped      agent brief · languages · API search    screenshot
+ Market       category · rivals · pricing             what we see in deals
+ Cash         last raise (Series C, Mar 2026)         cash · burn · runway · headcount
+ Risks        class action · press on consent         status of each · a risk only the team sees
+ Priorities   ·                                       three, with owners
+ Board ask    ·                                       the ask
+```
+
+- **Board structure:** numbers first (brief, ARR), then what changed (shipped, market), then cash, risks, priorities and the
+  ask. Public facts cluster in the middle, so the deck reads as well researched even before the user adds anything.
+- **Web facts aren't highlighted.** They aren't missing, so they don't count toward "to fill" and aren't in the panel.
+  They read as normal slide text; in the editor a hover shows *From the web · source · date*.
+- **Sources are slide content:** a small source line at the bottom of each slide that uses web facts, as a board deck would
+  have anyway. It exports and presents.
+- **Pairing:** where a public fact needs an inside view, the layout pairs them, e.g. each risk (public) beside where it stands
+  (spot), and three public market cards beside one card for what the team sees in deals.
+- **Chat:** before the ask, a "Found on the web" list (each fact with its source), and the ask becomes *"We found the public
+  side. What's the inside view?"*, with the placeholder listing only what's still needed.
+- **Judgement stays with the user.** The one-line summary, the trend explanation and the ask are never written from the web,
+  even when the web has a lot to say.
+
 ## 2 · What counts as a spot
 
 | Kind | Shown on the slide as | Filled by |
