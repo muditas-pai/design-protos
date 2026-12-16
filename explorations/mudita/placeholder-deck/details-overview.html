@@ -460,11 +460,13 @@
     .badge-need { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 12px; font-weight: 500; background: #f0f0f0; color: var(--ink); }
     .badge-ok { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 12px; font-weight: 500; background: #E7F5EC; color: var(--done); }
     .ov-ready { font-size: 12px; color: var(--ink-3); }
-    .ov-sheet { background: #fff; border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; padding-bottom: 76px; }
+    .ov-sheet { background: #fff; border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
     .ov-sh { padding: 22px 22px 6px; }
     .ov-st { font-size: 18px; font-weight: 600; margin-top: 4px; }
     .ov-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 18px 16px; }
-    .ov-nav { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px; border-top: 1px solid var(--line); }
+    .ov-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding: 0 4px; }
+    .ov-titlerow { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
+    .ov-foot { justify-content: center; }
     .ov-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 28px 22px; font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
     .ov-empty i { color: var(--done); font-size: 20px; } .ov-empty b { color: var(--ink); font-weight: 600; }
     .mono-over { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10.5px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
@@ -580,15 +582,9 @@
         <div class="ov-main" id="ovMain"></div>
         <aside class="ov-sheet" id="ovSheet"></aside>
       </div>
-      <div class="dt-gbar">
-        <div class="dt-prog" id="dtProg"></div>
-        <div class="flex-1"></div>
-        <span class="dt-gl">For the whole deck</span>
-        <button class="b b-out" onclick="openNotes()"><i class="ph ph-clipboard-text"></i>Paste notes</button>
-        <button class="b b-out" onclick="openSource()"><i class="ph ph-plugs-connected"></i>Connect a source</button>
-        <span class="dt-sep"></span>
-        <button id="dtKeep" class="b b-out" onclick="keepOutline()">Keep this outline</button>
-        <button id="dtGo" class="b b-blue" onclick="updateDeck()"><i class="ph ph-arrows-clockwise"></i>Update the story</button>
+      <div class="dt-gbar ov-foot">
+        <button id="dtKeep" class="b b-out" onclick="keepOutline()" title="Put your details in; titles and slide order stay as they are">Keep outline</button>
+        <button id="dtGo" class="b b-blue" onclick="updateDeck()" title="Put your details in, then rework titles and order around them"><i class="ph ph-arrows-clockwise"></i>Update deck</button>
       </div>
       <div class="dt-busy" id="dtBusy"></div>
     </div>
@@ -1361,8 +1357,14 @@ function renderDetails(first) {
   const need = S.slides.filter(sl => leftOn(sl)).length;
   document.getElementById("ovMain").innerHTML = `
     <div class="ov-head ${first ? "fade-in" : ""}">
-      <div class="dt-h1">Here's the story.<br><span>${need ? `${["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][need] || need} ${need === 1 ? "slide needs" : "slides need"} you.` : "Everything's in."}</span></div>
-      <div class="dt-sub">Pick a slide to add what it needs. The slides are previews: once you're done, keep this outline as it is or let us update the story around your details.</div>
+      <div class="ov-titlerow">
+        <div class="dt-h1">Here's the story.<br><span>${need ? `${["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"][need] || need} ${need === 1 ? "slide needs" : "slides need"} you.` : "Everything's in."}</span></div>
+        <div class="flex items-center gap-2">
+          <button class="b b-out" onclick="openNotes()"><i class="ph ph-clipboard-text"></i>Paste notes</button>
+          <button class="b b-out" onclick="openSource()"><i class="ph ph-plugs-connected"></i>Connect a source</button>
+        </div>
+      </div>
+      <div class="dt-sub">Pick a slide to add what it needs. The slides are previews: once you're done, keep the outline as it is or let us update the deck around your details.</div>
     </div>
     <div class="ov-grid">${S.slides.map((sl, i) => `
       <button class="ov-card ${i === ovSel ? "on" : ""} ${needIds(sl).length ? "" : "is-ready"}" onclick="selectSlide(${i})">
@@ -1385,11 +1387,11 @@ function renderSheet() {
   const nextIdx = S.slides.findIndex((x, i) => i > ovSel && leftOn(x)), prevIdx = [...S.slides.keys()].reverse().find(i => i < ovSel && needIds(S.slides[i]).length);
   el.innerHTML = `
     <div class="ov-sh"><div><div class="mono-over">Slide ${ovSel + 1} of ${S.slides.length}</div><div class="ov-st">${stripBr(sl.h)}</div></div></div>
-    <div class="ov-body">${ids.length ? ids.map(sheetField).join("") : `<div class="ov-empty" style="padding:24px 0"><i class="ph-fill ph-check-circle"></i>Nothing to add on this slide.</div>`}</div>
+    <div class="ov-body">${ids.length ? ids.map(sheetField).join("") : `<div class="ov-empty" style="padding:24px 0"><i class="ph-fill ph-check-circle"></i>Nothing to add on this slide.</div>`}
     <div class="ov-nav">
       <button class="b b-ghost b-sm" ${prevIdx === undefined ? "disabled style='opacity:.4'" : `onclick="selectSlide(${prevIdx})"`}><i class="ph ph-arrow-left"></i>Previous</button>
       ${nextIdx >= 0 ? `<button class="b b-out b-sm" onclick="selectSlide(${nextIdx})">Next<i class="ph ph-arrow-right"></i></button>` : `<span style="font-size:12.5px; color:var(--ink-3)">No more slides to fill</span>`}
-    </div>`;
+    </div></div>`;
   el.querySelectorAll(".pf-in").forEach(inp => {
     bindInput(inp);
     inp.addEventListener("keydown", e => { if (e.key === "Enter" && (inp.tagName === "INPUT" || !e.shiftKey)) { e.preventDefault(); const all = [...el.querySelectorAll(".pf-in")], k = all.indexOf(inp); if (all[k + 1]) all[k + 1].focus(); else inp.blur(); } });
