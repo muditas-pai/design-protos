@@ -391,6 +391,8 @@
     .pf-file i { color: var(--done); font-size: 16px; } .pf-file .b { margin-left: auto; }
     .pn-refresh { border-top: 1px solid var(--line); padding: 12px 16px 12px; }
     .pn-rhint { font-size: 12px; color: var(--ink-3); margin-top: 8px; text-align: center; line-height: 1.45; }
+    .pf.is-mirror .pf-lab { color: var(--blue); }
+    .pf.is-mirror .pf-in { box-shadow: inset 0 0 0 1.5px var(--blue), 0 0 0 3px rgba(13,153,255,.14); }
     .pn-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .pn-ends .b { height: 40px; }
     .is-refreshing .s-frame, .is-refreshing .t-frame { position: relative; }
@@ -1261,7 +1263,7 @@ function openPop(id) {                       // start editing a spot
     return;
   }
   editId = id;
-  const fld = document.querySelector(`[data-field="${id}"]`); if (fld) fld.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  mirrorStart(id);
   document.querySelectorAll(".pn-row").forEach(r => r.classList.toggle("is-open", r.dataset.row === id));
   if (s.kind === "chart") return editChart(el, id);
   el.classList.add("editing");
@@ -1276,6 +1278,7 @@ function openPop(id) {                       // start editing a spot
     if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelEdit(); }
   });
   el.addEventListener("input", placeTag);
+  el.addEventListener("input", () => mirrorText(id, el.innerText));
   showTag(el, s);
 }
 function editChart(el, id) {
@@ -1300,7 +1303,7 @@ function editChart(el, id) {
   const ins = [...el.querySelectorAll(".bar-in")];
   ins.forEach((inp, j) => {
     inp.addEventListener("click", e => e.stopPropagation());
-    inp.addEventListener("input", () => { chartDraft[j] = inp.value; draw(); });
+    inp.addEventListener("input", () => { chartDraft[j] = inp.value; draw(); mirrorChart(id, j, inp.value); });
     inp.addEventListener("keydown", e => {
       if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey && j === ins.length - 1)) {
         e.preventDefault();
@@ -1354,6 +1357,22 @@ function readEdit() {
   const el = document.querySelector(`#slideWrap [data-slot="${id}"]`);
   const v = el ? el.innerText.replace(/\s+/g, " ").trim() : "";
   return v || null;
+}
+/* typing on the slide fills the form too: the spot's field scrolls into view, takes the focus ring, and mirrors each keystroke.
+   (The field isn't given real focus, so the caret stays on the slide.) */
+function mirrorStart(id) {
+  document.querySelectorAll(".pf.is-mirror").forEach(f => f.classList.remove("is-mirror"));
+  const fld = document.querySelector(`#panel [data-field="${id}"]`); if (!fld) return;
+  fld.classList.add("is-mirror");
+  fld.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+function mirrorText(id, text) {
+  const f = document.getElementById("f-" + id); if (!f) return;
+  f.value = text.replace(/\s+/g, " ").trim();
+  if (f.tagName === "TEXTAREA") { f.style.height = "auto"; const h = f.scrollHeight + 2; f.style.height = Math.min(h, 128) + "px"; f.style.overflowY = h > 128 ? "auto" : "hidden"; }
+}
+function mirrorChart(id, j, v) {
+  const f = document.querySelector(`#panel [data-field="${id}"] .pf-in[data-j="${j}"]`); if (f) f.value = v;
 }
 function commitEdit() {
   if (!editId) return null;

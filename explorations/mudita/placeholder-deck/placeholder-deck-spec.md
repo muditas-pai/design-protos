@@ -137,7 +137,8 @@ user alone knows becomes a spot. Example: a November board update for Granola.
 - **Panel: a form of your details.** "Your details" with how many are left, **Paste notes**, **Connect a source**, then one
   field per spot, grouped by slide: text box, number field (the mask as placeholder), one small field per chart month, or an
   image upload. Fields are plain inputs, no blue; the blue stays on the slide. Typing updates the slide as you go, and focusing a field shows its
-  slide with the spot selected; editing on the slide fills the field too. Web facts aren't in the form; they aren't missing. Neither is the presenter: name and role come from the user's profile.
+  slide with the spot selected; editing on the slide fills the field too: the moment you start typing on a spot, its field scrolls into view in the form
+  with a blue focus ring and blue label, and mirrors every keystroke (chart values month by month). The caret stays on the slide. Web facts aren't in the form; they aren't missing. Neither is the presenter: name and role come from the user's profile.
 - **The form ends with two buttons: Done and Update deck.** *Done* closes the form and keeps the outline exactly as it
   is; anything still empty stays highlighted, and the To fill chip brings the form back. *Update deck* (below)
   reworks the outline and narrative around the new details.
