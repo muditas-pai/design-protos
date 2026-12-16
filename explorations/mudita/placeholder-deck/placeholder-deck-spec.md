@@ -204,6 +204,11 @@ opens instead of the editor:
 
 ## Details step: three prototypes
 
+**Leaving the details page.** Update deck (or Skip to editor) opens the editor. If **more than half the details are
+still missing**, the form opens beside the slides so the user keeps filling there; otherwise the editor opens clean and
+the To fill chip brings the form back. The editor's form is the same as v1's: Done, or Update deck, which makes an
+updated copy.
+
 Every details page opens with the same heading, a count of the ask: *"Here's the story. / 21 data points required
 from you."* It counts every detail still empty (skipped ones don't count), drops as the user fills, and reads
 *"Everything's in."* at zero. No subtitle.
