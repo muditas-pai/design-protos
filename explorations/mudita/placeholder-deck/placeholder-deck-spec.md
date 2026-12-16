@@ -120,11 +120,15 @@ user alone knows becomes a spot. Example: a November board update for Granola.
 
 ## 3 · The highlight
 
-- **Blue, our selected-state colour** (`#0D99FF`): a light blue tint + 2px dashed blue edge. It stays clear of any deck theme,
-  including Granola's greens. On dark slides the edge brightens and the text goes light so it still reads.
+- **A fill-in line** (chosen from the editor crazy 8s, option 02): the mask in faint ink (about a third of the slide's
+  text colour) on a **dotted blue underline**, with no box and no fill. The slide reads as finished, yet each spot still
+  reads as a line to write on. On dark slides the line is a lighter blue.
+- **Hover / selected:** the underline goes solid, the ink darkens, and a light blue wash appears behind the text.
+- **Image spots:** a dotted blue outline, no fill. **Sample charts:** a light blue hatch.
 - It belongs to the editor, not the slide: it never exports and never appears in present mode.
-- Hover → solid edge. Filled → the text takes the theme's own styling, with a brief green settle.
-- To see the deck as the audience will, use Present: highlights never show there.
+- Web facts carry no underline; hovering one only shows its source.
+- On the details page (v2 and the three details prototypes), previews don't use this: their placeholders are plain
+  grey text in brackets, because nothing there is editable.
 
 ## 4 · Editor (live chrome)
 

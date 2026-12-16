@@ -27,3 +27,4 @@ The details-page round above now lives in `crazy8s-details-round-1.html`.
 - **Baseline:** the dashed blue boxes in `placeholder-deck.html` (v1, straight to the editor)
 - **Varying:** the look of a missing spot on the slide, at rest and on hover / selected
 - **Fixed:** it reads as editable (not an uneditable placeholder) · editor chrome · Granola board deck and layouts · format masks stay
+- **Picked 02 (fill-in line), 16 Dec 2026.** Applied to the editor in v1, v2 and the three details prototypes; no further rounds.
