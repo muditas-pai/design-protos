@@ -180,14 +180,25 @@ opens instead of the editor:
   In previews, missing content is **grey text in square brackets** (*[$00M]*, *[Sum up November in one line]*): no tint,
   no border, not the editor's blue, so nothing looks clickable or editable. Image spots get a faint dashed outline; sample
   bars a grey hatch. The bracketed text for the focused field turns darker.
-- **Every field can be skipped or marked not applicable.** *Skip* leaves it highlighted in the deck to add later; *Not
-  applicable* leaves it out, and the preview reflows without it. Both can be undone, and neither counts as "left".
+- **One Skip per detail.** "Don't have it" and "not relevant" are the same action. A skipped detail is left out and the
+  preview reflows without it. *Keep this outline* brings it back as a highlighted spot in the editor (to fill or delete
+  there); *Update the story* reworks the deck without it. Undo is beside it.
 - **Two ways out, once anything is added:** **Keep this outline** puts the details in and changes nothing else (titles and
   order stay exactly as built). **Update the story** (primary) does that and then reworks the deck around them.
 - **Update the story** runs the same refresh as the editor's (titles, order, worked-out numbers), with a short three-step
   progress card, then opens the editor on the updated deck. Anything left empty stays highlighted there.
 - Why try it: the user meets one job ("add what only you know") before a full editor with many tools; the cost is one
   more screen between prompt and deck.
+
+## Details step: three prototypes
+
+From crazy 8s round 1, options 6, 7 and 8, each a full prototype on the v2 flow (chat → details → editor):
+
+| Proto | Shape | Note |
+|---|---|---|
+| `details-overview.html` | grid of slide previews + a sheet for one slide | deck-wide actions (Paste notes, Connect, Keep, Update) live in a page-wide bar labelled "For the whole deck", never in the sheet, because the sheet changes per slide |
+| `details-table.html` | one row per detail, grouped by slide | the slide for the focused row shows large beside the table; pasting a column fills down |
+| `details-story.html` | the deck as a paragraph with gaps | the slide for the focused gap lights up; Esc or the inline Skip leaves a gap out |
 
 ## Open questions
 
