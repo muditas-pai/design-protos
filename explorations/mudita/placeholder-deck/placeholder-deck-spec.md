@@ -174,6 +174,11 @@ opens instead of the editor:
 - One row per slide: the slide preview on the left, its fields on the right (same fields as the editor form). Typing
   updates the preview; clicking a spot on the preview focuses its field. Slides with nothing to add shrink to a small row.
 - A bottom bar: how many details are left (with one dot per detail), **Paste notes**, **Connect a source**, **Update deck**.
+- **Details go into a form, never onto the slides.** Filling a form is the more natural task, and typing on a slide makes it
+  feel final. The slides here are **previews** (labelled so): they show why each detail is needed, and they get rewritten
+  on update anyway, which may change the outline itself. Clicking a spot on a preview only focuses its field.
+- **Every field can be skipped or marked not applicable.** *Skip* leaves it highlighted in the deck to add later; *Not
+  applicable* leaves it out, and the preview reflows without it. Both can be undone, and neither counts as "left".
 - **Two ways out, once anything is added:** **Keep this outline** puts the details in and changes nothing else (titles and
   order stay exactly as built). **Update the story** (primary) does that and then reworks the deck around them.
 - **Update the story** runs the same refresh as the editor's (titles, order, worked-out numbers), with a short three-step

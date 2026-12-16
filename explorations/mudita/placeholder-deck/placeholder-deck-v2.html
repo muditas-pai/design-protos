@@ -417,6 +417,19 @@
     .dt-busy.on { display: flex; animation: fadeIn .2s var(--ease-out) both; }
     .dtb-card { width: 360px; padding: 20px 22px 14px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px rgba(11,15,20,.06), 0 20px 40px -12px rgba(11,15,20,.25); }
     .dtb-h { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+    .pf-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+    .pf-acts { display: inline-flex; gap: 2px; }
+    .pf-acts button { border: 0; background: none; padding: 2px 6px; border-radius: 5px; font-size: 12px; color: var(--ink-3); cursor: pointer; }
+    .pf-acts button:hover { background: #f2f2f2; color: var(--ink); }
+    .pf-state .pf-lab { color: var(--ink-3); }
+    .pf-note { display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 6px 0 10px; border-radius: 8px; background: #f7f7f7; font-size: 13px; color: var(--ink-2); }
+    .pf-note i { color: var(--ink-3); font-size: 15px; }
+    .pf-note button { margin-left: auto; border: 0; background: none; font-size: 12.5px; font-weight: 500; color: var(--ink); padding: 4px 8px; border-radius: 6px; cursor: pointer; }
+    .pf-note button:hover { background: #ececec; }
+    .dt-dots i.off { background: #bdbdbd; }
+    .dt-pv { margin-left: auto; font-style: normal; font-family: Inter, sans-serif; letter-spacing: 0; text-transform: none; font-size: 11.5px; color: var(--ink-3);
+      padding: 2px 8px; border-radius: 10px; background: #f2f2f2; }
+    .dt-num { width: 100%; }
     .pn-refresh { border-top: 1px solid var(--line); padding: 12px 16px 12px; }
     .pn-rhint { font-size: 12px; color: var(--ink-3); margin-top: 6px; text-align: center; }
     .is-refreshing .s-frame, .is-refreshing .t-frame { position: relative; }
@@ -729,7 +742,7 @@ function load(k) {
   scen = k; S = SCEN[k];
   if (!S.base) S.base = S.slides.map(x => ({ x, h: x.h }));
   S.slides = S.base.map(b => { b.x.h = b.h; return b.x; });
-  chartDraft2 = {}; dirty = false; changes = null; snap = null; refreshing = false; vals = {}; gone = new Set(); openId = null; cur = 0; panelOpen = true;
+  chartDraft2 = {}; dirty = false; skipped = new Set(); changes = null; snap = null; refreshing = false; vals = {}; gone = new Set(); openId = null; cur = 0; panelOpen = true;
   order = [];
   S.slides.forEach(sl => slotIdsOf(sl).forEach(id => { if (S.slots[id].web || S.slots[id].profile) vals[id] = S.slots[id].val; else order.push(id); }));
 }
@@ -1219,14 +1232,29 @@ function goDetails() {
   document.getElementById("dtTitle").textContent = S.title;
   renderDetails(true);
 }
+// every field can be skipped (stays highlighted, add it later) or marked not applicable (left out of the deck)
+let skipped = new Set();
+const detailsLeft = () => remaining().filter(id => !skipped.has(id));
+function fieldWithActions(id) {
+  const s = S.slots[id];
+  if (gone.has(id)) return `<div class="pf pf-state" data-field="${id}"><div class="pf-top"><span class="pf-lab">${s.label}</span></div>
+    <div class="pf-note"><i class="ph ph-prohibit"></i>Not applicable. We'll leave it out of the deck.<button onclick="unmark('${id}')">Undo</button></div></div>`;
+  if (skipped.has(id)) return `<div class="pf pf-state" data-field="${id}"><div class="pf-top"><span class="pf-lab">${s.label}</span></div>
+    <div class="pf-note"><i class="ph ph-arrow-bend-down-right"></i>Skipped. It stays highlighted for later.<button onclick="unmark('${id}')">Undo</button></div></div>`;
+  const acts = `<span class="pf-acts"><button onclick="skipField('${id}')">Skip</button><button onclick="naField('${id}')">Not applicable</button></span>`;
+  return fieldHTML(id).replace(/<label class="pf-lab"([^>]*)>([\s\S]*?)<\/label>/, (m) => `<div class="pf-top">${m}${acts}</div>`);
+}
+function skipField(id) { skipped.add(id); renderDetails(); }
+function naField(id) { gone.add(id); delete vals[id]; dirty = true; renderDetails(); }
+function unmark(id) { skipped.delete(id); gone.delete(id); renderDetails(); }
 function detailRow(sl, i) {
-  const ids = slotIdsOf(sl).filter(id => !gone.has(id) && order.includes(id));
+  const ids = slotIdsOf(sl).filter(id => order.includes(id));
   const web = slotIdsOf(sl).filter(id => S.slots[id].web).length;
-  const fields = ids.length ? ids.map(fieldHTML).join("") :
+  const fields = ids.length ? ids.map(fieldWithActions).join("") :
     `<div class="dt-none"><i class="ph ph-check-circle"></i><span><b>${sl.h.replace(/<br>/g, " ")}</b><br>${web ? "Nothing to add. Filled from the web, with sources." : "Nothing to add."}</span></div>`;
   return `<div class="dt-row ${ids.length ? "" : "is-done"}" data-srow="${i}">
     <div class="dt-left">
-      <div class="dt-num"><span>${String(i + 1).padStart(2, "0")}</span>${sl.h.replace(/<br>/g, " ")}</div>
+      <div class="dt-num"><span>${String(i + 1).padStart(2, "0")}</span>${sl.h.replace(/<br>/g, " ")}<em class="dt-pv">Preview</em></div>
       <div class="d-frame" id="dprev${i}" onclick="pickSpot(event, ${i})"><div class="slide-scale">${renderSlide(sl, i)}</div></div>
     </div>
     <div class="dt-fields">${fields}</div>
@@ -1237,7 +1265,7 @@ function renderDetails(first) {
   col.innerHTML = `
     <div class="dt-head ${first ? "fade-in" : ""}">
       <div class="dt-h1">Your deck is designed.<br><span>Add what only you know.</span></div>
-      <div class="dt-sub">${S.slides.length} slides. Fill in the details beside each one. Then keep this outline as it is, or let us update the story around what you added. Leave anything you don't have; it stays highlighted.</div>
+      <div class="dt-sub">${S.slides.length} slides. The previews show why we're asking; they get rewritten once you're done. Skip anything you don't have yet, or mark it not applicable. Then keep this outline as it is, or let us update the story around what you added.</div>
     </div>
     ${S.slides.map(detailRow).join("")}`;
   wireDetails(col);
@@ -1245,8 +1273,8 @@ function renderDetails(first) {
   requestAnimationFrame(fit);
 }
 function syncDetailsBar() {
-  const left = remaining().length, total = order.filter(id => !gone.has(id)).length, done = total - left;
-  document.getElementById("dtProg").innerHTML = `<b>${left}</b> ${left === 1 ? "detail" : "details"} left<span class="dt-dots">${order.filter(id => !gone.has(id)).map(id => `<i class="${isDone(id) ? "on" : ""}"></i>`).join("")}</span>`;
+  const left = detailsLeft().length;
+  document.getElementById("dtProg").innerHTML = `<b>${left}</b> ${left === 1 ? "detail" : "details"} left<span class="dt-dots">${order.map(id => `<i class="${isDone(id) ? "on" : gone.has(id) || skipped.has(id) ? "off" : ""}"></i>`).join("")}</span>`;
   const go = document.getElementById("dtGo"), keep = document.getElementById("dtKeep");
   go.className = "b " + (dirty ? "b-blue" : "b-blue dim");
   keep.className = "b b-out" + (dirty ? "" : " dim");
