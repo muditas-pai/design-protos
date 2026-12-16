@@ -200,6 +200,10 @@ opens instead of the editor:
 
 ## Details step: three prototypes
 
+Every details page opens with the same heading, a count of the ask: *"Here's the story. / 21 data points required
+from you."* It counts every detail still empty (skipped ones don't count), drops as the user fills, and reads
+*"Everything's in."* at zero. No subtitle.
+
 From crazy 8s round 1, options 6, 7 and 8, each a full prototype on the v2 flow (chat → details → editor):
 
 | Proto | Shape | Note |
