@@ -196,8 +196,8 @@ From crazy 8s round 1, options 6, 7 and 8, each a full prototype on the v2 flow 
 
 | Proto | Shape | Note |
 |---|---|---|
-| `details-overview.html` | grid of slide previews + a sheet for one slide | deck-wide actions never live in the sheet, because the sheet changes per slide: Paste notes and Connect a source sit right-aligned on the title row; Keep outline and Update deck sit centred in a fixed full-width footer (no progress line). Previous / Next follow the sheet's fields directly |
-| `details-table.html` | one row per detail, grouped by slide | the slide for the focused row shows large beside the table; pasting a column fills down |
+| `details-overview.html` | grid of slide previews + a sheet for one slide | deck-wide actions never live in the sheet, because the sheet changes per slide: Paste notes and Connect a source sit right-aligned on the title row; **Skip to editor** and **Update deck** sit centred and large in a fixed full-width footer (no Keep outline, no progress line). No white header: a round back button floats on the grey page. Previous / Next follow the sheet's fields directly |
+| `details-table.html` | one row per detail, grouped by slide | previews on the left as a plain, equal grid (own scroll, follows the row you're in); rows show labels only; the per-row action is **Not relevant**; title row and footer as in the overview (Keep outline · Update deck); pasting a column fills down |
 | `details-story.html` | the deck as a paragraph with gaps | the slide for the focused gap lights up; Esc or the inline Skip leaves a gap out |
 
 ## Open questions

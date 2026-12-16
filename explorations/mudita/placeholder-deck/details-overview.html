@@ -447,7 +447,7 @@
       padding: 2px 8px; border-radius: 10px; background: #f2f2f2; }
     .dt-num { width: 100%; }
     .ov-wrap { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 420px; }
-    .ov-main { overflow-y: auto; padding: 72px 36px 120px 40px; }
+    .ov-main { overflow-y: auto; padding: 76px 36px 40px 40px; }
     .ov-head { margin-bottom: 22px; }
     .ov-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px 18px; }
     .ov-card { padding: 0; border: 0; background: none; text-align: left; cursor: pointer; }
@@ -466,7 +466,12 @@
     .ov-body { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 18px 16px; }
     .ov-nav { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; padding: 0 4px; }
     .ov-titlerow { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; }
-    .ov-foot { justify-content: center; }
+    .ov-foot { justify-content: center; padding: 14px 20px; }
+    .b-lg { height: 44px; padding: 0 20px; font-size: 15px; border-radius: 10px; }
+    .b-lg i { font-size: 18px; }
+    .ov-back { position: absolute; left: 20px; top: 20px; z-index: 6; width: 40px; height: 40px; border: 0; border-radius: 50%; background: #fff; color: var(--ink);
+      box-shadow: 0 0 0 1px rgba(11,15,20,.08), 0 4px 12px -6px rgba(11,15,20,.25); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: 18px; }
+    .ov-back:hover { background: #f7f7f7; }
     .ov-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 28px 22px; font-size: 13.5px; color: var(--ink-2); line-height: 1.5; }
     .ov-empty i { color: var(--done); font-size: 20px; } .ov-empty b { color: var(--ink); font-weight: 600; }
     .mono-over { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10.5px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
@@ -572,19 +577,14 @@
   <!-- 3 · DETAILS as an overview: the whole deck as a grid; a sheet holds one slide's fields; deck-wide actions live outside the sheet -->
   <section id="st-details" class="stage">
     <div class="dt">
-      <div class="dt-top">
-        <button class="b b-ghost b-icon" onclick="jump('chat')" title="Back"><i class="ph ph-arrow-left" style="font-size:18px"></i></button>
-        <span class="dt-title" id="dtTitle"></span>
-        <div class="flex-1"></div>
-        <button class="b b-ghost" onclick="goEditorFromDetails(false)">Skip to editor</button>
-      </div>
+      <button class="ov-back" onclick="jump('chat')" title="Back"><i class="ph ph-arrow-left"></i></button>
       <div class="ov-wrap">
         <div class="ov-main" id="ovMain"></div>
         <aside class="ov-sheet" id="ovSheet"></aside>
       </div>
       <div class="dt-gbar ov-foot">
-        <button id="dtKeep" class="b b-out" onclick="keepOutline()" title="Put your details in; titles and slide order stay as they are">Keep outline</button>
-        <button id="dtGo" class="b b-blue" onclick="updateDeck()" title="Put your details in, then rework titles and order around them"><i class="ph ph-arrows-clockwise"></i>Update deck</button>
+        <button class="b b-out b-lg" onclick="skipToEditor()" title="Open the editor with what you've added; anything empty stays highlighted">Skip to editor</button>
+        <button id="dtGo" class="b b-blue b-lg" onclick="updateDeck()" title="Put your details in, then rework titles and order around them"><i class="ph ph-arrows-clockwise"></i>Update deck</button>
       </div>
       <div class="dt-busy" id="dtBusy"></div>
     </div>
@@ -1272,7 +1272,7 @@ let skipped = new Set();
 const detailsLeft = () => remaining();
 function goDetails() {
   clearTimers(); show("details");
-  document.getElementById("dtTitle").textContent = S.title;
+  const t = document.getElementById("dtTitle"); if (t) t.textContent = S.title;
   renderDetails(true);
 }
 function readChart(id, j, v) {
@@ -1298,8 +1298,8 @@ function syncDetailsBar() {
   const prog = document.getElementById("dtProg");
   if (prog) prog.innerHTML = `<b>${left}</b> ${left === 1 ? "detail" : "details"} left${slides ? ` across ${slides} ${slides === 1 ? "slide" : "slides"}` : ""}<span class="dt-dots">${order.map(id => `<i class="${isDone(id) ? "on" : skipped.has(id) ? "off" : ""}"></i>`).join("")}</span>`;
   const go = document.getElementById("dtGo"), keep = document.getElementById("dtKeep");
-  if (go) go.className = "b b-blue" + (dirty ? "" : " dim");
-  if (keep) keep.className = "b b-out" + (dirty ? "" : " dim");
+  if (go) go.classList.toggle("dim", !dirty);
+  if (keep) keep.classList.toggle("dim", !dirty);
 }
 function updateDeck() {
   if (!dirty) return;
@@ -1364,7 +1364,7 @@ function renderDetails(first) {
           <button class="b b-out" onclick="openSource()"><i class="ph ph-plugs-connected"></i>Connect a source</button>
         </div>
       </div>
-      <div class="dt-sub">Pick a slide to add what it needs. The slides are previews: once you're done, keep the outline as it is or let us update the deck around your details.</div>
+      <div class="dt-sub">Pick a slide to add what it needs. The slides are previews: once you're done, we'll update the deck around your details.</div>
     </div>
     <div class="ov-grid">${S.slides.map((sl, i) => `
       <button class="ov-card ${i === ovSel ? "on" : ""} ${needIds(sl).length ? "" : "is-ready"}" onclick="selectSlide(${i})">
@@ -1372,8 +1372,11 @@ function renderDetails(first) {
         <div class="ov-cap"><span><span class="mono-n">${String(i + 1).padStart(2, "0")}</span> ${stripBr(sl.h)}</span><span data-badge="${i}">${slideBadge(sl)}</span></div>
       </button>`).join("")}</div>`;
   renderSheet(); syncDetailsBar(); requestAnimationFrame(fit);
+  const pn = document.getElementById("protoNav"); pn.style.top = "auto"; pn.style.bottom = "14px";   // the proto's own nav, out of the page's way
 }
 function selectSlide(i) { ovSel = i; renderDetails(); }
+// what's been added goes with you; skipped details come back as highlighted spots
+function skipToEditor() { skipped.forEach(id => gone.delete(id)); goEditorFromDetails(false); }
 function sheetField(id) {
   const s = S.slots[id];
   if (skipped.has(id)) return `<div class="pf pf-state"><div class="pf-top"><span class="pf-lab">${s.label}</span></div><div class="pf-note"><i class="ph ph-arrow-bend-down-right"></i>Skipped. Left out of the deck.<button onclick="unskip('${id}')">Undo</button></div></div>`;
