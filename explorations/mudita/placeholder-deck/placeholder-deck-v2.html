@@ -1,0 +1,1678 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- v2 of placeholder-deck.html: a details step sits between create and the editor -->
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🟨</text></svg>" />
+  <title>Placeholder deck v2: details before the editor</title>
+  <!-- Built on the live app as of 14 Dec 2026 (app.presentations.ai): home prompt box, chat with the docked
+       question card, editor with one-slide canvas. The blue (#0D99FF) is sampled from the live app. -->
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../../../design-system/icons/regular.css" />
+  <link rel="stylesheet" href="../../../design-system/icons/fill.css" />
+  <link rel="stylesheet" href="../../../design-system/icons/bold.css" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../../../design-system/pai.tailwind.js"></script>
+  <link rel="stylesheet" href="../../../design-system/pai.css" />
+
+  <style>
+    :root {
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --line: rgba(11,15,20,.09);
+      --line-2: rgba(11,15,20,.14);
+      --blue: #0D99FF;          /* live app primary */
+      --blue-hover: #0A86E0;
+      --blue-soft: #E5F4FF;     /* live user bubble */
+      /* what's missing = our selected-state blue, so it never blends into a green (or any) deck theme */
+      --fill-bg: rgba(13, 153, 255, .12);
+      --fill-bg-hover: rgba(13, 153, 255, .22);
+      --fill-edge: #0D99FF;
+      --fill-ink: #0A6FC2;
+      --done: #1F8A4C;
+      --ink: #171717; --ink-2: #525252; --ink-3: #8a8a8a;
+    }
+    * { -webkit-font-smoothing: antialiased; box-sizing: border-box; }
+    html, body { height: 100%; }
+    body { margin: 0; background: #f5f5f5; color: var(--ink); font-family: Inter, sans-serif; }
+    button { font: inherit; color: inherit; }
+    .stage { display: none; height: 100vh; }
+    .stage.is-active { display: flex; }
+    .fade-in { animation: fadeIn .4s var(--ease-out) both; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    @keyframes popIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+    @keyframes riseIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+
+    /* ---------- live-app atoms ---------- */
+    .b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 6px; border: 0; cursor: pointer;
+      font-size: 14px; font-weight: 500; white-space: nowrap; transition: background .15s var(--ease-out), box-shadow .15s var(--ease-out), transform .1s var(--ease-out); }
+    .b:active { transform: scale(.97); }
+    .b i { font-size: 16px; }
+    .b-blue { background: var(--blue); color: #fff; }
+    .b-blue:hover { background: var(--blue-hover); }
+    .b-blue.dim { background: #A4D2F8; pointer-events: none; }
+    .b-out { background: #fff; box-shadow: inset 0 0 0 1px #dcdcdc; }
+    .b-out:hover { box-shadow: inset 0 0 0 1px #bdbdbd; background: #fafafa; }
+    .b-grey { background: #f2f2f2; color: var(--ink); }
+    .b-grey:hover { background: #e9e9e9; }
+    .b-ghost { background: none; color: var(--ink-2); }
+    .b-ghost:hover { background: #f2f2f2; color: var(--ink); }
+    .b-sm { height: 28px; padding: 0 10px; font-size: 13px; }
+    .b-icon { width: 32px; padding: 0; }
+
+    /* ---------- home ---------- */
+    .side { width: 256px; flex: none; background: #fff; border-right: 1px solid var(--line); padding: 14px 12px; display: flex; flex-direction: column; gap: 4px; }
+    .nav-i { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 12px; border-radius: 6px; font-size: 14px; color: var(--ink-2); }
+    .nav-i i { font-size: 18px; }
+    .nav-i.on { background: #f2f2f2; color: var(--ink); font-weight: 500; }
+    .home-main { flex: 1; min-width: 0; overflow-y: auto; }
+    .home-top { height: 56px; border-bottom: 1px solid var(--line); background: #fff; display: flex; align-items: center; padding: 0 24px; }
+    .search { width: 448px; height: 36px; border-radius: 8px; box-shadow: inset 0 0 0 1px #e3e3e3; display: flex; align-items: center; gap: 8px; padding: 0 12px; color: var(--ink-3); font-size: 14px; }
+    .pbox { background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px #e3e3e3, 0 4px 16px -6px rgba(11,15,20,.12); padding: 16px 12px 10px; transition: box-shadow .2s var(--ease-out); }
+    .pbox:focus-within { box-shadow: 0 0 0 1.5px var(--blue), 0 4px 16px -6px rgba(13,153,255,.25); }
+    .pbox textarea { width: 100%; border: 0; outline: 0; resize: none; font-size: 16px; line-height: 1.5; padding: 0 8px; min-height: 66px; color: var(--ink); background: none; }
+    .pbox textarea::placeholder { color: #8f8f8f; }
+    .chip-b { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 6px; background: #fff; box-shadow: inset 0 0 0 1px #e3e3e3; font-size: 14px; color: var(--ink); cursor: pointer; border: 0; }
+    .chip-b i { font-size: 16px; color: var(--ink-2); }
+    .send { width: 32px; height: 32px; border-radius: 6px; border: 0; background: var(--blue); color: #fff; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background .15s, transform .1s var(--ease-out); }
+    .send:active { transform: scale(.94); }
+    .send.dim { background: #A4D2F8; pointer-events: none; }
+    .sugg { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 8px; background: #fff; box-shadow: inset 0 0 0 1px #e3e3e3;
+      font-size: 14px; line-height: 1.45; color: var(--ink); cursor: pointer; text-align: left; border: 0; transition: box-shadow .15s var(--ease-out), transform .12s var(--ease-out); }
+    .sugg:hover { box-shadow: inset 0 0 0 1px #c9c9c9, 0 4px 10px -4px rgba(11,15,20,.1); }
+    .sugg:active { transform: scale(.98); }
+    .sugg i { color: var(--ink-3); flex: none; margin-top: 2px; }
+
+    /* ---------- chat ---------- */
+    .chat { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .chat-top { height: 56px; flex: none; display: flex; align-items: center; padding: 0 240px; gap: 12px; border-bottom: 1px solid #e8e8e8; background: #f5f5f5; }
+    .pill { height: 24px; padding: 0 9px; border-radius: 999px; box-shadow: inset 0 0 0 1px #e3e3e3; font-size: 13px; color: var(--ink-2); display: inline-flex; align-items: center; }
+    .chat-scroll { flex: 1; overflow-y: auto; }
+    .chat-col { max-width: 760px; margin: 0 auto; padding: 32px 0 360px; }
+    .bubble { background: var(--blue-soft); border-radius: 12px; padding: 12px 16px; font-size: 14px; line-height: 1.45; max-width: 520px; }
+    .ai { font-size: 14px; line-height: 1.6; color: var(--ink); }
+    .ai ol { margin: 8px 0 0; padding-left: 20px; list-style: decimal; }
+    .ai ol li::marker { color: var(--ink-3); }
+    .thought { font-size: 14px; color: var(--ink-3); display: inline-flex; align-items: center; gap: 6px; }
+    .dock { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); width: 750px; max-width: calc(100vw - 32px); z-index: 20; }
+    .qcard { background: #fff; border-radius: 12px; box-shadow: 0 0 0 1px rgba(11,15,20,.06), 0 12px 32px -10px rgba(11,15,20,.18); padding: 22px 22px 16px; animation: riseIn .35s var(--ease-out) both; }
+    .need { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border-radius: 999px; background: #f5f5f5; font-size: 13px; color: var(--ink-2); }
+    .need i { font-size: 14px; color: var(--ink-3); }
+    .qfield { display: flex; gap: 12px; align-items: flex-start; border-radius: 10px; box-shadow: inset 0 0 0 1px #e3e3e3; padding: 12px; transition: box-shadow .15s var(--ease-out); }
+    .qfield:focus-within { box-shadow: inset 0 0 0 1.5px var(--blue); }
+    .qfield textarea { flex: 1; border: 0; outline: 0; resize: none; font-size: 14px; line-height: 1.5; min-height: 66px; background: none; color: var(--ink); }
+    .qfield textarea::placeholder { color: #8f8f8f; }
+    /* option rows, as in the live quick-question card: icon box, label, hairline between rows, field last */
+    .qrow { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 12px; border: 0; border-radius: 10px;
+      background: none; text-align: left; cursor: pointer; transition: background .12s var(--ease-out); }
+    .qrow + .qrow::before { content: ""; position: absolute; left: 12px; right: 12px; top: 0; border-top: 1px solid #ececec; }
+    .qrow:hover { background: #f5f5f5; }
+    .qrow:hover::before, .qrow:hover + .qrow::before { border-color: transparent; }
+    .qrow:active { transform: scale(.995); }
+    .qbox { width: 28px; height: 28px; flex: none; border-radius: 6px; background: #f2f2f2; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-2); font-size: 15px; }
+    .qbox-apps { width: auto; padding: 0 6px; background: none; }
+    .qlab { font-size: 15px; color: var(--ink); }
+    .qsub { font-size: 13px; color: var(--ink-3); margin-top: 1px; }
+    .qchev { color: #b5b5b5; font-size: 16px; transition: transform .15s var(--ease-out), color .15s; }
+    .qrow:hover .qchev { color: var(--ink-2); transform: translateX(2px); }
+    .qrow-field { cursor: text; margin-bottom: 6px; align-items: flex-start; padding: 12px; background: #fafafa; box-shadow: inset 0 0 0 1px #e3e3e3; }
+    .qrow-field + div .qrow:first-child::before, .qrow-field + .qrow::before { display: none; }
+    .qgroup + .qgroup { position: relative; }
+    .qgroup + .qgroup::before { content: ""; position: absolute; left: 12px; right: 12px; top: 0; border-top: 1px solid #ececec; z-index: 1; }
+    .qgroup:has(> .qrow:hover) + .qgroup::before, .qgroup + .qgroup:has(> .qrow:hover)::before { border-color: transparent; }
+    .qhead { cursor: default; }
+    .qhead:hover { background: none; }
+    .qhead:active { transform: none; }
+    .qcount { display: inline-flex; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 4px; border-radius: 10px; background: #f0f0f0; color: var(--ink-2);
+      font-size: 12px; font-weight: 500; align-items: center; justify-content: center; font-variant-numeric: tabular-nums; vertical-align: 1px; }
+    .qitems { padding: 0 12px 10px 54px; display: flex; flex-direction: column; gap: 2px; margin-top: -4px; }
+    .qitem { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 4px 4px 7px; border-radius: 8px; box-shadow: inset 0 0 0 1px #ededed; animation: fadeIn .25s var(--ease-out) both; }
+    .qitem + .qitem { margin-top: 2px; }
+    .qi-ico { width: 24px; height: 24px; flex: none; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; }
+    .qi-name { font-size: 14px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 0 1 auto; }
+    .qi-meta { flex: 1 1 0; min-width: 0; font-size: 12.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; gap: 4px; }
+    .qbar.qbar-in { flex: 1 1 0; width: auto; max-width: 160px; margin: 0 8px 0 0; }
+    .qhead-top { align-items: flex-start; }
+    .qhead-top .qbox { margin-top: 2px; }
+    .qi-x { width: 28px; height: 28px; flex: none; border: 0; border-radius: 6px; background: none; color: #a3a3a3; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+    .qi-x:hover { background: #f3f3f3; color: var(--ink); }
+    .qhead-apps { flex-wrap: wrap; row-gap: 8px; }
+    .logo-stack { display: inline-flex; margin-right: 4px; }
+    .logo-stack .app-logo { box-shadow: 0 0 0 2px #fff; }
+    .logo-stack .app-logo + .app-logo { margin-left: -5px; }
+    .app-logo { display: inline-flex; flex: none; align-items: center; justify-content: center; }
+    .qrow.is-busy, .qrow.is-filled { cursor: default; }
+    .qrow.is-busy:hover, .qrow.is-filled:hover { background: none; }
+    .qrow.is-busy:active, .qrow.is-filled:active { transform: none; }
+    .qrow.is-filled { animation: fadeIn .3s var(--ease-out) both; }
+    .qrow.is-busy .qlab { color: var(--ink-2); }
+    .qbar { display: block; height: 4px; margin-top: 8px; border-radius: 2px; background: #eee; overflow: hidden; width: 60%; }
+    .qbar span { display: block; height: 100%; width: 100%; background: var(--blue); transform-origin: left; animation: qbar 1.1s var(--ease-out) both; }
+    @keyframes qbar { from { transform: scaleX(.05); } to { transform: scaleX(1); } }
+    .ok-badge { position: absolute; right: -4px; bottom: -4px; width: 14px; height: 14px; border-radius: 50%; background: var(--done); color: #fff; font-size: 9px;
+      display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px #fff; }
+    .qrow-field::before { display: none; }
+    .qrow-field:hover { background: #fafafa; }
+    .qrow-field:focus-within { background: #fff; box-shadow: inset 0 0 0 1.5px var(--blue); }
+    .qrow-field:active { transform: none; }
+    .qrow-field textarea { flex: 1; border: 0; outline: 0; resize: none; font-size: 15px; line-height: 1.5; background: none; color: var(--ink); padding: 3px 0 0; min-height: 116px; }
+    .qrow-field textarea::placeholder { color: #8f8f8f; }
+    .qico { width: 26px; height: 26px; flex: none; border-radius: 6px; background: #f5f5f5; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-3); font-size: 14px; }
+    .app-dot { width: 18px; height: 18px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; color: #fff; box-shadow: 0 0 0 2px #fff; }
+    .qa { background: var(--blue-soft); border-radius: 12px; padding: 14px 16px; font-size: 14px; line-height: 1.5; max-width: 612px; }
+    .step-row { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--ink-3); padding: 4px 0; }
+    .step-row .st { width: 18px; display: inline-flex; justify-content: center; }
+    .step-row.on { color: var(--ink); }
+    .step-row.done { color: var(--ink-2); }
+    .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #e3e3e3; border-top-color: var(--blue); animation: spin .8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .shimmer { background: linear-gradient(90deg, #8a8a8a 0%, #8a8a8a 40%, #d4d4d4 50%, #8a8a8a 60%, #8a8a8a 100%); background-size: 200% 100%;
+      -webkit-background-clip: text; background-clip: text; color: transparent; animation: shim 1.8s linear infinite; }
+    @keyframes shim { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+
+    /* ---------- editor (live chrome) ---------- */
+    .ed { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+    .ed-top { height: 56px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 12px 0 10px; background: #fff; border-bottom: 1px solid var(--line); }
+    .ed-title { font-size: 15px; font-weight: 600; max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: 0 14px 0 6px; }
+    .tool-g { color: var(--ink-3); }
+    .tofill { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 6px; border: 0; cursor: pointer; font-size: 14px; font-weight: 500;
+      background: var(--fill-bg); color: var(--fill-ink); box-shadow: inset 0 0 0 1.5px rgba(201,143,0,.55); transition: background .15s var(--ease-out); }
+    .tofill:hover { background: var(--fill-bg-hover); }
+    .tofill.on { background: var(--fill-bg-hover); box-shadow: inset 0 0 0 1.5px var(--fill-edge); }
+    .tofill.done { background: #e7f5ec; color: var(--done); box-shadow: inset 0 0 0 1.5px rgba(31,138,76,.35); }
+    .avatar { width: 30px; height: 30px; border-radius: 50%; background: #F2541B; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; }
+    .split { display: inline-flex; }
+    .split .b:first-child { border-radius: 6px 0 0 6px; }
+    .split .b:last-child { border-radius: 0 6px 6px 0; width: 30px; padding: 0; box-shadow: inset 1px 0 0 rgba(255,255,255,.35); }
+    .ed-body { flex: 1; min-height: 0; display: flex; }
+    .thumbs { width: 206px; flex: none; overflow-y: auto; background: #fff; border-right: 1px solid var(--line); padding: 10px 8px 20px; }
+    .thumb { display: grid; grid-template-columns: 16px 1fr; gap: 4px; width: 100%; border: 0; background: none; padding: 0; margin-top: 10px; cursor: pointer; text-align: left; }
+    .thumb .tn { font-size: 13px; color: var(--ink-3); padding-top: 6px; }
+    .thumb.cur .tn { color: var(--blue); font-weight: 600; }
+    .t-frame { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 6px; overflow: hidden; box-shadow: 0 0 0 1px #e3e3e3; background: #fff; }
+    .thumb.cur .t-frame { box-shadow: 0 0 0 2px var(--blue); }
+    /* slide status sits in the number gutter, never on the slide: amber = spots left, green = done */
+    .thumb .tn { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .t-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fill-edge); }
+    .t-ok { font-size: 11px; color: var(--done); }
+    .stagewrap { flex: 1; min-width: 0; position: relative; background: #f3f3f3; display: flex; align-items: center; justify-content: center; padding: 28px 28px 92px; }
+    .slide-wrap { position: relative; aspect-ratio: 16/9; }
+    .slide-wrap .s-frame { position: absolute; inset: 0; border-radius: 4px; overflow: hidden; box-shadow: 0 1px 3px rgba(11,15,20,.08), 0 0 0 1px rgba(11,15,20,.04); }
+    .slide-scale { width: 960px; height: 540px; transform-origin: top left; }
+    .slide-anim { animation: slideIn .28s var(--ease-out) both; }
+    @keyframes slideIn { from { opacity: .4; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+    .floatbar { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 10px; background: #fff;
+      box-shadow: 0 0 0 1px rgba(11,15,20,.06), 0 6px 20px -6px rgba(11,15,20,.18); }
+    .floatbar .b { height: 36px; font-size: 14px; color: var(--ink-2); }
+    .ai-blue { color: var(--blue) !important; }
+
+    /* ---------- slides (rendered at 960×540, scaled) ---------- */
+    .slide { position: relative; width: 960px; height: 540px; overflow: hidden; padding: 56px 64px; display: flex; flex-direction: column; }
+    /* Granola: green throughout, no cream. Light green content slides, deep green title and closing slides */
+    .th-granola { --bg: #F2F7F1; --fg: #10281A; --mut: #52665A; --acc: #2C7A4B; --soft: #DCEBDD; --card: #FFFFFF; background: var(--bg); color: var(--fg); font-family: Inter, sans-serif; }
+    .th-granola.is-dark { --bg: #143724; --fg: #F1F7F0; --mut: #A7C3AE; --acc: #8EDB9F; --soft: rgba(142,219,159,.10);
+      /* blue still reads on deep green: brighter edge, light ink */
+      --fill-bg: rgba(13, 153, 255, .26); --fill-bg-hover: rgba(13, 153, 255, .40); --fill-edge: #4DB5FF; --fill-ink: #D2ECFF; }
+    .th-granola .h { font-family: Newsreader, Georgia, serif; font-weight: 500; letter-spacing: -.01em; }
+    .th-review { --bg: #FFFFFF; --fg: #101828; --mut: #5B6475; --acc: #3D4FD6; --soft: #EEF0FB; --card: #F7F8FC; background: var(--bg); color: var(--fg); font-family: Inter, sans-serif; }
+    .th-review .h { font-weight: 700; letter-spacing: -.02em; }
+    .slide .eyebrow { font-size: 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--acc); }
+    .slide .h1 { font-size: 64px; line-height: 1.04; margin-top: 18px; }
+    .slide .h2 { font-size: 40px; line-height: 1.1; }
+    .slide .sub { font-size: 20px; line-height: 1.45; color: var(--mut); }
+    .slide .foot { margin-top: auto; display: flex; justify-content: space-between; font-size: 13px; color: var(--mut); }
+    .kpis { display: grid; gap: 16px; margin-top: auto; }
+    .kpi { background: var(--card); border-radius: 12px; padding: 22px 22px 24px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 14px; min-height: 160px; }
+    .kpi .k-lab { font-size: 15px; color: var(--mut); line-height: 1.3; }
+    .kpi .k-val { font-size: 52px; font-weight: 600; letter-spacing: -.02em; line-height: 1; margin-top: auto; }
+    .th-granola .kpi .k-val { font-family: Newsreader, Georgia, serif; font-weight: 500; }
+    .cards3.is-4 { gap: 14px; }
+    .cards3.is-4 .c3 { padding: 20px; gap: 10px; }
+    .cards3.is-4 .c-body { font-size: 16px; line-height: 1.42; }
+    .src-line { position: absolute; left: 64px; right: 64px; bottom: 22px; font-size: 11px; color: var(--mut); opacity: .85; }
+    .risk-head { display: grid; grid-template-columns: 1.25fr 1fr; gap: 36px; margin-top: 30px; padding-bottom: 10px; border-bottom: 2px solid var(--acc);
+      font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--acc); }
+    .risks { display: flex; flex-direction: column; }
+    .risk-row { display: grid; grid-template-columns: 1.25fr 1fr; gap: 36px; padding: 16px 0; border-bottom: 1px solid rgba(0,0,0,.08); font-size: 17px; line-height: 1.4; }
+    .risk-row .r-status { color: var(--mut); }
+    /* a fact found on the web: reads as normal slide text; in the editor a hover shows where it came from */
+    .slot.web { background: none !important; outline: none !important; color: inherit; cursor: text; position: relative; }
+    .s-frame .slot.web:hover { text-decoration: underline dotted rgba(0,0,0,.35); text-underline-offset: 4px; }
+    .s-frame .slot.web:hover::after { content: attr(data-web); position: absolute; left: 0; top: calc(100% + 6px); z-index: 5; white-space: nowrap;
+      padding: 5px 9px; border-radius: 6px; background: #171717; color: #fff; font: 500 12px/1.2 Inter, sans-serif; letter-spacing: 0; text-transform: none; }
+    .cards3 { display: grid; gap: 18px; margin-top: 36px; flex: 1; }
+    .c3 { background: var(--card); border-radius: 12px; padding: 24px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.06); display: flex; flex-direction: column; gap: 12px; }
+    .c3 .c-num { font-size: 15px; font-weight: 600; color: var(--acc); }
+    .c3 .c-eye { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+    .c3 .c-body { font-size: 22px; line-height: 1.35; }
+    .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 36px; flex: 1; }
+    .col-h { font-size: 15px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--acc); margin-bottom: 14px; }
+    .col-body { font-size: 26px; line-height: 1.35; }
+    .th-granola .col-body { font-family: Newsreader, Georgia, serif; }
+    .rows { margin-top: 34px; display: flex; flex-direction: column; }
+    .row { display: grid; grid-template-columns: 64px 1fr; align-items: baseline; padding: 20px 0; border-top: 1px solid rgba(0,0,0,.1); font-size: 26px; line-height: 1.3; }
+    .row .r-n { font-size: 18px; font-weight: 600; color: var(--acc); }
+    .chartrow { display: grid; grid-template-columns: 1.5fr 1fr; gap: 44px; margin-top: 30px; flex: 1; min-height: 0; }
+    .bars { position: relative; display: flex; align-items: flex-end; gap: 18px; height: 300px; padding-bottom: 28px; border-bottom: 1px solid rgba(0,0,0,.14); }
+    .bar { flex: 1; position: relative; border-radius: 4px 4px 0 0; background: var(--acc); }
+    .bar .b-v { position: absolute; top: -26px; left: 0; right: 0; text-align: center; font-size: 15px; font-weight: 600; color: var(--fg); }
+    .bar .b-m { position: absolute; bottom: -28px; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--mut); }
+    .ship-list { display: flex; flex-direction: column; gap: 22px; margin-top: 6px; }
+    .ship-li { display: flex; gap: 14px; font-size: 25px; line-height: 1.35; }
+    .ship-li i { color: var(--acc); font-size: 26px; margin-top: 3px; flex: none; }
+    .shot { height: 100%; min-height: 260px; border-radius: 12px; overflow: hidden; position: relative; }
+    .deco-ring { position: absolute; right: -120px; top: -80px; width: 520px; height: 520px; border-radius: 50%; border: 70px solid var(--soft); }
+
+    /* ---------- the slot: one highlighter treatment on every theme ---------- */
+    .slot { cursor: pointer; border-radius: 4px; background: var(--fill-bg); outline: 2px dashed var(--fill-edge); outline-offset: 0;
+      color: var(--fill-ink); padding: 0 .18em; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+      transition: background .15s var(--ease-out), outline-color .15s var(--ease-out); }
+    .slot:hover, .slot.is-open { background: var(--fill-bg-hover); outline-style: solid; }
+    .slot.k-text, .slot.k-li { font-style: normal; }
+    .slot-block { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; text-align: center; }
+    .slot.filled { background: transparent; outline-color: transparent; color: inherit; padding: 0; cursor: text; }
+    .slot.filled:hover { outline: 1px solid rgba(0,0,0,.12); outline-offset: 3px; }
+    .slot.just-filled { animation: settle .7s var(--ease-out); }
+    @keyframes settle { 0% { background: rgba(31,138,76,.22); } 100% { background: transparent; } }
+    .slot .s-hint { font-size: .62em; font-weight: 500; letter-spacing: 0; opacity: .9; }
+    .ghost-bars { position: absolute; inset: 0 0 28px; display: flex; align-items: flex-end; gap: 18px; }
+    .ghost-bars span { flex: 1; border-radius: 4px 4px 0 0; background: repeating-linear-gradient(135deg, rgba(13,153,255,.28) 0 6px, rgba(13,153,255,.08) 6px 12px); }
+    .chart-slot { position: relative; height: 300px; }
+    .chart-tag { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); white-space: nowrap; background: #fff; color: var(--fill-ink);
+      font-size: 15px; font-weight: 600; padding: 8px 14px; border-radius: 6px; outline: 2px dashed var(--fill-edge); box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+    .chart-slot:hover .chart-tag { outline-style: solid; }
+
+    /* typing in place */
+    /* editing looks like the live selection: a thin blue box, no tint */
+    .slot.editing { position: relative; background: transparent; outline: 1.5px solid var(--blue); outline-offset: 4px; color: var(--fg); cursor: text; caret-color: var(--blue);
+      display: inline-block; min-width: 1.2em; }
+    .slot.editing:empty::before { content: attr(data-ph); color: var(--fill-ink); opacity: .55; pointer-events: none; }
+    .slot.editing:focus { outline-style: solid; }
+    .chart-editing { outline: none !important; background: none !important; }
+    .ebar { background: var(--acc); transition: height .25s var(--ease-out); min-height: 4px; }
+    .ebar.ghost { background: repeating-linear-gradient(135deg, rgba(13,153,255,.28) 0 6px, rgba(13,153,255,.08) 6px 12px); }
+    .bar-in { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: 74px; height: 34px; border-radius: 6px; border: 0; outline: 0;
+      text-align: center; font: 600 16px Inter, sans-serif; color: var(--fg); background: #fff; box-shadow: 0 0 0 2px var(--fill-edge); }
+    .bar-in:focus { box-shadow: 0 0 0 2px var(--fill-edge), 0 0 0 6px rgba(13,153,255,.18); }
+    .bar-in::placeholder { color: #9cc9ee; }
+    .ctx-bar { position: absolute; top: 100px; left: 50%; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 2px; height: 44px; padding: 0 6px;
+      border-radius: 10px; background: #fff; box-shadow: 0 0 0 1px rgba(11,15,20,.06), 0 6px 20px -6px rgba(11,15,20,.18); white-space: nowrap; animation: ctxIn .18s var(--ease-out) both; }
+    @keyframes ctxIn { from { opacity: 0; transform: translate(-50%, -4px); } to { opacity: 1; transform: translate(-50%, 0); } }
+    .cx-spot { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 4px; font-size: 14px; font-weight: 500; color: var(--ink); max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+    .cx-ico { width: 24px; height: 24px; flex: none; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px;
+      background: var(--fill-bg); color: var(--fill-ink); outline: 1px dashed var(--fill-edge); outline-offset: -1px; }
+    .cx-sep { width: 1px; height: 20px; background: #e6e6e6; margin: 0 4px; }
+    .cx-b { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 0; border-radius: 6px; background: none; cursor: pointer;
+      font-size: 14px; color: var(--ink-2); transition: background .12s var(--ease-out), color .12s; }
+    .cx-b i { font-size: 17px; }
+    .cx-b:hover { background: #f3f3f3; color: var(--ink); }
+    .cx-b:active { transform: scale(.96); }
+    .cx-i { width: 32px; padding: 0; justify-content: center; }
+    .cx-next { color: var(--blue); font-weight: 500; }
+    .cx-next:hover { color: var(--blue-hover); background: var(--blue-soft); }
+    .cx-del:hover { color: #D92D20; background: #FEF0EE; }
+
+    /* highlights off: a preview of the deck as a stranger would see it */
+    .hl-off .slot:not(.filled) { background: transparent; outline-color: transparent; color: var(--mut); }
+    .hl-off .ghost-bars span { background: rgba(0,0,0,.06); }
+    .hl-off .chart-tag { outline-color: transparent; color: var(--mut); box-shadow: none; }
+
+    /* removed: the element leaves the layout and the grid reflows */
+    .is-removed { display: none !important; }
+    /* presenting: anything still empty is hidden, so nothing yellow reaches the audience */
+    .presenting .grp.has-empty, .presenting .slot:not(.filled) { display: none !important; }
+    /* …and the grids close the gaps they leave */
+    .presenting .kpis, .presenting .cards3 { grid-template-columns: none !important; grid-auto-flow: column; grid-auto-columns: 1fr; }
+    .presenting .twocol:has(> .grp.has-empty) { grid-template-columns: 1fr !important; }
+
+
+    /* ---------- fill-in panel ---------- */
+    .panel { width: 330px; flex: none; display: flex; flex-direction: column; background: #fff; border-left: 1px solid var(--line); }
+    .panel.closed { display: none; }
+    .pn-head { padding: 16px 16px 14px; border-bottom: 1px solid var(--line); }
+    .seg-bar { display: flex; gap: 2px; margin-top: 12px; }
+    .seg-bar span { flex: 1; height: 6px; border-radius: 2px; background: var(--fill-bg-hover); transition: background .3s var(--ease-out); }
+    .seg-bar span.done { background: var(--done); }
+    .seg-bar span.gone { background: #e5e5e5; }
+    .pn-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+    .pn-list { flex: 1; overflow-y: auto; padding: 4px 8px 20px; }
+    .pn-group { font-size: 12px; font-weight: 600; color: var(--ink-3); padding: 14px 8px 6px; display: flex; justify-content: space-between; }
+    .pn-row { display: grid; grid-template-columns: 22px 1fr 16px; gap: 10px; align-items: center; width: 100%; height: 36px; padding: 0 8px; border-radius: 8px; border: 0; background: none; text-align: left; cursor: pointer; transition: background .12s var(--ease-out); }
+    .pn-row:hover, .pn-row.is-open { background: #f3f3f3; }
+    .pn-ico { width: 22px; height: 22px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; background: var(--fill-bg); color: var(--fill-ink); outline: 1px dashed var(--fill-edge); outline-offset: -1px; }
+    .pn-row.done .pn-ico { background: #e7f5ec; color: var(--done); outline-color: transparent; }
+    .pn-row.gone .pn-ico { background: #f0f0f0; color: var(--ink-3); outline-color: transparent; }
+    .pn-lab { font-size: 13.5px; font-weight: 400; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pn-sub { font-size: 12.5px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pn-row.done .pn-sub { color: var(--ink-2); }
+    .pn-row.gone .pn-lab { color: var(--ink-3); text-decoration: line-through; }
+    /* slide headings: a monospace overline, so they read as structure and the field labels read as content */
+    .pf-group { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 18px; padding: 14px 4px 6px; border: 0; border-top: 1px solid var(--line); background: none;
+      cursor: pointer; text-align: left; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10.5px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+    .pn-list > .pf-group:first-child { margin-top: 4px; border-top: 0; }
+    .pf-gn { color: var(--ink-2); }
+    .pf-gt { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pf-group:hover .pf-gt { color: var(--ink-2); }
+    .pf { padding: 6px 4px 10px; }
+    .pf-lab { display: block; font-size: 13.5px; font-weight: 500; color: var(--ink); margin-bottom: 6px; }
+    .pf-hint { font-size: 12px; color: var(--ink-3); margin: -2px 0 6px; }
+    .pf-in { width: 100%; border: 0; outline: 0; border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 13.5px; line-height: 1.45; color: var(--ink); resize: none;
+      background: #fff; box-shadow: inset 0 0 0 1px #e2e2e2; transition: box-shadow .12s, background .12s; }
+    .pf-in::placeholder { color: #a3a3a3; }
+    .pf-in:focus { background: #fff !important; box-shadow: inset 0 0 0 1.5px var(--blue), 0 0 0 3px rgba(13,153,255,.14) !important; }
+    .pf-num { font-variant-numeric: tabular-nums; }
+    .pf-chart { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+    .pf-chart label span { display: block; font-size: 11px; color: var(--ink-3); text-align: center; margin-bottom: 3px; }
+    .pf-chart .pf-in { padding: 7px 2px; text-align: center; font-variant-numeric: tabular-nums; }
+    .pf-drop { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px; border: 1px dashed #d4d4d4; border-radius: 8px;
+      background: #fafafa; color: var(--ink-2); font-size: 13px; font-weight: 500; cursor: pointer; transition: background .12s, border-color .12s; }
+    .pf-drop:hover { background: #f4f4f4; border-color: #bdbdbd; }
+    .pf-drop i { font-size: 18px; }
+    .pf-drop span { font-weight: 400; font-size: 12px; color: var(--ink-3); }
+    .pf-file { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); padding: 6px 4px 6px 10px; border-radius: 8px; box-shadow: inset 0 0 0 1px #e2e2e2; }
+    .pf-file i { color: var(--done); font-size: 16px; } .pf-file .b { margin-left: auto; }
+    /* details step */
+    .dt { position: relative; flex: 1; display: flex; flex-direction: column; background: #f5f5f5; }
+    .dt-top { height: 56px; flex: none; display: flex; align-items: center; gap: 12px; padding: 0 16px; background: #fff; border-bottom: 1px solid var(--line); }
+    .dt-title { font-size: 15px; font-weight: 600; }
+    .dt-scroll { flex: 1; overflow-y: auto; }
+    .dt-col { max-width: 1120px; margin: 0 auto; padding: 84px 32px 140px; }
+    .dt-head { margin-bottom: 28px; }
+    .dt-h1 { font-size: 28px; line-height: 1.2; font-weight: 500; color: var(--ink-3); letter-spacing: -.01em; }
+    .dt-h1 span { color: var(--ink); font-weight: 700; }
+    .dt-sub { margin-top: 10px; font-size: 14.5px; color: var(--ink-2); max-width: 620px; line-height: 1.5; }
+    .dt-row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 32px; padding: 24px; margin-bottom: 14px; background: #fff; border-radius: 14px;
+      box-shadow: 0 0 0 1px rgba(11,15,20,.05), 0 1px 2px rgba(11,15,20,.04); }
+    /* a slide with nothing to add stays small, so the page is mostly the slides that need you */
+    .dt-row.is-done { grid-template-columns: 240px 1fr; gap: 24px; padding: 14px 24px 14px 14px; align-items: center; }
+    .dt-row.is-done .dt-left { display: contents; }
+    .dt-row.is-done .dt-num { display: none; }
+    .dt-row.is-done .dt-fields { padding-top: 0; }
+    .dt-row.is-done .dt-none b { font-weight: 500; color: var(--ink-2); }
+    .dt-num { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 10.5px; font-weight: 500;
+      letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+    .dt-num span { color: var(--ink-2); }
+    .d-frame { width: 100%; aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px rgba(11,15,20,.08); cursor: default; }
+    .d-frame .slide-scale { transform-origin: top left; }
+    .d-frame [data-slot] { cursor: pointer; }
+    .dt-fields { display: flex; flex-direction: column; justify-content: flex-start; padding-top: 22px; }
+    .dt-fields .pf { padding: 0 0 14px; }
+    .dt-none { display: flex; align-items: flex-start; gap: 8px; font-size: 13.5px; line-height: 1.45; color: var(--ink-3); }
+    .dt-none i { margin-top: 1px; }
+    .dt-none i { color: var(--done); font-size: 17px; }
+    .dt-bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px 18px; background: linear-gradient(rgba(245,245,245,0), #f5f5f5 40%); pointer-events: none; }
+    .dt-bar-in { pointer-events: auto; max-width: 1056px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 18px; border-radius: 14px; background: #fff;
+      box-shadow: 0 0 0 1px rgba(11,15,20,.06), 0 10px 30px -10px rgba(11,15,20,.22); }
+    .dt-prog { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--ink-2); }
+    .dt-prog b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .dt-dots { display: inline-flex; gap: 3px; }
+    .dt-dots i { width: 6px; height: 6px; border-radius: 50%; background: #e2e2e2; transition: background .2s; }
+    .dt-dots i.on { background: var(--done); }
+    .dt-busy { position: absolute; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(245,245,245,.72); backdrop-filter: blur(3px); }
+    .dt-busy.on { display: flex; animation: fadeIn .2s var(--ease-out) both; }
+    .dtb-card { width: 360px; padding: 20px 22px 14px; border-radius: 14px; background: #fff; box-shadow: 0 0 0 1px rgba(11,15,20,.06), 0 20px 40px -12px rgba(11,15,20,.25); }
+    .dtb-h { font-size: 16px; font-weight: 600; margin-bottom: 8px; }
+    .pn-refresh { border-top: 1px solid var(--line); padding: 12px 16px 12px; }
+    .pn-rhint { font-size: 12px; color: var(--ink-3); margin-top: 6px; text-align: center; }
+    .is-refreshing .s-frame, .is-refreshing .t-frame { position: relative; }
+    .is-refreshing .s-frame::after, .is-refreshing .t-frame::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit;
+      background: linear-gradient(100deg, rgba(255,255,255,0) 30%, rgba(255,255,255,.65) 50%, rgba(255,255,255,0) 70%) 0 0 / 250% 100%; animation: shimmer 1.1s linear infinite; }
+    @keyframes shimmer { from { background-position: 150% 0; } to { background-position: -100% 0; } }
+    .pn-foot { border-top: 1px solid var(--line); padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--ink-2); }
+
+    /* ---------- popover, modal, toast ---------- */
+    .pop { position: fixed; z-index: 60; width: 340px; background: #fff; border-radius: 12px; padding: 14px;
+      box-shadow: 0 0 0 1px rgba(11,15,20,.08), 0 12px 32px -8px rgba(11,15,20,.22), 0 2px 6px rgba(11,15,20,.06);
+      transform-origin: var(--ox, 50%) var(--oy, 0%); animation: popIn .18s var(--ease-out) both; }
+    .pop-in { width: 100%; border: 0; border-radius: 8px; padding: 9px 11px; font-size: 14px; line-height: 1.45; color: var(--ink); resize: none;
+      box-shadow: inset 0 0 0 1px var(--line-2); outline: 0; background: #fff; transition: box-shadow .15s var(--ease-out); }
+    .pop-in:focus { box-shadow: inset 0 0 0 1.5px var(--blue), 0 0 0 3px rgba(13,153,255,.12); }
+    .kbd { display: inline-flex; align-items: center; height: 18px; padding: 0 5px; border-radius: 4px; font-size: 11px; color: var(--ink-3); box-shadow: inset 0 0 0 1px var(--line-2); }
+    .chart-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .chart-grid label { font-size: 11.5px; color: var(--ink-3); display: block; margin-bottom: 3px; }
+    .scrim { position: fixed; inset: 0; z-index: 70; background: rgba(10,25,37,.32); display: flex; align-items: center; justify-content: center; animation: fadeOnly .2s var(--ease-out) both; }
+    @keyframes fadeOnly { from { opacity: 0; } }
+    .modal { width: 520px; max-width: calc(100vw - 32px); background: #fff; border-radius: 14px; padding: 22px; box-shadow: 0 24px 60px -12px rgba(11,15,20,.35); animation: popIn .22s var(--ease-out) both; }
+    .src-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border-radius: 10px; border: 0; cursor: pointer; text-align: left; background: #fff; box-shadow: inset 0 0 0 1px #e3e3e3; transition: box-shadow .15s; }
+    .src-row:hover { box-shadow: inset 0 0 0 1px #c9c9c9; }
+    .hl-ico { width: 36px; height: 36px; border-radius: 8px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--fill-bg); outline: 1.5px dashed var(--fill-edge); outline-offset: -1.5px; color: var(--fill-ink); font-size: 18px; }
+    .toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 80; background: #171717; color: #fff; border-radius: 10px; padding: 12px 16px;
+      font-size: 14px; display: flex; align-items: center; gap: 12px; box-shadow: 0 12px 30px -8px rgba(11,15,20,.4); animation: toastIn .3s var(--ease-out) both; }
+    @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 10px); } }
+    .toast button { color: #fff; background: rgba(255,255,255,.14); border: 0; border-radius: 6px; height: 28px; padding: 0 10px; font-size: 13px; font-weight: 500; cursor: pointer; }
+    .present { position: fixed; inset: 0; z-index: 90; background: #000; display: flex; align-items: center; justify-content: center; }
+    .present .p-frame { position: relative; width: min(100vw, calc(100vh * 16 / 9)); aspect-ratio: 16/9; overflow: hidden; }
+    .present .p-hud { position: absolute; bottom: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; align-items: center; color: rgba(255,255,255,.7); font-size: 13px; }
+    .present .p-hud button { background: rgba(255,255,255,.12); color: #fff; border: 0; border-radius: 6px; height: 30px; padding: 0 10px; cursor: pointer; }
+
+    .proto-nav { position: fixed; left: 12px; bottom: 12px; transition: left .2s, opacity .15s ease-out, transform .15s ease-out; z-index: 100; display: flex; gap: 4px; align-items: center; padding: 4px; border-radius: 10px;
+      background: rgba(255,255,255,.94); backdrop-filter: blur(8px); box-shadow: 0 0 0 1px var(--line), 0 6px 18px -6px rgba(11,15,20,.2); font-size: 12px; }
+    .proto-nav.is-hidden { opacity: 0; pointer-events: none; transform: translateY(4px); }
+    .proto-nav button { border: 0; background: none; height: 26px; padding: 0 9px; border-radius: 6px; cursor: pointer; color: var(--ink-2); font-weight: 500; }
+    .proto-nav button.on { background: #171717; color: #fff; }
+    .proto-nav .sep { width: 1px; height: 16px; background: var(--line-2); margin: 0 4px; }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+
+  <!-- 1 · HOME (live) -->
+  <section id="st-home" class="stage">
+    <aside class="side">
+      <div class="flex items-center gap-3" style="padding:4px 6px 12px;">
+        <span style="width:32px;height:32px;border-radius:8px;background:#1F6B43;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:600;">M</span>
+        <div><div style="font-size:14px;font-weight:600;">Mudita's Workspace</div><div style="font-size:12px;color:var(--ink-3)">Pro plan · 1 member</div></div>
+      </div>
+      <button class="b b-blue" style="height:36px; margin-bottom:12px;"><i class="ph ph-plus"></i>New deck</button>
+      <div class="nav-i on"><i class="ph ph-house"></i>Home</div>
+      <div class="nav-i"><i class="ph ph-cards"></i>Templates</div>
+      <div class="nav-i"><i class="ph ph-database"></i>Data sources</div>
+      <div class="nav-i"><i class="ph ph-paint-brush"></i>Brand Kit</div>
+      <div class="nav-i"><i class="ph ph-pen-nib"></i>Hire an expert</div>
+    </aside>
+    <div class="home-main">
+      <div class="home-top"><div class="search"><i class="ph ph-magnifying-glass"></i>Search decks, settings, actions</div></div>
+      <div style="max-width:720px; margin:0 auto; padding:56px 0;">
+        <h1 style="font-size:32px; font-weight:700; letter-spacing:-.02em; text-align:center; margin:0 0 24px;">What are you presenting next?</h1>
+        <div class="pbox">
+          <textarea id="pin" placeholder="Seed pitch for a scheduling app for dental clinics"></textarea>
+          <div class="flex items-center gap-1.5">
+            <button class="chip-b" style="width:32px; justify-content:center; padding:0;"><i class="ph ph-plus"></i></button>
+            <button class="chip-b"><i class="ph ph-link"></i>Connect apps</button>
+            <button class="chip-b"><i class="ph ph-paint-brush"></i>Brand kit<i class="ph ph-caret-down" style="font-size:12px"></i></button>
+            <button class="chip-b"><i class="ph ph-sliders-horizontal"></i>Options</button>
+            <div class="flex-1"></div>
+            <button id="send" class="send dim" onclick="submitPrompt()"><i class="ph-bold ph-arrow-up"></i></button>
+          </div>
+        </div>
+        <div style="font-size:14px; color:var(--ink-3); margin:24px 0 10px;">Prompts with nothing behind them</div>
+        <div class="grid gap-3" style="grid-template-columns:1fr 1fr;">
+          <button class="sugg" onclick="pickSugg('granola')"><span>Monthly progress update for Granola</span><i class="ph ph-arrow-up-left"></i></button>
+          <button class="sugg" onclick="pickSugg('review')"><span>My self-review for H2</span><i class="ph ph-arrow-up-left"></i></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2 · CHAT (live) -->
+  <section id="st-chat" class="stage">
+    <div class="chat">
+      <div class="chat-top">
+        <button class="b b-ghost b-icon" onclick="jump('home')"><i class="ph ph-arrow-left" style="font-size:18px"></i></button>
+        <span class="pill">Auto · 10 credits a slide</span>
+        <div class="flex-1"></div>
+        <button class="b b-ghost b-icon"><i class="ph ph-x" style="font-size:18px"></i></button>
+      </div>
+      <div class="chat-scroll" id="chatScroll"><div class="chat-col" id="chatCol"></div></div>
+      <div class="dock" id="dock"></div>
+    </div>
+  </section>
+
+  <!-- 3 · DETAILS: the deck is designed, the user adds what only they know, then Update deck opens the editor -->
+  <section id="st-details" class="stage">
+    <div class="dt">
+      <div class="dt-top">
+        <button class="b b-ghost b-icon" onclick="jump('chat')" title="Back"><i class="ph ph-arrow-left" style="font-size:18px"></i></button>
+        <span class="dt-title" id="dtTitle"></span>
+        <div class="flex-1"></div>
+        <button class="b b-ghost" onclick="goEditorFromDetails(false)">Skip to editor</button>
+      </div>
+      <div class="dt-scroll" id="dtScroll"><div class="dt-col" id="dtCol"></div></div>
+      <div class="dt-bar">
+        <div class="dt-bar-in">
+          <div class="dt-prog" id="dtProg"></div>
+          <div class="flex-1"></div>
+          <button class="b b-out" onclick="openNotes()"><i class="ph ph-clipboard-text"></i>Paste notes</button>
+          <button class="b b-out" onclick="openSource()"><i class="ph ph-plugs-connected"></i>Connect a source</button>
+          <button id="dtGo" class="b b-blue" onclick="updateDeck()"><i class="ph ph-arrows-clockwise"></i>Update deck</button>
+        </div>
+      </div>
+      <div class="dt-busy" id="dtBusy"></div>
+    </div>
+  </section>
+
+  <!-- 4 · EDITOR (live) -->
+  <section id="st-editor" class="stage">
+    <div class="ed">
+      <div class="ed-top">
+        <button class="b b-ghost b-icon"><i class="ph ph-house" style="font-size:18px"></i></button>
+        <div class="ed-title" id="edTitle"></div>
+        <button class="b b-ghost tool-g"><i class="ph ph-shield-check"></i>Review</button>
+        <button class="b b-ghost tool-g"><i class="ph ph-copy"></i>Verify</button>
+        <button class="b b-ghost tool-g"><i class="ph ph-lightbulb"></i>Coverage</button>
+        <button id="tofill" class="tofill on" onclick="togglePanel()"></button>
+        <div class="flex-1"></div>
+        <button class="b b-ghost b-icon tool-g"><i class="ph ph-arrow-counter-clockwise"></i></button>
+        <span class="avatar">M</span>
+        <button class="b b-out" style="margin-left:6px" onclick="guard('Share')"><i class="ph ph-share-network"></i>Share</button>
+        <button class="b b-out" onclick="guard('Present')"><i class="ph ph-play"></i>Present</button>
+        <span class="split"><button class="b b-blue" onclick="guard('Export')"><i class="ph ph-download-simple"></i>Export as PPT</button><button class="b b-blue"><i class="ph ph-caret-down"></i></button></span>
+        <button class="b b-ghost b-icon"><i class="ph ph-dots-three-vertical" style="font-size:18px"></i></button>
+      </div>
+      <div class="ed-body">
+        <aside class="thumbs" id="thumbs"></aside>
+        <main class="stagewrap" id="stagewrap">
+          <div class="slide-wrap" id="slideWrap"></div>
+          <div class="floatbar">
+            <button class="b b-ghost"><i class="ph ph-plus"></i>Insert</button>
+            <button class="b b-ghost"><i class="ph ph-palette"></i>Style</button>
+            <button class="b b-ghost ai-blue"><i class="ph ph-sparkle"></i>Edit with AI</button>
+            <button class="b b-ghost b-icon"><i class="ph ph-dots-three-vertical"></i></button>
+          </div>
+        </main>
+        <aside class="panel" id="panel"></aside>
+      </div>
+    </div>
+  </section>
+
+  <div class="proto-nav" id="protoNav"></div>
+
+<script>
+/* =====================================================================
+   DATA: two prompts with nothing behind them. Each slot is one spot the
+   user owns: a kind (how it is filled), a label (what it is), a hint
+   (what good looks like) and a mask (the shape it holds on the slide).
+   ===================================================================== */
+const SCEN = {
+  granola: {
+    prompt: "November board update for Granola",
+    title: "Granola, November 2026 board update",
+    theme: "th-granola",
+    knowWhat: "Granola",
+    ask: {
+      apps: [["N","#111","Notion"],["S","#1E8E3E","Google Sheets"],["L","#5E6AD2","Linear"]],
+    },
+    gen: ["Searching the web for Granola's November", "Found 9 public facts, with sources", "Designing 9 slides for a board", "Highlighting what only you know"],
+    // web: what a search turned up, filled in with its source. Everything else is a spot for the user.
+    web: true,   // facts found on the web are the slots marked `web`
+    slides: [
+      { lay: "title", eyebrow: "Board update · Confidential", h: "Granola,<br>November 2026", by: "presenter", foot: ["Board of directors", "December 2026"] },
+      { lay: "glance", h: "November in brief", sum: "summary", kpis: [["ARR","arr"],["Net new ARR","nnarr"],["Net revenue retention","nrr"],["Paid workspaces","paid"]] },
+      { lay: "chart", h: "ARR, last six months", months: ["Jun","Jul","Aug","Sep","Oct","Nov"], chart: "chart", take: "take", unit: ["$","M"] },
+      { lay: "ship", h: "What we shipped", items: ["ship1","ship2","ship3"], img: "shot", src: "Sources: granola.ai/blog (11 Nov 2026), docs.granola.ai changelog (Nov 2026)" },
+      { lay: "cards", h: "Market and position", cards: [["Category","mk1"],["Rivals","mk2"],["Pricing","mk3"],["In our deals","mk4"]],
+        src: "Sources: Gladia meeting assistant market map (May 2026), vendor pricing pages (Oct to Nov 2026)" },
+      { lay: "glance", h: "Cash and runway", sum: "raise", kpis: [["Cash in bank","cash"],["Net burn a month","burn"],["Runway, months","runway"],["Headcount","heads"]],
+        src: "Source: TechCrunch, 25 Mar 2026" },
+      { lay: "risks", h: "Risks", risks: [["risk1","rs1"],["risk2","rs2"],["risk3","rs3"]],
+        src: "Sources: Chamberlain v. Granola (filed Jul 2026), Inc. (30 Nov 2026)" },
+      { lay: "rows", h: "December priorities", rows: ["p1","p2","p3"] },
+      { lay: "ask", h: "What we need from the board", ask: "ask", close: "Discussion" },
+    ],
+    slots: {
+      presenter: { kind:"text", label:"Your name and role", profile:true, val:"Maya Chen, CEO" },
+      summary:   { kind:"text", label:"The month in one line", hint:"The one thing the board should remember", mask:"Sum up November in one line", val:"Agents became our fastest-growing use: the agent brief drove Business upgrades." },
+      arr:       { kind:"num", label:"ARR", hint:"Annual recurring revenue at month end", mask:"$00M", val:"$41M" },
+      nnarr:     { kind:"num", label:"Net new ARR", hint:"ARR added in November, after churn", mask:"$0.0M", val:"$4.6M" },
+      nrr:       { kind:"num", label:"Net revenue retention", hint:"Revenue kept and grown from existing customers", mask:"000%", val:"131%" },
+      paid:      { kind:"num", label:"Paid workspaces", hint:"Workspaces on a paid plan at month end", mask:"00.0K", val:"18.4K" },
+      chart:     { kind:"chart", label:"ARR, by month", hint:"ARR in $M at each month end, June to November", val:[24,27,30,33,36.4,41] },
+      take:      { kind:"text", label:"What the chart shows", hint:"The reason behind the trend", mask:"What's driving the trend", val:"Growth since July is Business seats: teams adding people, not new signups." },
+      // from the web
+      ship1:     { kind:"li", label:"Agent brief", web:"granola.ai/blog · 11 Nov 2026", val:"Agent brief: a nightly work profile that Claude and ChatGPT read" },
+      ship2:     { kind:"li", label:"More languages", web:"granola.ai/blog · 11 Nov 2026", val:"Transcription in more languages" },
+      ship3:     { kind:"li", label:"Transcript search", web:"docs.granola.ai · Nov 2026", val:"Transcript search in the API" },
+      shot:      { kind:"img", label:"Screenshot", hint:"A screenshot of the agent brief", mask:"Add a screenshot" },
+      mk1:       { kind:"text", label:"Category", web:"Gladia market map · May 2026", val:"Transcription is a commodity. About 50 vendors now compete on what happens after it: agents, search, workflows." },
+      mk2:       { kind:"text", label:"Rivals", web:"Vendor docs · 2026", val:"Otter, Fireflies and Fathom all ship an MCP server too. Granola is still the only major one with no bot in the call." },
+      mk3:       { kind:"text", label:"Pricing", web:"Vendor pricing pages · Nov 2026", val:"Business $14 and Enterprise $35 a user a month. Most rivals sit between $8 and $20, all with a free tier." },
+      mk4:       { kind:"text", label:"What you see in deals", hint:"Who we win and lose against, and why", mask:"Who we win and lose against, and why", val:"We win on note quality and no bot; we lose to Copilot where Microsoft 365 is bundled." },
+      raise:     { kind:"text", label:"Last raise", web:"TechCrunch · 25 Mar 2026", val:"Last raise: $125M Series C at a $1.5B valuation, March 2026, led by Index Ventures." },
+      cash:      { kind:"num", label:"Cash in bank", hint:"At month end", mask:"$000M", val:"$148M" },
+      burn:      { kind:"num", label:"Net burn a month", hint:"Average over the last three months", mask:"$0.0M", val:"$3.2M" },
+      runway:    { kind:"num", label:"Runway, months", hint:"Months at the current burn", mask:"00", val:"46" },
+      heads:     { kind:"num", label:"Headcount", hint:"Full-time, at month end", mask:"000", val:"142" },
+      risk1:     { kind:"text", label:"Class action", web:"Chamberlain v. Granola · filed Jul 2026", val:"Proposed class action (Chamberlain v. Granola) alleges recording without consent and default training use." },
+      rs1:       { kind:"text", label:"Where the case stands", hint:"Status and next date, from counsel", mask:"Status and next date, from counsel", val:"Motion to dismiss filed; hearing set for February." },
+      risk2:     { kind:"text", label:"Press on personal use", web:"Inc. · 30 Nov 2026", val:"The NYT and Inc. covered people recording first dates with Granola, which puts consent back in the news." },
+      rs2:       { kind:"text", label:"Our response", hint:"What we're doing about it", mask:"What we're doing about it", val:"Consent notice now on by default in every new workspace." },
+      risk3:     { kind:"text", label:"Another risk", hint:"A risk only the team can see", mask:"A risk the board should know", val:"Enterprise deals wait on SSO for Teams, due in January." },
+      rs3:       { kind:"text", label:"What we're doing", hint:"Owner and date", mask:"Owner and date", val:"Two engineers moved onto it; ships 15 January." },
+      p1:        { kind:"li", label:"Priority 1", hint:"Priority and owner", mask:"Priority, owner", val:"Agent brief for every paid plan · Product" },
+      p2:        { kind:"li", label:"Priority 2", hint:"Priority and owner", mask:"Priority, owner", val:"Close the three largest Enterprise pilots · Sales" },
+      p3:        { kind:"li", label:"Priority 3", hint:"Priority and owner", mask:"Priority, owner", val:"Respond to the class action · Legal" },
+      ask:       { kind:"text", label:"Your ask", hint:"A decision, an intro or approval", mask:"A decision, an intro or an approval you need", val:"Approve the 2027 plan, and intros to two Microsoft 365 shops." },
+    },
+    notes: "November, board\n- ARR $41M (+$4.6M), NRR 131%, 18.4k paid workspaces\n- agent brief is driving Business upgrades\n- winning on quality + no bot, losing to Copilot in M365 shops\n- class action: MTD filed, hearing Feb\n- consent notice on by default now\n- SSO for Teams blocks enterprise, ships 15 Jan\n- dec: agent brief all plans (Product), top 3 enterprise pilots (Sales), class action (Legal)\n- ask: approve 2027 plan, intros to M365 shops",
+    fromNotes: ["summary","take","mk4","rs1","rs2","risk3","rs3","p1","p2","p3","ask"],
+    fromSource: { app: "Google Sheets", file: "Board metrics 2026", ids: ["arr","nnarr","nrr","paid","chart","cash","burn","runway","heads"] },
+  },
+
+  review: {
+    prompt: "My self-review for H2",
+    title: "H2 2026 self-review",
+    theme: "th-review",
+    knowWhat: "you",
+    ask: {
+      lead: `A self-review for <b>H2 2026</b>. We know how strong reviews are structured. What you did this half is the part only you have.`,
+      needs: [["ph-briefcase","Your role"],["ph-check-circle","Projects shipped"],["ph-chart-line-up","Impact numbers"],["ph-chat-circle-text","Feedback received"]],
+      apps: [["J","#2684FF","Jira"],["N","#111","Notion"],["D","#4285F4","Google Docs"]],
+      placeholder: "Paste your goals, a brag doc or notes from the half.",
+    },
+    plan: {
+      lead: `We'll build a self-review template: the structure reviewers expect, written where we can, with every spot that needs you highlighted.`,
+      we: ["The flow reviewers expect", "Section prompts so nothing is missed", "A chart for your main impact metric", "A clean, neutral look"],
+      you: ["Your role, projects and numbers", "What you learned", "Goals for next half"],
+    },
+    gen: ["Reading how strong self-reviews are built", "Choosing sections for an H2 review", "Designing 8 slides", "Highlighting the spots for you"],
+    slides: [
+      { lay: "title", eyebrow: "Self-review", h: "H2 2026<br>in review", by: "who", foot: ["Prepared for my manager", "December 2026"] },
+      { lay: "glance", h: "The half at a glance", sum: "summary", kpis: [["Projects shipped","k1"],["Time to first slide","k2"],["Teams partnered with","k3"],["Goals met","k4"]] },
+      { lay: "cards", h: "What I delivered", cards: [["Biggest project","d1"],["Second project","d2"],["Ongoing work","d3"]] },
+      { lay: "chart", h: "Time to first slide, in seconds", months: ["Jul","Aug","Sep","Oct","Nov","Dec"], chart: "chart", take: "take" },
+      { lay: "two", h: "How I grew", cols: [["Where I grew","grow"],["What I'd do differently","diff"]] },
+      { lay: "two", h: "What people said", cols: [["From a peer","q1"],["From a partner team","q2"]] },
+      { lay: "rows", h: "Goals for H1 2027", rows: ["g1","g2","g3"] },
+      { lay: "ask", h: "Support I'd like", ask: "support", close: "Thank you" },
+    ],
+    slots: {
+      who:     { kind:"text", label:"Your name and role", profile:true, val:"Arjun Rao, Senior Product Designer" },
+      summary: { kind:"text", label:"The half in one line", hint:"The headline you want your manager to repeat", mask:"Sum up your half in one line", val:"Led the editor redesign and cut time to first slide by a third." },
+      k1:      { kind:"num", label:"Projects shipped", hint:"Count of projects that went live", mask:"00", val:"6" },
+      k2:      { kind:"num", label:"Your main impact metric", hint:"Rename the label if your metric is different", mask:"−00%", val:"−34%" },
+      k3:      { kind:"num", label:"Teams partnered with", hint:"Teams you worked with closely", mask:"0", val:"4" },
+      k4:      { kind:"num", label:"Goals met", hint:"Goals met out of goals set", mask:"0 of 0", val:"4 of 5" },
+      d1:      { kind:"text", label:"Biggest project", hint:"What it was and the result", mask:"What it was, and the result", val:"Editor redesign, live for every user in October." },
+      d2:      { kind:"text", label:"Second project", hint:"What it was and the result", mask:"What it was, and the result", val:"Brand kit setup flow, activation up 12 points." },
+      d3:      { kind:"text", label:"Ongoing work", hint:"Work that continues into next half", mask:"Work that carries into next half", val:"Design system audit: 40 components down to 22 so far." },
+      chart:   { kind:"chart", label:"Your metric, by month", hint:"One number per month, July to December", val:[92,88,81,70,64,61] },
+      take:    { kind:"text", label:"What the chart shows", hint:"Tie the change to your work", mask:"What changed it, and your part in it", val:"Most of the drop came after the October editor launch." },
+      grow:    { kind:"text", label:"Where I grew", hint:"A skill you can show, not just claim", mask:"A skill you built, with an example", val:"Running research end to end, from recruiting to synthesis." },
+      diff:    { kind:"text", label:"What I'd do differently", hint:"One honest change", mask:"One thing you'd change", val:"Bring engineering in earlier on motion-heavy work." },
+      q1:      { kind:"text", label:"Peer quote", hint:"A line from peer feedback", mask:"“A line from peer feedback”", val:"“Arjun made the hard calls on the editor easy to follow.”" },
+      q2:      { kind:"text", label:"Partner quote", hint:"A line from another team", mask:"“A line from a partner team”", val:"“The brand kit flow cut our support tickets in half.”" },
+      g1:      { kind:"li", label:"Goal 1", hint:"Specific and measurable", mask:"A goal you can measure", val:"Own the onboarding redesign end to end" },
+      g2:      { kind:"li", label:"Goal 2", hint:"Specific and measurable", mask:"A goal you can measure", val:"Mentor one designer through their first launch" },
+      g3:      { kind:"li", label:"Goal 3", hint:"Specific and measurable", mask:"A goal you can measure", val:"Publish the motion guidelines" },
+      support: { kind:"text", label:"Support you'd like", hint:"Budget, scope or a sponsor", mask:"Budget, scope or a sponsor you need", val:"Budget for two rounds of outside usability testing." },
+    },
+    notes: "H2 brag doc\n- editor redesign shipped to all users in Oct. time to first slide 92s -> 61s\n- brand kit setup flow, activation +12pts\n- DS audit ongoing, 40 -> 22 components\n- 6 projects, 4 partner teams, 4/5 goals\n- grew: ran research myself start to finish\n- next time: pull eng in earlier on motion\n- H1: onboarding redesign, mentor 1 designer, motion guidelines",
+    fromNotes: ["summary","k1","k2","k3","k4","d1","d2","d3","grow","diff","g1","g2","g3"],
+    fromSource: { app: "Jira", file: "Design board, H2", ids: ["chart","d1","d2","d3"] },
+  },
+};
+
+
+/* the brief the live chat writes before it asks ("Your audience will want to know"), and the one ask that replaces
+   its three quick questions */
+const BRIEF = {
+  granola: {
+    know: ["How did ARR, retention and burn move?", "What shipped, and what does it change for customers?", "How is the market moving, and where do we stand?", "What are the risks, and what are we doing about them?", "What do we need from the board?"],
+    q: "What happened inside Granola in November?",
+  },
+  review: {
+    know: ["What did you deliver this half, and what changed because of it?", "Which numbers show your impact?", "How did you grow, and what would you change?", "What are your goals for next half?"],
+    q: "What did your H2 look like?",
+  },
+};
+
+const KIND = {
+  text:  { ico: "ph-text-aa",      word: "Text" },
+  li:    { ico: "ph-list-bullets", word: "List item" },
+  num:   { ico: "ph-hash",         word: "Number" },
+  chart: { ico: "ph-chart-bar",    word: "Chart data" },
+  img:   { ico: "ph-image",        word: "Image" },
+};
+
+/* ---------- state ---------- */
+let S = null, scen = "granola", vals = {}, gone = new Set(), hl = true, openId = null, justFilled = new Set();
+let stage = "home", timers = [], order = [], cur = 0, panelOpen = true;
+
+function load(k) {
+  scen = k; S = SCEN[k];
+  if (!S.base) S.base = S.slides.map(x => ({ x, h: x.h }));
+  S.slides = S.base.map(b => { b.x.h = b.h; return b.x; });
+  chartDraft2 = {}; dirty = false; changes = null; snap = null; refreshing = false; vals = {}; gone = new Set(); openId = null; cur = 0; panelOpen = true;
+  order = [];
+  S.slides.forEach(sl => slotIdsOf(sl).forEach(id => { if (S.slots[id].web || S.slots[id].profile) vals[id] = S.slots[id].val; else order.push(id); }));
+}
+const webIds = () => S.slides.flatMap(slotIdsOf).filter(id => S.slots[id].web);
+function slotIdsOf(sl) {
+  const ids = [];
+  if (sl.by) ids.push(sl.by);
+  if (sl.sum) ids.push(sl.sum);
+  (sl.kpis || []).forEach(k => ids.push(k[1]));
+  (sl.cards || []).forEach(c => ids.push(c[1]));
+  if (sl.chart) ids.push(sl.chart);
+  if (sl.take) ids.push(sl.take);
+  (sl.items || []).forEach(i => ids.push(i));
+  if (sl.img) ids.push(sl.img);
+  (sl.cols || []).forEach(c => ids.push(c[1]));
+  (sl.rows || []).forEach(r => ids.push(r));
+  (sl.risks || []).forEach(r => ids.push(r[0], r[1]));
+  if (sl.ask) ids.push(sl.ask);
+  return ids;
+}
+const isDone = id => vals[id] !== undefined;
+const live = () => order.filter(id => !gone.has(id));
+const remaining = () => live().filter(id => !isDone(id));
+const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+
+function show(name) {
+  stage = name;
+  document.querySelectorAll(".stage").forEach(s => s.classList.remove("is-active"));
+  document.getElementById({ home: "st-home", chat: "st-chat", details: "st-details", editor: "st-editor" }[name]).classList.add("is-active");
+  closePop(); renderNav();
+  const pn = document.getElementById("protoNav");
+  pn.style.left = name === "editor" ? "218px" : "12px";
+  pn.style.bottom = name === "editor" || name === "details" ? "auto" : "12px";
+  pn.style.top = name === "editor" || name === "details" ? "64px" : "auto";
+}
+
+/* ---------- 1 · home ---------- */
+const pin = document.getElementById("pin");
+pin.addEventListener("input", () => document.getElementById("send").classList.toggle("dim", !pin.value.trim()));
+pin.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); if (pin.value.trim()) submitPrompt(); } });
+function pickSugg(k) { pin.value = SCEN[k].prompt; pin.dispatchEvent(new Event("input")); pin.focus(); }
+function submitPrompt() { load(/review|self/i.test(pin.value) ? "review" : "granola"); goChat(); }
+
+/* ---------- 2 · chat: brief, then ONE docked ask. Skip goes straight to building. ---------- */
+function goChat() {
+  clearTimers(); show("chat");
+  const B = BRIEF[scen], a = S.ask;
+  const col = document.getElementById("chatCol");
+  col.innerHTML = `
+    <div class="flex justify-end fade-in"><div class="bubble">${S.prompt}</div></div>
+    <div class="fade-in" style="margin-top:36px; animation-delay:.1s">
+      <div class="thought">Thought for 12s <i class="ph ph-caret-right"></i></div>
+      <div class="ai" style="margin-top:16px;">Your audience will want to know:
+        <ol>${B.know.map(k => `<li>${k}</li>`).join("")}</ol>
+        <div style="margin-top:4px;">The deck answers each one.</div>
+      </div>
+    </div>`;
+  ask = { files: [], apps: [] };
+  const dockEl = document.getElementById("dock");
+  new ResizeObserver(() => { col.style.paddingBottom = (dockEl.offsetHeight + 40) + "px"; }).observe(dockEl);
+  document.getElementById("dock").innerHTML = `
+    <div class="qcard" id="qcard">
+      <div style="font-size:17px; font-weight:600;">${B.q}</div>
+      <div style="margin-top:14px;">
+        <div class="qrow qrow-field">
+          <span class="qbox"><i class="ph ph-text-align-left"></i></span>
+          <textarea id="askText" rows="5" placeholder="${ASK_PH[scen]}"></textarea>
+        </div>
+        <div id="askRows"></div>
+      </div>
+      <div class="flex items-center gap-3" style="margin-top:12px;">
+        <span id="askHint" style="font-size:12.5px; color:var(--ink-3);"></span>
+        <div class="flex-1"></div>
+        <button id="askBtn" class="b b-grey" onclick="answer()">Skip</button>
+      </div>
+    </div>`;
+  renderAskRows();
+  const ta = document.getElementById("askText");
+  ta.addEventListener("input", () => { syncAskBtn(); ta.style.height = "auto"; ta.style.height = Math.min(Math.max(ta.scrollHeight, 116), 220) + "px"; });
+  // a block field: Enter is a new line, ⌘/Ctrl+Enter sends
+  ta.addEventListener("keydown", e => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); answer(); } });
+}
+
+/* ---------- the ask's option rows, with their working and filled states ---------- */
+let ask = { files: [], apps: [] };
+const ASK_PH = {
+  granola: "Paste ARR, retention, cash and burn, what you see in deals, risks and the asks for the board. Rough notes are fine.&#10;&#10;- ARR $41M, up $4.6M&#10;- losing to Copilot where Microsoft 365 is bundled …",
+  review: "Paste your role, projects shipped, impact numbers and feedback received. Rough notes are fine.&#10;&#10;- shipped the editor redesign in October&#10;- time to first slide down a third …",
+};
+/* real app logos (paths from Simple Icons), drawn as the app's own tile */
+const LOGO = {
+  "Notion": ["M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.214.98l14.523-.84c.841-.046.935-.56.935-1.167V6.354c0-.606-.233-.933-.748-.887l-15.177.887c-.56.047-.747.327-.747.933zm14.337.745c.093.42 0 .84-.42.888l-.7.14v10.264c-.608.327-1.168.514-1.635.514-.748 0-.935-.234-1.495-.933l-4.577-7.186v6.952L12.21 19s0 .84-1.168.84l-3.222.186c-.093-.186 0-.653.327-.746l.84-.233V9.854L7.822 9.76c-.094-.42.14-1.026.793-1.073l3.456-.233 4.764 7.279v-6.44l-1.215-.139c-.093-.514.28-.887.747-.933zM1.936 1.035l13.31-.98c1.634-.14 2.055-.047 3.082.7l4.249 2.986c.7.513.934.653.934 1.213v16.378c0 1.026-.373 1.634-1.68 1.726l-15.458.934c-.98.047-1.448-.093-1.962-.747l-3.129-4.06c-.56-.747-.793-1.306-.793-1.96V2.667c0-.839.374-1.54 1.447-1.632z", "#000", "#fff", 0.72],
+  "Google Sheets": ["M11.318 12.545H7.91v-1.909h3.41v1.91zM14.728 0v6h6l-6-6zm1.363 10.636h-3.41v1.91h3.41v-1.91zm0 3.273h-3.41v1.91h3.41v-1.91zM20.727 6.5v15.864c0 .904-.732 1.636-1.636 1.636H4.909a1.636 1.636 0 0 1-1.636-1.636V1.636C3.273.732 4.005 0 4.909 0h9.318v6.5h6.5zm-3.273 2.773H6.545v7.909h10.91v-7.91zm-6.136 4.636H7.91v1.91h3.41v-1.91z", "#1FA463", null, 1],
+  "Linear": ["M2.886 4.18A11.982 11.982 0 0 1 11.99 0C18.624 0 24 5.376 24 12.009c0 3.64-1.62 6.903-4.18 9.105L2.887 4.18ZM1.817 5.626l16.556 16.556c-.524.33-1.075.62-1.65.866L.951 7.277c.247-.575.537-1.126.866-1.65ZM.322 9.163l14.515 14.515c-.71.172-1.443.282-2.195.322L0 11.358a12 12 0 0 1 .322-2.195Zm-.17 4.862 9.823 9.824a12.02 12.02 0 0 1-9.824-9.824Z", "#fff", "#5E6AD2", 0.62],
+  "Jira": ["M11.571 11.513H0a5.218 5.218 0 0 0 5.232 5.215h2.13v2.057A5.215 5.215 0 0 0 12.575 24V12.518a1.005 1.005 0 0 0-1.005-1.005zm5.723-5.756H5.736a5.215 5.215 0 0 0 5.215 5.214h2.129v2.058a5.218 5.218 0 0 0 5.215 5.214V6.758a1.001 1.001 0 0 0-1.001-1.001zM23.013 0H11.455a5.215 5.215 0 0 0 5.215 5.215h2.129v2.057A5.215 5.215 0 0 0 24 12.483V1.005A1.001 1.001 0 0 0 23.013 0Z", "#2684FF", "#fff", 0.68],
+  "Google Docs": ["M14.727 6.727H14V0H4.91c-.905 0-1.637.732-1.637 1.636v20.728c0 .904.732 1.636 1.636 1.636h14.182c.904 0 1.636-.732 1.636-1.636V6.727h-6zm-.545 10.455H7.09v-1.364h7.09v1.364zm2.727-3.273H7.091v-1.364h9.818v1.364zm0-3.273H7.091V9.273h9.818v1.363zM14.727 6h6l-6-6v6z", "#4285F4", null, 1]
+};
+function appLogo(name, px = 20, extra = "") {
+  const [path, fg, bg, k] = LOGO[name], g = Math.round(px * k), r = Math.round(px * .26);
+  const tile = bg ? `background:${bg};${bg === "#fff" ? "box-shadow: inset 0 0 0 1px rgba(0,0,0,.1);" : ""}` : "";
+  return `<span class="app-logo" style="width:${px}px; height:${px}px; border-radius:${r}px; ${tile} ${extra}"><svg viewBox="0 0 24 24" width="${g}" height="${g}" fill="${fg}" aria-label="${name}"><path d="${path}"/></svg></span>`;
+}
+const FT = { xls: ["ph-file-xls", "#E7F5EC", "#1F8A4C"], pdf: ["ph-file-pdf", "#FDECEC", "#C2382F"], doc: ["ph-file-doc", "#E8F0FE", "#2B63D9"], ppt: ["ph-file-ppt", "#FFF0E6", "#D4570E"] };
+// what the file picker returns: the first pick is a multi-select of two, "Add more" brings the next
+const ASK_FILES = {
+  granola: [["Granola November metrics.xlsx", "xls", "Spreadsheet · 3 sheets · 48 KB"], ["October board update.pptx", "ppt", "Deck · 14 slides · 3.2 MB"], ["Launch notes.docx", "doc", "Doc · 6 pages · 120 KB"]],
+  review:  [["H2 brag doc.pdf", "pdf", "PDF · 4 pages · 210 KB"], ["Peer feedback.docx", "doc", "Doc · 3 pages · 64 KB"], ["2026 goals.xlsx", "xls", "Spreadsheet · 1 sheet · 22 KB"]],
+};
+// what each app is pointed at once connected
+const ASK_USE = {
+  granola: { "Notion": "Board prep, November", "Google Sheets": "Board metrics 2026", "Linear": "November cycle" },
+  review:  { "Jira": "Design board, H2", "Notion": "1:1 notes", "Google Docs": "H2 goals" },
+};
+const askBusy = () => ask.files.some(f => f.busy) || ask.apps.some(x => x.busy);
+const askDone = () => ask.files.some(f => !f.busy) || ask.apps.some(x => !x.busy);
+function renderAskRows() {
+  const a = S.ask, files = ask.files, apps = ask.apps, pool = ASK_FILES[scen];
+  const moreFiles = files.length < pool.length;
+  const fileHead = files.length ? `
+    <div class="qrow qhead">
+      <span class="qbox"><i class="ph ph-paperclip"></i></span>
+      <span class="flex-1 min-w-0"><span class="block qlab">Files <span class="qcount">${files.length}</span></span></span>
+      ${moreFiles ? `<button class="b b-ghost b-sm" onclick="askAttach()"><i class="ph ph-plus"></i>Add more</button>` : ""}
+    </div>` : `
+    <button class="qrow" onclick="askAttach()">
+      <span class="qbox"><i class="ph ph-paperclip"></i></span>
+      <span class="flex-1 min-w-0"><span class="block qlab">Attach files</span><span class="block qsub">Reports, docs or last month's deck. Pick as many as you like.</span></span>
+      <i class="ph ph-caret-right qchev"></i>
+    </button>`;
+  const fileItems = files.map((f, i) => { const t = FT[f.type]; return `
+    <div class="qitem">
+      <span class="qi-ico" style="background:${t[1]}; color:${t[2]};"><i class="ph-fill ${t[0]}"></i></span>
+      <span class="qi-name">${f.name}</span>${f.busy
+        ? `<span class="qbar qbar-in"><span></span></span>`
+        : `<span class="qi-meta"><i class="ph-bold ph-check" style="color:var(--done)"></i>${f.meta}</span>`}
+      <button class="qi-x" title="Remove" onclick="ask.files.splice(${i},1); renderAskRows(); syncAskBtn();"><i class="ph ph-x"></i></button>
+    </div>`; }).join("");
+  const left = a.apps.filter(p => !apps.some(x => x.name === p[2]));
+  const appHead = apps.length ? `
+    <div class="qrow qhead">
+      <span class="qbox"><i class="ph ph-plugs-connected"></i></span>
+      <span class="flex-1 min-w-0"><span class="block qlab">Apps <span class="qcount">${apps.length}</span></span></span>
+      <button class="b b-ghost b-sm" onclick="appMenu()"><i class="ph ph-plus"></i>Add more</button>
+    </div>` : `
+    <button class="qrow" onclick="appMenu()">
+      <span class="qbox"><i class="ph ph-plugs-connected"></i></span>
+      <span class="flex-1 min-w-0"><span class="block qlab">Connect apps</span><span class="block qsub">We pull the numbers straight from the source</span></span>
+      <span class="logo-stack">${a.apps.map(p => appLogo(p[2], 20)).join("")}</span>
+      <i class="ph ph-caret-right qchev"></i>
+    </button>`;
+  const appItems = apps.map((x, i) => { const p = a.apps.find(q => q[2] === x.name); return `
+    <div class="qitem">
+      <span class="qi-ico" style="position:relative;">${appLogo(x.name, 24)}${x.busy ? "" : `<span class="ok-badge"><i class="ph-bold ph-check"></i></span>`}</span>
+      ${x.busy
+        ? `<span class="qi-name" style="color:var(--ink-2)">Connecting to ${x.name}…</span><span class="qi-meta">Sign in opens in a new tab</span>`
+        : `<span class="qi-name">${x.name}</span><span class="qi-meta">Using “${ASK_USE[scen][x.name]}”</span>`}
+      ${x.busy ? "" : `<button class="b b-ghost b-sm" onclick="toast('Pick what to use from ${x.name}')">Change</button>`}
+      <button class="qi-x" title="Disconnect" onclick="ask.apps.splice(${i},1); renderAskRows(); syncAskBtn();"><i class="ph ph-x"></i></button>
+    </div>`; }).join("");
+  document.getElementById("askRows").innerHTML =
+    `<div class="qgroup">${fileHead}${files.length ? `<div class="qitems">${fileItems}</div>` : ""}</div>
+     <div class="qgroup">${appHead}${apps.length ? `<div class="qitems">${appItems}</div>` : ""}</div>`;
+}
+/* Connect opens the app's existing connector modal (not drawn here); the proto stands in for its result:
+   the next suggested app goes straight to Connecting…, then Connected */
+function appMenu() {
+  const next = S.ask.apps.find(p => !ask.apps.some(x => x.name === p[2]));
+  if (next) askConnect(next[2]); else toast("The connector modal opens here");
+}
+function askAttach() {
+  const pool = ASK_FILES[scen], n = ask.files.length ? 1 : 2;           // first pick: two files at once
+  const add = pool.slice(ask.files.length, ask.files.length + n).map(([name, type, meta]) => ({ name, type, meta, busy: true }));
+  ask.files.push(...add); renderAskRows(); syncAskBtn();
+  add.forEach((f, i) => later(() => { f.busy = false; renderAskRows(); syncAskBtn(); }, 900 + i * 500));
+}
+function askConnect(name) {
+  const x = { name, busy: true }; ask.apps.push(x); renderAskRows(); syncAskBtn();
+  later(() => { x.busy = false; renderAskRows(); syncAskBtn(); }, 1300);
+}
+function askHas() { const t = document.getElementById("askText"); return !!(t && t.value.trim()) || askDone(); }
+function syncAskBtn() {
+  const btn = document.getElementById("askBtn"), has = askHas(), busy = askBusy();
+  btn.className = "b " + (has ? "b-blue" : "b-grey") + (busy ? " dim" : "");
+  btn.innerHTML = has ? `Continue<i class="ph ph-arrow-right"></i>` : "Skip";
+  const t = document.getElementById("askText");
+  document.getElementById("askHint").innerHTML = busy ? "Still adding. Continue waits for it."
+    : t && t.value.trim() ? `<span class="kbd">⌘ Enter</span> to continue` : "";
+}
+function answer() {
+  const B = BRIEF[scen], t = document.getElementById("askText");
+  if (askBusy()) return;
+  const files = ask.files.filter(f => !f.busy), apps = ask.apps.filter(x => !x.busy);
+  const text = !!(t && t.value.trim()), file = files.length > 0, app = apps.length > 0;
+  const given = text || file || app;
+  document.getElementById("dock").innerHTML = "";
+  const viaSource = apps.some(x => x.name === S.fromSource.app);
+  if (text || file || apps.some(x => x.name !== S.fromSource.app)) S.fromNotes.forEach(id => vals[id] = S.slots[id].val);
+  if (viaSource) S.fromSource.ids.forEach(id => vals[id] = S.slots[id].val);
+  const parts = [text && "Notes", file && (files.length === 1 ? files[0].name : files.length + " files"), ...apps.map(x => x.name)].filter(Boolean);
+  const col = document.getElementById("chatCol");
+  const el = document.createElement("div");
+  el.innerHTML = `
+    <div class="flex justify-end fade-in" style="margin-top:28px;"><div class="qa"><b style="font-weight:500">Q: ${B.q}</b><br>A: ${given ? parts.join(" · ") : "Skipped"}</div></div>
+    <div class="ai fade-in" style="margin-top:28px; animation-delay:.1s">${given
+      ? "We'll build from what you added and highlight anything it doesn't cover."
+      : S.web ? "No problem. The public facts are in, with sources. Every spot that needs your numbers is highlighted, so nothing is made up."
+      : "No problem. We'll design the whole deck and highlight every spot that needs your numbers, so nothing is made up."}</div>
+    <div id="steps" class="fade-in" style="margin-top:18px; animation-delay:.2s">${S.gen.map((g, i) => `<div class="step-row" id="gs${i}"><span class="st"><i class="ph ph-circle" style="font-size:12px; color:#d4d4d4"></i></span><span>${g}</span></div>`).join("")}</div>`;
+  col.appendChild(el);
+  build();
+}
+function build() {
+  S.gen.forEach((g, i) => later(() => {
+    if (i > 0) { const p = document.getElementById("gs" + (i - 1)); p.className = "step-row done"; p.querySelector(".st").innerHTML = `<i class="ph-bold ph-check" style="color:var(--done); font-size:13px"></i>`; p.lastElementChild.className = ""; }
+    const r = document.getElementById("gs" + i); r.className = "step-row on";
+    r.querySelector(".st").innerHTML = `<span class="spin"></span>`; r.lastElementChild.className = "shimmer";
+  }, 400 + i * 850));
+  later(() => goDetails(), 400 + S.gen.length * 850 + 250);
+}
+
+/* ---------- 3 · editor ---------- */
+function goEditor() {
+  clearTimers(); show("editor");
+  document.getElementById("edTitle").textContent = S.title;
+  renderAll(true);
+}
+
+function slot(id, extra = "") {
+  const s = S.slots[id];
+  if (gone.has(id)) return "";
+  const done = isDone(id);
+  const cls = ["slot", "k-" + s.kind, done ? "filled" : "", openId === id ? "is-open" : "", justFilled.has(id) ? "just-filled" : "", extra].join(" ");
+  if (s.web || s.profile) return `<span class="${cls} web" data-slot="${id}" data-web="${s.web ? "From the web · " + esc(s.web) : "From your profile"}">${esc(vals[id])}</span>`;
+  return `<span class="${cls}" data-slot="${id}" title="${done ? "" : s.label}">${done ? esc(vals[id]) : esc(s.mask)}</span>`;
+}
+function grp(ids, inner, cls = "", style = "") {
+  const allGone = ids.every(id => gone.has(id));
+  const empty = ids.some(id => !gone.has(id) && !isDone(id));
+  return `<div class="grp ${cls} ${allGone ? "is-removed" : ""} ${empty ? "has-empty" : ""}" style="${style}">${inner}</div>`;
+}
+function renderSlide(sl, i) {
+  const html = renderSlideBody(sl, i);
+  if (!sl.src) return html;
+  const at = html.lastIndexOf("</div>");
+  return html.slice(0, at) + `<div class="src-line">${sl.src}</div>` + html.slice(at);
+}
+function renderSlideBody(sl, i) {
+  const L = sl.lay;
+  if (L === "title") return `
+    <div class="slide ${S.theme} ${S.theme === "th-granola" ? "is-dark" : ""}">
+      <div class="deco-ring"></div>
+      <div style="position:relative; margin-top:40px;">
+        <div class="eyebrow">${sl.eyebrow}</div>
+        <div class="h h1">${sl.h}</div>
+        ${grp([sl.by], `<div class="sub" style="margin-top:28px;">Presented by ${slot(sl.by)}</div>`)}
+      </div>
+      <div class="foot"><span>${sl.foot[0]}</span><span>${sl.foot[1]}</span></div>
+    </div>`;
+  if (L === "glance") {
+    const n = sl.kpis.filter(k => !gone.has(k[1])).length || 1;
+    return `
+    <div class="slide ${S.theme}">
+      <div class="h h2">${sl.h}</div>
+      ${grp([sl.sum], `<div class="sub" style="margin-top:14px; max-width:760px;">${slot(sl.sum)}</div>`)}
+      <div class="kpis" style="grid-template-columns:repeat(${n}, 1fr);">
+        ${sl.kpis.map(k => grp([k[1]], `<div class="kpi"><div class="k-lab">${k[0]}</div><div class="k-val">${slot(k[1])}</div></div>`)).join("")}
+      </div>
+    </div>`;
+  }
+  if (L === "cards") {
+    const vis = sl.cards.filter(c => !gone.has(c[1])).length || 1;
+    return `
+    <div class="slide ${S.theme}">
+      <div class="h h2">${sl.h}</div>
+      <div class="cards3 ${vis > 3 ? "is-4" : ""}" style="grid-template-columns:repeat(${vis}, 1fr);">
+        ${sl.cards.map((c, j) => grp([c[1]], `<div class="c3" style="height:100%">${vis > 3 ? "" : `<div class="c-num">0${j + 1}</div>`}<div class="c-eye">${c[0]}</div><div class="c-body">${slot(c[1])}</div></div>`)).join("")}
+      </div>
+    </div>`;
+  }
+  if (L === "chart") return `
+    <div class="slide ${S.theme}">
+      <div class="h h2">${sl.h}</div>
+      <div class="chartrow">
+        ${grp([sl.chart], chartHTML(sl))}
+        ${grp([sl.take], `<div style="display:flex; flex-direction:column; justify-content:flex-end; padding-bottom:30px;"><div class="col-h">What it shows</div><div class="col-body">${slot(sl.take)}</div></div>`)}
+      </div>
+    </div>`;
+  if (L === "ship") return `
+    <div class="slide ${S.theme}">
+      <div class="h h2">${sl.h}</div>
+      <div class="twocol" style="grid-template-columns:${gone.has(sl.img) ? "1fr" : "1fr 1fr"}; align-items:stretch;">
+        <div class="ship-list" style="justify-content:center;">
+          ${sl.items.map(id => grp([id], `<div class="ship-li"><i class="ph-fill ph-check-circle"></i><span>${slot(id)}</span></div>`)).join("")}
+        </div>
+        ${grp([sl.img], imgHTML(sl.img), "", "min-height:0")}
+      </div>
+    </div>`;
+  if (L === "two") return `
+    <div class="slide ${S.theme}">
+      <div class="h h2">${sl.h}</div>
+      <div class="twocol" style="grid-template-columns:${sl.cols.filter(c => !gone.has(c[1])).length > 1 ? "1fr 1fr" : "1fr"};">
+        ${sl.cols.map(c => grp([c[1]], `<div style="border-top:3px solid var(--acc); padding-top:20px;"><div class="col-h">${c[0]}</div><div class="col-body">${slot(c[1])}</div></div>`)).join("")}
+      </div>
+    </div>`;
+  if (L === "risks") return `
+    <div class="slide ${S.theme}">
+      <div class="h h2">${sl.h}</div>
+      <div class="risk-head"><span>Risk</span><span>Where it stands</span></div>
+      <div class="risks">
+        ${sl.risks.filter(r => !(gone.has(r[0]) && gone.has(r[1]))).map(r => `<div class="risk-row">
+          ${grp([r[0]], `<div class="r-what">${slot(r[0])}</div>`)}
+          ${grp([r[1]], `<div class="r-status">${slot(r[1])}</div>`)}
+        </div>`).join("")}
+      </div>
+    </div>`;
+  if (L === "rows") return `
+    <div class="slide ${S.theme}">
+      <div class="h h2">${sl.h}</div>
+      <div class="rows">
+        ${sl.rows.filter(id => !gone.has(id)).map((id, j) => grp([id], `<div class="row"><span class="r-n">0${j + 1}</span><span>${slot(id)}</span></div>`)).join("")}
+      </div>
+    </div>`;
+  if (L === "ask") return `
+    <div class="slide ${S.theme} ${S.theme === "th-granola" ? "is-dark" : ""}" style="justify-content:center;">
+      <div class="deco-ring" style="right:-200px; top:auto; bottom:-260px;"></div>
+      <div style="position:relative;">
+        <div class="eyebrow">${sl.h}</div>
+        ${grp([sl.ask], `<div class="h" style="font-size:44px; line-height:1.18; margin-top:18px; max-width:740px;">${slot(sl.ask)}</div>`)}
+        <div class="sub" style="margin-top:40px;">${sl.close}</div>
+      </div>
+    </div>`;
+  return "";
+}
+
+function chartHTML(sl) {
+  const id = sl.chart; if (gone.has(id)) return "";
+  const done = isDone(id);
+  if (done) {
+    const v = vals[id], max = Math.max(...v) * 1.12;
+    return `<div class="slot filled ${justFilled.has(id) ? "just-filled" : ""}" data-slot="${id}" style="display:block; padding:0;">
+      <div class="bars" style="margin-top:34px;">
+        ${v.map((x, j) => `<div class="bar" style="height:${(x / max) * 100}%; opacity:${.45 + .55 * (j / (v.length - 1))}"><span class="b-v">${sl.unit ? sl.unit[0] + x + sl.unit[1] : x}</span><span class="b-m">${sl.months[j]}</span></div>`).join("")}
+      </div></div>`;
+  }
+  // empty: a hatched sample shape, so the slide is composed, but nobody reads it as data
+  const shape = [42, 50, 55, 63, 70, 80];
+  return `<div class="chart-slot slot" data-slot="${id}" style="display:block; background:none; outline:none; padding:0; margin-top:34px;">
+      <div class="bars" style="border-bottom-style:dashed;">
+        <div class="ghost-bars">${shape.map(h => `<span style="height:${h}%"></span>`).join("")}</div>
+        ${sl.months.map((m, j) => `<span class="b-m" style="position:absolute; bottom:-28px; left:${(j + .5) / 6 * 100}%; transform:translateX(-50%); font-size:13px; color:var(--mut);">${m}</span>`).join("")}
+      </div>
+      <div class="chart-tag"><i class="ph ph-chart-bar"></i> Sample shape. Add your numbers</div>
+    </div>`;
+}
+function imgHTML(id) {
+  if (gone.has(id)) return "";
+  if (isDone(id)) return `<div class="shot slot filled ${justFilled.has(id) ? "just-filled" : ""}" data-slot="${id}" style="display:block;">${fakeShot()}</div>`;
+  return `<div class="shot slot slot-block" data-slot="${id}"><i class="ph ph-image" style="font-size:40px"></i><span style="font-size:20px; font-weight:600;">${S.slots[id].mask}</span><span style="font-size:14px; opacity:.8">${S.slots[id].hint}</span></div>`;
+}
+function fakeShot() {
+  return `<div style="position:absolute; inset:0; background:#fff; box-shadow:inset 0 0 0 1px rgba(0,0,0,.08); border-radius:12px; padding:18px;">
+    <div style="display:flex; gap:6px; margin-bottom:16px;"><i style="width:9px;height:9px;border-radius:50%;background:#e5e5e5"></i><i style="width:9px;height:9px;border-radius:50%;background:#e5e5e5"></i><i style="width:9px;height:9px;border-radius:50%;background:#e5e5e5"></i></div>
+    <div style="height:14px; width:52%; background:#1D2A20; border-radius:3px; opacity:.85"></div>
+    <div style="height:9px; width:80%; background:#E3ECE4; border-radius:3px; margin-top:16px"></div>
+    <div style="height:9px; width:72%; background:#E3ECE4; border-radius:3px; margin-top:8px"></div>
+    <div style="height:9px; width:64%; background:#E3ECE4; border-radius:3px; margin-top:8px"></div>
+    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-top:20px;">
+      <div style="height:70px; background:#E6EFE8; border-radius:6px"></div><div style="height:70px; background:#D4E8D9; border-radius:6px"></div><div style="height:70px; background:#E6EFE8; border-radius:6px"></div>
+    </div></div>`;
+}
+
+
+function renderAll(anim) {
+  if (stage === "details") return renderDetails();
+  const sw = document.getElementById("slideWrap");
+  sw.innerHTML = `<div class="s-frame ${anim ? "slide-anim" : ""} ${hl ? "" : "hl-off"}"><div class="slide-scale">${renderSlide(S.slides[cur], cur)}</div></div>`;
+  document.getElementById("thumbs").innerHTML =
+    `<button class="b b-out" style="width:100%; height:36px;"><i class="ph ph-plus"></i>New slide</button>` +
+    S.slides.map((sl, i) => {
+      const ids = slotIdsOf(sl).filter(id => !gone.has(id));
+      const o = ids.filter(id => !isDone(id)).length;
+      return `<button class="thumb ${i === cur ? "cur" : ""}" onclick="goSlide(${i})">
+        <span class="tn">${i + 1}${o ? `<span class="t-dot" title="${o} to fill"></span>` : ""}</span>
+        <div class="t-frame ${hl ? "" : "hl-off"}"><div class="slide-scale" style="pointer-events:none">${renderSlide(sl, i)}</div></div>
+      </button>`;
+    }).join("");
+  if (!renderAll.__skipPanel) renderPanel();
+  fit();
+  justFilled.clear();
+  const left = remaining().length, tf = document.getElementById("tofill");
+  tf.className = "tofill " + (left ? "" : "done ") + (panelOpen ? "on" : "");
+  tf.innerHTML = left ? `<i class="ph ph-highlighter"></i>${left} to fill` : `<i class="ph-bold ph-check"></i>All filled`;
+}
+/* ---------- the panel is a form of what's missing; typing here updates the slide as you go ---------- */
+let chartDraft2 = {}, dirty = false, changes = null, snap = null, refreshing = false;
+function fieldHTML(id) {
+  const s = S.slots[id], v = vals[id], empty = !isDone(id);
+  const lab = `<label class="pf-lab" for="f-${id}">${s.label}</label>`;
+  if (s.kind === "chart") {
+    const sl = S.slides[slideOf(id)], d = chartDraft2[id] || (v ? v.map(String) : sl.months.map(() => ""));
+    return `<div class="pf ${empty ? "is-empty" : ""}" data-field="${id}">${lab}<div class="pf-hint">${s.hint}</div>
+      <div class="pf-chart">${sl.months.map((m, j) => `<label><span>${m}</span><input class="pf-in" inputmode="decimal" data-id="${id}" data-j="${j}" value="${esc(d[j] ?? "")}" placeholder="0"></label>`).join("")}</div></div>`;
+  }
+  if (s.kind === "img") return `<div class="pf ${empty ? "is-empty" : ""}" data-field="${id}">${lab}
+      ${empty ? `<button class="pf-drop" onclick="vals['${id}']='img'; justFilled.add('${id}'); dirty=true; cur=slideOf('${id}'); renderAll();"><i class="ph ph-upload-simple"></i>Upload an image<span>${s.hint}</span></button>`
+              : `<div class="pf-file"><i class="ph-fill ph-image"></i>Image added<button class="b b-ghost b-sm" onclick="delete vals['${id}']; dirty=true; renderAll();">Replace</button></div>`}</div>`;
+  const tag = s.kind === "num" ? "input" : "textarea";   // anything wordy grows with its text
+  const ph = s.kind === "num" ? `${s.mask}` : s.hint;
+  return `<div class="pf ${empty ? "is-empty" : ""}" data-field="${id}">${lab}
+    <${tag} id="f-${id}" class="pf-in ${s.kind === "num" ? "pf-num" : ""}" data-id="${id}" ${tag === "textarea" ? `rows="1"` : ""} placeholder="${esc(ph)}" ${tag === "input" ? `value="${esc(v ?? "")}"` : ""}>${tag === "textarea" ? esc(v ?? "") : ""}${tag === "textarea" ? "</textarea>" : ""}</div>`;
+}
+function renderPanel() {
+  const p = document.getElementById("panel");
+  p.className = "panel " + (panelOpen ? "" : "closed");
+  const rem = remaining(), ids = live();
+  const close = `<button class="b b-ghost b-icon b-sm" onclick="togglePanel()" title="Close"><i class="ph ph-x"></i></button>`;
+  p.innerHTML = `
+    <div class="pn-head">
+      <div class="flex items-center justify-between"><div style="font-size:15px; font-weight:600;">Your details <span class="qcount" id="pfLeft">${rem.length ? rem.length + " left" : "all in"}</span></div>${close}</div>
+      <div style="font-size:13px; color:var(--ink-2); margin-top:2px;">Fill in here or on the slide. Every change shows right away.</div>
+      <div class="pn-actions">
+        <button class="b b-out b-sm" onclick="openNotes()"><i class="ph ph-clipboard-text"></i>Paste notes</button>
+        <button class="b b-out b-sm" onclick="openSource()"><i class="ph ph-plugs-connected"></i>Connect a source</button>
+      </div>
+    </div>
+    <div class="pn-list" id="pnList">
+      ${S.slides.map((sl, i) => {
+        const f = slotIdsOf(sl).filter(id => ids.includes(id)); if (!f.length) return "";
+        return `<button class="pf-group" onclick="goSlide(${i})"><span class="pf-gn">${String(i + 1).padStart(2, "0")}</span><span class="pf-gt">${sl.h.replace(/<br>/g, " ")}</span></button>` + f.map(fieldHTML).join("");
+      }).join("")}
+    </div>
+    <div class="pn-refresh">
+      <button id="refreshBtn" class="b ${dirty && !refreshing ? "b-blue" : "b-grey"} ${dirty && !refreshing ? "" : "dim"}" style="width:100%;" onclick="refreshDeck()">
+        ${refreshing ? `<span class="spin" style="width:13px;height:13px;"></span>Refreshing…` : `<i class="ph ph-arrows-clockwise"></i>Refresh deck`}</button>
+      <div class="pn-rhint">${dirty ? "Reworks titles and the story around your details. You can undo it." : "Add details, then refresh to rework the story around them."}</div>
+    </div>`;
+  wireForm(p);
+}
+// slide, thumbnails and counts, without rebuilding the form (keeps focus and caret)
+function renderDeckOnly() {
+  const keep = panelOpen; renderAll.__skipPanel = true; renderAll(); renderAll.__skipPanel = false;
+  const left = remaining().length, el = document.getElementById("pfLeft"); if (el) el.textContent = left ? left + " left" : "all in";
+  const rb = document.getElementById("refreshBtn"); if (rb && dirty && !refreshing) { rb.className = "b b-blue"; rb.style.width = "100%"; }
+  const h = document.querySelector(".pn-rhint"); if (h && dirty) h.textContent = "Reworks titles and the story around your details. You can undo it.";
+}
+function wireForm(p) {
+  p.querySelectorAll(".pf-in").forEach(inp => {
+    const id = inp.dataset.id, s = S.slots[id];
+    if (inp.tagName === "TEXTAREA") {
+      // one line to start, grows with the text, stops at about five lines and scrolls from there
+      const MAX = 128;
+      const fitH = () => { inp.style.height = "auto"; const h = inp.scrollHeight + 2; inp.style.height = Math.min(h, MAX) + "px"; inp.style.overflowY = h > MAX ? "auto" : "hidden"; };
+      requestAnimationFrame(fitH); inp.addEventListener("input", fitH);
+    }
+    inp.addEventListener("focus", () => {
+      openId = id; const i = slideOf(id);
+      if (i !== cur) cur = i;
+      renderDeckOnly();
+    });
+    inp.addEventListener("blur", () => { if (openId === id) { openId = null; renderDeckOnly(); } inp.closest(".pf").classList.toggle("is-empty", !isDone(id)); });
+    inp.addEventListener("input", () => {
+      if (s.kind === "chart") {
+        const sl = S.slides[slideOf(id)], d = chartDraft2[id] || (vals[id] ? vals[id].map(String) : sl.months.map(() => ""));
+        d[+inp.dataset.j] = inp.value; chartDraft2[id] = d;
+        const n = d.map(parseFloat);
+        if (n.every(isFinite)) vals[id] = n; else delete vals[id];
+      } else {
+        const v = inp.value.trim(); if (v) vals[id] = v; else delete vals[id];
+      }
+      dirty = true; renderDeckOnly();
+    });
+    inp.addEventListener("keydown", e => {
+      if (e.key === "Enter" && (inp.tagName === "INPUT" || !e.shiftKey)) {
+        e.preventDefault();
+        const all = [...p.querySelectorAll(".pf-in")], k = all.indexOf(inp);
+        if (all[k + 1]) all[k + 1].focus(); else inp.blur();
+      }
+    });
+  });
+}
+
+
+/* ---------- 3 · details: every slide beside the fields it needs; nothing else to learn yet ---------- */
+function goDetails() {
+  clearTimers(); show("details");
+  document.getElementById("dtTitle").textContent = S.title;
+  renderDetails(true);
+}
+function detailRow(sl, i) {
+  const ids = slotIdsOf(sl).filter(id => !gone.has(id) && order.includes(id));
+  const web = slotIdsOf(sl).filter(id => S.slots[id].web).length;
+  const fields = ids.length ? ids.map(fieldHTML).join("") :
+    `<div class="dt-none"><i class="ph ph-check-circle"></i><span><b>${sl.h.replace(/<br>/g, " ")}</b><br>${web ? "Nothing to add. Filled from the web, with sources." : "Nothing to add."}</span></div>`;
+  return `<div class="dt-row ${ids.length ? "" : "is-done"}" data-srow="${i}">
+    <div class="dt-left">
+      <div class="dt-num"><span>${String(i + 1).padStart(2, "0")}</span>${sl.h.replace(/<br>/g, " ")}</div>
+      <div class="d-frame" id="dprev${i}" onclick="pickSpot(event, ${i})"><div class="slide-scale">${renderSlide(sl, i)}</div></div>
+    </div>
+    <div class="dt-fields">${fields}</div>
+  </div>`;
+}
+function renderDetails(first) {
+  const col = document.getElementById("dtCol"), left = remaining().length, total = order.filter(id => !gone.has(id)).length;
+  col.innerHTML = `
+    <div class="dt-head ${first ? "fade-in" : ""}">
+      <div class="dt-h1">Your deck is designed.<br><span>Add what only you know.</span></div>
+      <div class="dt-sub">${S.slides.length} slides. Fill in the details beside each one, then update the deck and we'll rework it around them. Leave anything you don't have; it stays highlighted.</div>
+    </div>
+    ${S.slides.map(detailRow).join("")}`;
+  wireDetails(col);
+  syncDetailsBar();
+  requestAnimationFrame(fit);
+}
+function syncDetailsBar() {
+  const left = remaining().length, total = order.filter(id => !gone.has(id)).length, done = total - left;
+  document.getElementById("dtProg").innerHTML = `<b>${left}</b> ${left === 1 ? "detail" : "details"} left<span class="dt-dots">${order.filter(id => !gone.has(id)).map(id => `<i class="${isDone(id) ? "on" : ""}"></i>`).join("")}</span>`;
+  const go = document.getElementById("dtGo");
+  go.className = "b " + (dirty ? "b-blue" : "b-blue dim");
+  go.title = dirty ? "" : "Add a detail first, or skip to the editor";
+}
+function repaintPreview(id) {
+  const i = slideOf(id), f = document.getElementById("dprev" + i); if (!f) return;
+  f.innerHTML = `<div class="slide-scale">${renderSlide(S.slides[i], i)}</div>`; fit();
+}
+function wireDetails(col) {
+  col.querySelectorAll(".pf-in").forEach(inp => {
+    const id = inp.dataset.id, s = S.slots[id];
+    if (inp.tagName === "TEXTAREA") {
+      const MAX = 128;
+      const fitH = () => { inp.style.height = "auto"; const h = inp.scrollHeight + 2; inp.style.height = Math.min(h, MAX) + "px"; inp.style.overflowY = h > MAX ? "auto" : "hidden"; };
+      requestAnimationFrame(fitH); inp.addEventListener("input", fitH);
+    }
+    inp.addEventListener("focus", () => { openId = id; repaintPreview(id); });
+    inp.addEventListener("blur", () => { if (openId === id) { openId = null; repaintPreview(id); } });
+    inp.addEventListener("input", () => {
+      if (s.kind === "chart") {
+        const sl = S.slides[slideOf(id)], d = chartDraft2[id] || (vals[id] ? vals[id].map(String) : sl.months.map(() => ""));
+        d[+inp.dataset.j] = inp.value; chartDraft2[id] = d;
+        const n = d.map(parseFloat); if (n.every(isFinite)) vals[id] = n; else delete vals[id];
+      } else { const v = inp.value.trim(); if (v) vals[id] = v; else delete vals[id]; }
+      dirty = true; repaintPreview(id); syncDetailsBar();
+    });
+    inp.addEventListener("keydown", e => {
+      if (e.key === "Enter" && (inp.tagName === "INPUT" || !e.shiftKey)) {
+        e.preventDefault();
+        const all = [...col.querySelectorAll(".pf-in")], k = all.indexOf(inp);
+        if (all[k + 1]) { all[k + 1].focus(); all[k + 1].closest(".dt-row").scrollIntoView({ block: "nearest", behavior: "smooth" }); } else inp.blur();
+      }
+    });
+  });
+}
+// clicking a spot on a preview jumps to its field
+function pickSpot(e, i) {
+  const sp = e.target.closest("[data-slot]"); if (!sp) return;
+  const f = document.querySelector(`#st-details [data-field="${sp.dataset.slot}"]`); if (!f) return;
+  const inp = f.querySelector(".pf-in, .pf-drop"); if (inp) inp.focus();
+}
+function updateDeck() {
+  if (!dirty) return;
+  const plan = refreshPlan();
+  const busy = document.getElementById("dtBusy");
+  const steps = ["Putting your details on the slides", "Reworking titles around your numbers", plan.some(c => c.kind === "Moved") ? "Reordering where the story changed" : "Checking the story still holds"];
+  busy.innerHTML = `<div class="dtb-card"><div class="dtb-h">Updating your deck</div>${steps.map((t, i) => `<div class="step-row" id="ub${i}"><span class="st"><i class="ph ph-circle" style="font-size:12px; color:#d4d4d4"></i></span><span>${t}</span></div>`).join("")}</div>`;
+  busy.classList.add("on");
+  steps.forEach((_, i) => later(() => {
+    if (i > 0) { const p = document.getElementById("ub" + (i - 1)); p.className = "step-row done"; p.querySelector(".st").innerHTML = `<i class="ph-bold ph-check" style="color:var(--done); font-size:13px"></i>`; }
+    const r = document.getElementById("ub" + i); r.className = "step-row on"; r.querySelector(".st").innerHTML = `<span class="spin"></span>`;
+  }, 200 + i * 650));
+  later(() => {
+    snap = { slides: S.slides.slice(), h: S.slides.map(x => x.h), vals: JSON.parse(JSON.stringify(vals)), cur: 0 };
+    plan.forEach(c => c.apply());
+    busy.classList.remove("on"); busy.innerHTML = "";
+    goEditorFromDetails(true, plan.length);
+  }, 200 + steps.length * 650 + 300);
+}
+function goEditorFromDetails(updated, n) {
+  dirty = false;
+  panelOpen = false;               // the editor opens clean; the To fill chip brings the panel back
+  goEditor();
+  const left = remaining().length;
+  if (updated) toast(`Deck updated around your details${left ? `. ${left} still highlighted` : ""}.`, "Undo", "undoRefresh()");
+}
+
+/* ---------- refresh: rework the story around the user's details, show what changed, one-click undo ---------- */
+const money = v => parseFloat(String(v || "").replace(/[^0-9.]/g, ""));
+function refreshPlan() {
+  const out = [], v = vals, find = f => S.slides.find(f), idx = sl => () => S.slides.indexOf(sl);
+  const title = (sl, t, why) => { if (sl && sl.h !== t) out.push({ kind: "Title", text: `“${t}”${why ? `. ${why}` : ""}`, at: idx(sl), apply: () => sl.h = t }); };
+  const chartS = find(x => x.chart);
+  if (chartS && Array.isArray(v[chartS.chart])) {
+    const a = v[chartS.chart], first = a[0], last = a[a.length - 1], pct = Math.round((last - first) / first * 100), u = chartS.unit || ["", ""];
+    const what = chartS.h.split(",")[0];
+    title(chartS, `${what} ${pct >= 0 ? "up" : "down"} ${Math.abs(pct)}% since ${chartS.months[0]}, to ${u[0]}${last}${u[1]}`, "Leads with what the chart shows");
+  }
+  if (scen === "granola") {
+    const brief = find(x => x.sum === "summary"), cashS = find(x => x.sum === "raise"), riskS = find(x => x.risks), mkt = find(x => x.cards && x.cards.some(c => c[1] === "mk1"));
+    if (v.arr && v.nnarr) title(brief, `ARR reached ${v.arr}, up ${v.nnarr} in November`, "");
+    if (v.arr && v.nnarr && !v.summary) out.push({ kind: "Drafted", text: "Your one-liner, from your numbers. Edit it if it's not how you'd say it.", at: idx(brief),
+      apply: () => { vals.summary = `ARR reached ${v.arr}, up ${v.nnarr}${v.nrr ? `, with ${v.nrr} net revenue retention` : ""}.`; justFilled.add("summary"); } });
+    let runway = money(v.runway);
+    if (!v.runway && v.cash && v.burn) { runway = Math.round(money(v.cash) / money(v.burn)); out.push({ kind: "Worked out", text: `Runway: ${runway} months, from cash and burn`, at: idx(cashS), apply: () => { vals.runway = String(runway); justFilled.add("runway"); } }); }
+    if (runway) title(cashS, `${runway} months of runway${v.burn ? ` at ${v.burn} a month` : ""}`, "");
+    if (runway >= 24 && cashS && riskS && S.slides.indexOf(cashS) < S.slides.indexOf(riskS)) out.push({ kind: "Moved", text: `Cash now comes after Risks. With ${runway} months of runway, cash isn't this month's story; the class action is.`, at: idx(cashS),
+      apply: () => { const i = S.slides.indexOf(cashS); S.slides.splice(i, 1); S.slides.splice(S.slides.indexOf(riskS) + 1, 0, cashS); } });
+    if (v.mk4 && mkt) title(mkt, "We win on quality and no bot; Copilot is the threat", "Built from what you see in deals");
+  } else {
+    const brief = find(x => x.sum === "summary");
+    if (v.k1 && v.k4 && brief) title(brief, `${v.k1} projects shipped, ${v.k4} of goals met`, "");
+  }
+  return out;
+}
+function refreshDeck() {
+  if (!dirty || refreshing) return;
+  closePop();
+  const plan = refreshPlan();
+  if (!plan.length) { toast("Nothing to rework yet. Add a few more numbers first."); return; }
+  snap = { slides: S.slides.slice(), h: S.slides.map(x => x.h), vals: JSON.parse(JSON.stringify(vals)), cur };
+  refreshing = true; renderAll();
+  document.getElementById("st-editor").classList.add("is-refreshing");
+  later(() => {
+    plan.forEach(c => c.apply());
+    refreshing = false; dirty = false;
+    document.getElementById("st-editor").classList.remove("is-refreshing");
+    cur = Math.min(...plan.map(c => c.at())); renderAll(true);
+    toast(`Deck refreshed around your details. ${plan.length} ${plan.length === 1 ? "change" : "changes"}.`, "Undo", "undoRefresh()");
+  }, 1500);
+}
+function undoRefresh() {
+  if (!snap) return;
+  S.slides.splice(0, S.slides.length, ...snap.slides);
+  S.slides.forEach((x, i) => x.h = snap.h[i]);
+  vals = snap.vals; cur = snap.cur; snap = null; dirty = true;
+  renderAll(true); toast("Back to how it was before the refresh.");
+}
+function togglePanel() { panelOpen = !panelOpen; closePop(); renderAll(); }
+
+/* the slide fills the stage at 16:9; thumbnails and present scale the same 960×540 slide */
+function fit() {
+  const st = document.getElementById("stagewrap"), sw = document.getElementById("slideWrap");
+  if (st && sw && stage === "editor") {
+    const w = Math.min(st.clientWidth - 56, (st.clientHeight - 120) * 16 / 9);
+    sw.style.width = Math.max(200, w) + "px";
+  }
+  document.querySelectorAll(".slide-wrap, .t-frame, .p-frame, .d-frame").forEach(w => {
+    const sc = w.querySelector(".slide-scale"); if (sc) sc.style.transform = `scale(${w.clientWidth / 960})`;
+  });
+}
+window.addEventListener("resize", () => { fit(); placeTag(); });
+
+function goSlide(i) { closePop(); cur = i; renderAll(true); }
+document.getElementById("slideWrap").addEventListener("click", e => {
+  const s = e.target.closest("[data-slot]"); if (!s) return;
+  e.stopPropagation(); openPop(s.dataset.slot);
+});
+const slideOf = id => S.slides.findIndex(sl => slotIdsOf(sl).includes(id));
+function focusSlot(id) {
+  const i = slideOf(id);
+  // deferred, so the click that asked for it doesn't also close it on its way up to the document
+  if (i !== cur) { closePop(); cur = i; renderAll(true); setTimeout(() => openPop(id), 200); }
+  else setTimeout(() => openPop(id), 0);
+  const row = document.querySelector(`[data-row="${id}"]`); if (row) row.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+function openNext() { const r = remaining(); if (r.length) focusSlot(r[0]); }
+
+/* ---------- typing in place: the spot on the slide is the field. No popover. ---------- */
+let editId = null, tagEl = null, chartDraft = null;
+function openPop(id) {                       // start editing a spot
+  if (editId === id) return;
+  endEdit(true);
+  const el = document.querySelector(`#slideWrap [data-slot="${id}"]`); if (!el) return;
+  const s = S.slots[id];
+  if (s.kind === "img") {                    // an image spot opens the file picker straight away
+    vals[id] = "img"; justFilled.add(id); renderAll();
+    toast("Image added. In the app, the file picker opens here.");
+    return;
+  }
+  editId = id;
+  const fld = document.querySelector(`[data-field="${id}"]`); if (fld) fld.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  document.querySelectorAll(".pn-row").forEach(r => r.classList.toggle("is-open", r.dataset.row === id));
+  if (s.kind === "chart") return editChart(el, id);
+  el.classList.add("editing");
+  el.dataset.ph = s.kind === "num" ? s.mask : s.hint;
+  if (!isDone(id)) el.textContent = "";
+  try { el.contentEditable = "plaintext-only"; } catch (e) { el.contentEditable = "true"; }
+  el.focus();
+  const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+  const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  el.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); commitAndNext(); }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelEdit(); }
+  });
+  el.addEventListener("input", placeTag);
+  showTag(el, s);
+}
+function editChart(el, id) {
+  const sl = S.slides[slideOf(id)];
+  chartDraft = isDone(id) ? vals[id].map(String) : sl.months.map(() => "");
+  el.classList.add("chart-editing");
+  const draw = () => {
+    const nums = chartDraft.map(parseFloat), max = Math.max(1, ...nums.filter(isFinite)) * 1.15;
+    const shape = [42, 50, 55, 63, 70, 80];
+    el.querySelectorAll(".ebar").forEach((b, j) => {
+      const v = nums[j], ok = isFinite(v);
+      b.style.height = (ok ? (v / max) * 100 : shape[j]) + "%";
+      b.classList.toggle("ghost", !ok);
+    });
+  };
+  el.innerHTML = `<div class="bars" style="margin-top:34px; gap:18px;">
+    ${sl.months.map((m, j) => `<div class="ebar ghost" style="flex:1; position:relative; border-radius:4px 4px 0 0;">
+      <input class="bar-in" data-j="${j}" inputmode="decimal" value="${esc(chartDraft[j])}" placeholder="0">
+      <span class="b-m" style="position:absolute; bottom:-28px; left:0; right:0; text-align:center; font-size:13px; color:var(--mut);">${m}</span></div>`).join("")}
+  </div>`;
+  draw();
+  const ins = [...el.querySelectorAll(".bar-in")];
+  ins.forEach((inp, j) => {
+    inp.addEventListener("click", e => e.stopPropagation());
+    inp.addEventListener("input", () => { chartDraft[j] = inp.value; draw(); });
+    inp.addEventListener("keydown", e => {
+      if (e.key === "Enter" || (e.key === "Tab" && !e.shiftKey && j === ins.length - 1)) {
+        e.preventDefault();
+        if (j < ins.length - 1) ins[j + 1].focus(); else commitAndNext();
+      }
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancelEdit(); }
+    });
+  });
+  ins[chartDraft.findIndex(v => v === "") >= 0 ? chartDraft.findIndex(v => v === "") : 0].focus();
+  showTag(el, S.slots[id]);
+}
+/* the live editor's selection toolbar (top centre of the canvas), with the spot's name in front and Next + delete at the end */
+function showTag(el, s) {
+  const id = editId, txt = s.kind !== "chart";
+  tagEl = document.createElement("div");
+  tagEl.className = "ctx-bar";
+  tagEl.innerHTML = `
+    <span class="cx-spot" title="${esc(s.hint)}"><span class="cx-ico"><i class="ph ${KIND[s.kind].ico}"></i></span>${s.label}</span>
+    <span class="cx-sep"></span>
+    ${txt ? `<button class="cx-b"><i class="ph ph-highlighter"></i>Highlight</button>
+    <span class="cx-sep"></span>
+    <button class="cx-b cx-i" title="Text colour"><span style="font-weight:600; text-decoration:underline; text-underline-offset:3px; text-decoration-thickness:2px;">A</span></button>
+    <span class="cx-sep"></span>
+    <button class="cx-b cx-i" title="Bold"><i class="ph ph-text-b"></i></button>
+    <button class="cx-b cx-i" title="Italic"><i class="ph ph-text-italic"></i></button>
+    <button class="cx-b cx-i" title="Underline"><i class="ph ph-text-underline"></i></button>
+    <span class="cx-sep"></span>
+    <button class="cx-b cx-i" title="Link"><i class="ph ph-link"></i></button>
+    <span class="cx-sep"></span>` : `<button class="cx-b"><i class="ph ph-table"></i>Edit as table</button><span class="cx-sep"></span>`}
+    <button class="cx-b cx-i cx-del" title="Remove from slide. The layout closes the gap." onclick="removeSlot('${id}')"><i class="ph ph-trash"></i></button>`;
+  tagEl.addEventListener("click", e => e.stopPropagation());
+  tagEl.addEventListener("mousedown", e => e.preventDefault());   // keep the caret in the spot
+  document.getElementById("stagewrap").appendChild(tagEl);
+  placeTag();
+}
+// like the live editor: centred on the canvas, sitting just above the slide
+function placeTag() {
+  if (!tagEl) return;
+  const st = document.getElementById("stagewrap").getBoundingClientRect(), sl = document.getElementById("slideWrap").getBoundingClientRect();
+  tagEl.style.top = Math.max(8, sl.top - st.top - 52) + "px";
+}
+function removeTag() { if (tagEl) tagEl.remove(); tagEl = null; }
+function readEdit() {
+  const id = editId, s = S.slots[id];
+  if (s.kind === "chart") {
+    const nums = (chartDraft || []).map(parseFloat);
+    if (nums.length && nums.every(isFinite)) return nums;
+    if (nums.some(isFinite)) toast("Add a number for every month to fill the chart.");
+    return null;
+  }
+  const el = document.querySelector(`#slideWrap [data-slot="${id}"]`);
+  const v = el ? el.innerText.replace(/\s+/g, " ").trim() : "";
+  return v || null;
+}
+function commitEdit() {
+  if (!editId) return null;
+  const id = editId, v = readEdit();
+  if (v !== null) { vals[id] = v; justFilled.add(id); dirty = true; }
+  editId = null; chartDraft = null; removeTag(); renderAll();
+  return id;
+}
+function commitAndNext() {
+  const id = commitEdit(); if (!id) return;
+  const rem = remaining();
+  const next = rem.find(x => order.indexOf(x) > order.indexOf(id)) || rem[0];
+  if (next) setTimeout(() => focusSlot(next), 160);
+  else toast("Every spot is filled. The deck is ready.", "Present", "runPresent()");
+}
+function cancelEdit() { editId = null; chartDraft = null; removeTag(); renderAll(); }
+function endEdit(commit) { if (!editId) return; commit ? commitEdit() : cancelEdit(); }
+function closePop() { endEdit(true); }
+document.addEventListener("click", () => closePop());
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+// H hides or shows the proto's navigation floater (ignored while typing)
+document.addEventListener("keydown", e => {
+  if (e.key.toLowerCase() !== "h" || e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target; if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+  document.getElementById("protoNav").classList.toggle("is-hidden");
+});
+
+function removeSlot(id) {
+  editId = null; chartDraft = null; removeTag();
+  gone.add(id); renderAll();
+  toast(`Removed “${S.slots[id].label}”. The layout closed the gap.`, "Undo", `restore('${id}')`);
+}
+function restore(id) { gone.delete(id); renderAll(); closeToast(); }
+
+/* ---------- fill many at once ---------- */
+function openNotes() {
+  closePop();
+  modal(`
+    <div style="font-weight:600; font-size:18px;">Paste your notes</div>
+    <p style="font-size:14px; color:var(--ink-2); margin:4px 0 14px;">Bullets, a doc or a Slack thread. We'll put each fact in its spot and leave the rest highlighted.</p>
+    <textarea id="notesIn" class="pop-in" rows="9" placeholder="Paste anything here"></textarea>
+    <div class="flex items-center gap-2" style="margin-top:14px;">
+      <button class="b b-ghost b-sm" onclick="document.getElementById('notesIn').value = S.notes">Use sample notes</button>
+      <div class="flex-1"></div>
+      <button class="b b-out b-sm" onclick="closeModal()">Cancel</button>
+      <button class="b b-blue b-sm" onclick="applyNotes()">Fill spots</button>
+    </div>`);
+  setTimeout(() => document.getElementById("notesIn").focus(), 50);
+}
+function applyNotes() {
+  const t = document.getElementById("notesIn");
+  if (!t.value.trim()) { t.value = S.notes; return; }
+  closeModal();
+  const ids = S.fromNotes.filter(id => !gone.has(id) && !isDone(id));
+  cascade(ids, `We filled ${ids.length} spots from your notes.`);
+}
+function openSource() {
+  closePop();
+  const src = S.fromSource;
+  modal(`
+    <div style="font-weight:600; font-size:18px;">Connect a source</div>
+    <p style="font-size:14px; color:var(--ink-2); margin:4px 0 14px;">We'll read it and fill the spots it can answer. Every change shows in the panel.</p>
+    <div class="flex flex-col gap-2">
+      ${S.ask.apps.map(a => `<button class="src-row" onclick="${a[2] === src.app ? "runSource()" : `toast('Only ${src.app} is wired in this proto')`}">
+        ${appLogo(a[2], 32)}
+        <span class="flex-1"><span class="block" style="font-size:14px; font-weight:500;">${a[2]}</span>
+        <span class="block" style="font-size:12.5px; color:var(--ink-3);">${a[2] === src.app ? `Suggested: “${src.file}”` : "Connect to browse"}</span></span>
+        <i class="ph ph-arrow-right" style="color:var(--ink-3)"></i></button>`).join("")}
+    </div>`);
+}
+function runSource() {
+  const src = S.fromSource;
+  document.querySelector(".modal").innerHTML = `<div class="flex items-center gap-3" style="padding:8px 0;"><span class="spin"></span><span class="shimmer" style="font-size:14px; font-weight:500;">Reading “${src.file}” in ${src.app}</span></div>`;
+  setTimeout(() => {
+    closeModal();
+    const ids = src.ids.filter(id => !gone.has(id) && !isDone(id));
+    cascade(ids, ids.length ? `${src.app} filled ${ids.length} spots.` : `Nothing new in ${src.app} for the empty spots.`);
+  }, 1300);
+}
+/* fill in deck order, a beat apart, following each fill to its slide so you see where it lands */
+function cascade(ids, msg) {
+  ids.forEach((id, k) => setTimeout(() => {
+    vals[id] = S.slots[id].val; justFilled.add(id); dirty = true;
+    const i = slideOf(id); const moved = i !== cur; cur = i; renderAll(moved);
+  }, k * 260));
+  setTimeout(() => {
+    const left = remaining().length;
+    if (stage === "details") toast(left ? `${msg} ${left} still need you.` : `${msg} Every detail is in.`);
+    else toast(left ? `${msg} ${left} still need you.` : `${msg} Every spot is filled.`, left ? "Next spot" : "Present", left ? "openNext()" : "runPresent()");
+  }, ids.length * 260 + 200);
+}
+
+/* ---------- guard: Present, Share and Export all check for empty spots ---------- */
+function guard(what) {
+  closePop();
+  const left = remaining().length;
+  if (!left) return what === "Present" ? runPresent() : toast(`${what} opens here`);
+  modal(`
+    <div class="flex items-start gap-3">
+      <span class="hl-ico"><i class="ph ph-highlighter"></i></span>
+      <div class="flex-1">
+        <div style="font-weight:600; font-size:18px;">${left} spot${left > 1 ? "s are" : " is"} still empty</div>
+        <p style="font-size:14px; color:var(--ink-2); margin-top:4px;">If you ${what.toLowerCase()} now, we'll hide them so nobody sees a highlight or an empty box. Nothing is deleted.</p>
+      </div>
+    </div>
+    <div class="flex items-center justify-end gap-2" style="margin-top:20px;">
+      <button class="b b-out b-sm" onclick="closeModal(); ${what === "Present" ? "runPresent()" : `toast('${what} opens here')`};">${what} anyway</button>
+      <button class="b b-blue b-sm" onclick="closeModal(); openNext();">Fill them in</button>
+    </div>`);
+}
+let pIdx = 0;
+function runPresent() {
+  pIdx = cur;
+  const o = document.createElement("div"); o.className = "present"; o.id = "presentEl";
+  document.body.appendChild(o); drawPresent();
+}
+function drawPresent() {
+  const o = document.getElementById("presentEl"); if (!o) return;
+  o.innerHTML = `<div class="p-frame presenting"><div class="slide-scale">${renderSlide(S.slides[pIdx], pIdx)}</div></div>
+    <div class="p-hud"><button onclick="pStep(-1)"><i class="ph ph-caret-left"></i></button><span>${pIdx + 1} / ${S.slides.length}</span><button onclick="pStep(1)"><i class="ph ph-caret-right"></i></button><button onclick="document.getElementById('presentEl').remove()">Exit</button></div>`;
+  fit();
+}
+function pStep(d) { pIdx = Math.max(0, Math.min(S.slides.length - 1, pIdx + d)); drawPresent(); }
+document.addEventListener("keydown", e => {
+  if (!document.getElementById("presentEl")) return;
+  if (e.key === "ArrowRight" || e.key === " ") pStep(1);
+  if (e.key === "ArrowLeft") pStep(-1);
+  if (e.key === "Escape") document.getElementById("presentEl").remove();
+});
+
+/* ---------- modal + toast ---------- */
+function modal(html) {
+  closeModal();
+  const s = document.createElement("div"); s.className = "scrim"; s.id = "scrim";
+  s.innerHTML = `<div class="modal">${html}</div>`;
+  s.addEventListener("click", e => { if (e.target === s) closeModal(); });
+  s.querySelector(".modal").addEventListener("click", e => e.stopPropagation());
+  document.body.appendChild(s);
+}
+function closeModal() { const s = document.getElementById("scrim"); if (s) s.remove(); }
+let toastT = null;
+function toast(msg, action, onclick) {
+  closeToast();
+  const t = document.createElement("div"); t.className = "toast"; t.id = "toast";
+  t.innerHTML = `<span>${msg}</span>${action ? `<button onclick="${onclick}; closeToast();">${action}</button>` : ""}`;
+  t.addEventListener("click", e => e.stopPropagation());
+  document.body.appendChild(t);
+  toastT = setTimeout(closeToast, 4200);
+}
+function closeToast() { clearTimeout(toastT); const t = document.getElementById("toast"); if (t) t.remove(); }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+/* ---------- proto scaffolding (not product UI) ---------- */
+function renderNav() {
+  const st = [["home", "1 Home"], ["chat", "2 Chat"], ["details", "3 Details"], ["editor", "4 Editor"]];
+  document.getElementById("protoNav").innerHTML =
+    st.map(([k, l]) => `<button class="${stage === k ? "on" : ""}" onclick="jump('${k}')">${l}</button>`).join("") +
+    `<span class="sep"></span>` +
+    `<button class="${scen === "granola" ? "on" : ""}" onclick="switchScen('granola')">Granola board update</button>` +
+    `<button class="${scen === "review" ? "on" : ""}" onclick="switchScen('review')">Self-review</button>`;
+}
+function jump(k) {
+  clearTimers(); closeModal(); closeToast();
+  document.getElementById("dock").innerHTML = "";
+  load(scen);
+  if (k === "home") { show("home"); pin.value = ""; pin.dispatchEvent(new Event("input")); return; }
+  if (k === "chat") { goChat(); return; }
+  if (k === "details") { goDetails(); return; }
+  if (k === "editor") goEditor();
+}
+function switchScen(k) { scen = k; jump(stage); }
+
+load("granola");
+const startAt = new URLSearchParams(location.search).get("stage");
+if (startAt && startAt !== "home") jump(startAt); else show("home");
+</script>
+</body>
+</html>

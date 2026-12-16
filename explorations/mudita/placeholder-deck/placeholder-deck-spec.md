@@ -160,6 +160,25 @@ user alone knows becomes a spot. Example: a November board update for Granola.
 If any spot is empty: *"5 spots are still empty"*, with **Fill them in** (primary) or **Present / Share / Export anyway**.
 Going ahead anyway hides the empty spots and closes the gaps they leave. Nothing is deleted.
 
+## Variant B · a details step before the editor
+
+Proto: `placeholder-deck-v2.html`. Same chat and editor; between them, when spots are left after the chat, a **details page**
+opens instead of the editor:
+
+```
+ chat ── Skip ──▶ details page ── Update deck ──▶ editor (refreshed, panel closed, Undo in a toast)
+                      │
+                      └── Skip to editor ─────────▶ editor (as built)
+```
+
+- One row per slide: the slide preview on the left, its fields on the right (same fields as the editor form). Typing
+  updates the preview; clicking a spot on the preview focuses its field. Slides with nothing to add shrink to a small row.
+- A bottom bar: how many details are left (with one dot per detail), **Paste notes**, **Connect a source**, **Update deck**.
+- **Update deck** runs the same refresh as the editor's (titles, order, worked-out numbers), with a short three-step
+  progress card, then opens the editor on the updated deck. Anything left empty stays highlighted there.
+- Why try it: the user meets one job ("add what only you know") before a full editor with many tools; the cost is one
+  more screen between prompt and deck.
+
 ## Open questions
 
 1. **Which prompts get the one-card ask?** The brief stage already knows which questions are about the user's own facts;
