@@ -142,7 +142,11 @@ user alone knows becomes a spot. Example: a November board update for Granola.
 - **The form ends with two buttons: Done and Update deck.** *Done* closes the form and keeps the outline exactly as it
   is; anything still empty stays highlighted, and the To fill chip brings the form back. *Update deck* (below)
   reworks the outline and narrative around the new details.
-- **Update deck** (bottom of the panel) reworks the story around the new details. It turns blue once anything has changed.
+- **Update deck makes an updated copy; it never rewrites the deck in place.** Changing the outline in place makes it hard
+  to see what changed, so the original stays exactly as it was and the copy opens, titled "(updated)". A switch beside the
+  title, **Original · Updated**, moves between the two so the user can compare; edits on either stay with that deck.
+  Updating again while on the copy reworks the copy. The toast after an update offers **View original**.
+- **What Update deck changes** (in the copy) reworks the story around the new details. It turns blue once anything has changed.
   Because it can change the narrative, it never does so silently:
   - **Your own words are never rewritten.** Refresh only changes titles, order and things it can work out or draft.
   - What it does, from the example: titles become the finding (*"ARR up 71% since Jun, to $41M"*), it works out what follows

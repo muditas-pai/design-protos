@@ -393,6 +393,13 @@
     .pn-rhint { font-size: 12px; color: var(--ink-3); margin-top: 8px; text-align: center; line-height: 1.45; }
     .pf.is-mirror .pf-lab { color: var(--blue); }
     .pf.is-mirror .pf-in { box-shadow: inset 0 0 0 1.5px var(--blue), 0 0 0 3px rgba(13,153,255,.14); }
+    .deck-switch { display: inline-flex; flex: none; padding: 2px; border-radius: 8px; background: #f0f0f0; margin-right: 10px; white-space: nowrap; }
+    .deck-switch ~ * { flex-shrink: 0; }
+    .tofill { white-space: nowrap; flex: none; }
+    .ed-title:has(+ .deck-switch) { max-width: 200px; }
+    .deck-switch button { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: none; font: 500 12.5px Inter, sans-serif; color: var(--ink-2); cursor: pointer; }
+    .deck-switch button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(11,15,20,.12); }
+    .deck-switch button i { font-size: 13px; color: var(--blue); }
     .pn-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .pn-ends .b { height: 40px; }
     .is-refreshing .s-frame, .is-refreshing .t-frame { position: relative; }
@@ -680,6 +687,7 @@ function load(k) {
   scen = k; S = SCEN[k];
   if (!S.base) S.base = S.slides.map(x => ({ x, h: x.h }));
   S.slides = S.base.map(b => { b.x.h = b.h; return b.x; });
+  decks = null; { const sw = document.getElementById("deckSwitch"); if (sw) sw.remove(); }
   chartDraft2 = {}; dirty = false; changes = null; snap = null; refreshing = false; vals = {}; gone = new Set(); openId = null; cur = 0; panelOpen = true;
   order = [];
   S.slides.forEach(sl => slotIdsOf(sl).forEach(id => { if (S.slots[id].web || S.slots[id].profile) vals[id] = S.slots[id].val; else order.push(id); }));
@@ -1118,7 +1126,7 @@ function renderPanel() {
         <button id="refreshBtn" class="b b-blue ${dirty && !refreshing ? "" : "dim"}" onclick="refreshDeck()">
           ${refreshing ? `<span class="spin" style="width:13px;height:13px;"></span>Updating…` : `<i class="ph ph-arrows-clockwise"></i>Update deck`}</button>
       </div>
-      <div class="pn-rhint">Update deck reworks the outline and narrative around your details. You can undo it.</div>
+      <div class="pn-rhint">Update deck makes a copy with the outline and narrative reworked around your details. Your original stays as it is.</div>
     </div>`;
   wireForm(p);
 }
@@ -1197,28 +1205,48 @@ function formDone() {
   const left = remaining().length;
   toast(left ? `Saved. ${left} still highlighted; the To fill chip brings the form back.` : "Saved. Every detail is in.");
 }
+/* Update deck never rewrites the deck in place: it makes an updated copy, so the user can see what changed by
+   switching between Original and Updated copy beside the title. Edits on either stay with that deck. */
+let decks = null;   // { which: "orig" | "copy", orig: state, copy: state }
+const captureState = () => ({ slides: S.slides.slice(), h: new Map(S.slides.map(x => [x, x.h])), vals: JSON.parse(JSON.stringify(vals)), gone: new Set(gone), cur });
+function applyState(st) {
+  S.slides.splice(0, S.slides.length, ...st.slides);
+  st.slides.forEach(x => x.h = st.h.get(x));
+  vals = JSON.parse(JSON.stringify(st.vals)); gone = new Set(st.gone); cur = st.cur;
+}
 function refreshDeck() {
   if (!dirty || refreshing) return;
   closePop();
   const plan = refreshPlan();
   if (!plan.length) { toast("Nothing to rework yet. Add a few more numbers first."); return; }
-  snap = { slides: S.slides.slice(), h: S.slides.map(x => x.h), vals: JSON.parse(JSON.stringify(vals)), cur };
+  const onCopy = decks && decks.which === "copy";
+  const orig = onCopy ? decks.orig : captureState();
   refreshing = true; renderAll();
   document.getElementById("st-editor").classList.add("is-refreshing");
   later(() => {
     plan.forEach(c => c.apply());
     refreshing = false; dirty = false;
     document.getElementById("st-editor").classList.remove("is-refreshing");
-    cur = Math.min(...plan.map(c => c.at())); renderAll(true);
-    toast(`Deck refreshed around your details. ${plan.length} ${plan.length === 1 ? "change" : "changes"}.`, "Undo", "undoRefresh()");
+    cur = Math.min(...plan.map(c => c.at()));
+    decks = { which: "copy", orig, copy: captureState() };
+    renderAll(true); renderDeckSwitch();
+    toast(onCopy ? "Updated copy reworked around your details." : "Made an updated copy. Your original deck is unchanged.", "View original", "switchDeck('orig')");
   }, 1500);
 }
-function undoRefresh() {
-  if (!snap) return;
-  S.slides.splice(0, S.slides.length, ...snap.slides);
-  S.slides.forEach((x, i) => x.h = snap.h[i]);
-  vals = snap.vals; cur = snap.cur; snap = null; dirty = true;
-  renderAll(true); toast("Back to how it was before the refresh.");
+function switchDeck(w) {
+  if (!decks || decks.which === w) return;
+  closePop();
+  decks[decks.which] = captureState();
+  applyState(decks[w]); decks.which = w;
+  renderAll(true); renderDeckSwitch();
+}
+function renderDeckSwitch() {
+  const t = document.getElementById("edTitle");
+  let sw = document.getElementById("deckSwitch");
+  if (!decks) { if (sw) sw.remove(); t.textContent = S.title; return; }
+  t.textContent = decks.which === "copy" ? `${S.title} (updated)` : S.title;
+  if (!sw) { sw = document.createElement("div"); sw.id = "deckSwitch"; sw.className = "deck-switch"; t.after(sw); }
+  sw.innerHTML = `<button class="${decks.which === "orig" ? "on" : ""}" onclick="switchDeck('orig')">Original</button><button class="${decks.which === "copy" ? "on" : ""}" onclick="switchDeck('copy')"><i class="ph ph-sparkle"></i>Updated</button>`;
 }
 function togglePanel() { panelOpen = !panelOpen; closePop(); renderAll(); }
 
