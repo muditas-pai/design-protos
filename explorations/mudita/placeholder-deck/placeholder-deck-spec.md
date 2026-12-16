@@ -139,6 +139,10 @@ user alone knows becomes a spot. Example: a November board update for Granola.
   image upload. Fields are plain inputs, no blue; the blue stays on the slide. Typing updates the slide as you go, and focusing a field shows its
   slide with the spot selected; editing on the slide fills the field too: the moment you start typing on a spot, its field scrolls into view in the form
   with a blue focus ring and blue label, and mirrors every keystroke (chart values month by month). The caret stays on the slide. Web facts aren't in the form; they aren't missing. Neither is the presenter: name and role come from the user's profile.
+- **Every field has Remove**, a quiet text button at the right of its label, above the input. Removing leaves the metric
+  out: the slide closes the gap, the field collapses to "Removed. Left out of the deck." with **Undo** (also in the toast).
+  Update deck then reworks the deck around **what's filled**, leaves **what's removed** out, and keeps **everything still
+  empty** as a highlighted spot, with its field still in the form.
 - **The form ends with two buttons: Done and Update deck.** *Done* closes the form and keeps the outline exactly as it
   is; anything still empty stays highlighted, and the To fill chip brings the form back. *Update deck* (below)
   reworks the outline and narrative around the new details.
