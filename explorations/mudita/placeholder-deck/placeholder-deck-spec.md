@@ -177,6 +177,8 @@ opens instead of the editor:
 - **Details go into a form, never onto the slides.** Filling a form is the more natural task, and typing on a slide makes it
   feel final. The slides here are **previews** (labelled so): they show why each detail is needed, and they get rewritten
   on update anyway, which may change the outline itself. Clicking a spot on a preview only focuses its field.
+  In previews, missing content is a **greyed-out placeholder** (faint text on a faint tint, grey hatched sample bars),
+  not the editor's blue, so nothing looks clickable or editable. The spot for the focused field darkens slightly.
 - **Every field can be skipped or marked not applicable.** *Skip* leaves it highlighted in the deck to add later; *Not
   applicable* leaves it out, and the preview reflows without it. Both can be undone, and neither counts as "left".
 - **Two ways out, once anything is added:** **Keep this outline** puts the details in and changes nothing else (titles and
