@@ -192,9 +192,9 @@ opens instead of the editor:
   In previews, missing content is **grey text in square brackets** (*[$00M]*, *[Sum up November in one line]*): no tint,
   no border, not the editor's blue, so nothing looks clickable or editable. Image spots get a faint dashed outline; sample
   bars a grey hatch. The bracketed text for the focused field turns darker.
-- **One Skip per detail.** "Don't have it" and "not relevant" are the same action. A skipped detail is left out and the
-  preview reflows without it. *Keep this outline* brings it back as a highlighted spot in the editor (to fill or delete
-  there); *Update the story* reworks the deck without it. Undo is beside it.
+- **One action per detail: Don't use.** "Skip", "not applicable" and "not relevant" were the same thing, so every details
+  page has a single quiet **Don't use** beside each field. The detail is left out ("Not used. Left out of the deck."), the
+  preview reflows without it, and Undo brings it back. In the story, Esc does the same.
 - **Two ways out, once anything is added:** **Keep this outline** puts the details in and changes nothing else (titles and
   order stay exactly as built). **Update the story** (primary) does that and then reworks the deck around them.
 - **Update the story** runs the same refresh as the editor's (titles, order, worked-out numbers), with a short three-step
