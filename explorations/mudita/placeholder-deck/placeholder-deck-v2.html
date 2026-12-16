@@ -407,6 +407,7 @@
     .dt-bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 14px 16px 18px; background: linear-gradient(rgba(245,245,245,0), #f5f5f5 40%); pointer-events: none; }
     .dt-bar-in { pointer-events: auto; max-width: 1056px; margin: 0 auto; display: flex; align-items: center; gap: 8px; padding: 10px 10px 10px 18px; border-radius: 14px; background: #fff;
       box-shadow: 0 0 0 1px rgba(11,15,20,.06), 0 10px 30px -10px rgba(11,15,20,.22); }
+    .dt-sep { width: 1px; height: 22px; background: var(--line); margin: 0 4px; }
     .dt-prog { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--ink-2); }
     .dt-prog b { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
     .dt-dots { display: inline-flex; gap: 3px; }
@@ -528,7 +529,9 @@
           <div class="flex-1"></div>
           <button class="b b-out" onclick="openNotes()"><i class="ph ph-clipboard-text"></i>Paste notes</button>
           <button class="b b-out" onclick="openSource()"><i class="ph ph-plugs-connected"></i>Connect a source</button>
-          <button id="dtGo" class="b b-blue" onclick="updateDeck()"><i class="ph ph-arrows-clockwise"></i>Update deck</button>
+          <span class="dt-sep"></span>
+          <button id="dtKeep" class="b b-out" onclick="keepOutline()" title="Put your details in. Titles and slide order stay exactly as they are.">Keep this outline</button>
+          <button id="dtGo" class="b b-blue" onclick="updateDeck()" title="Put your details in, then rework titles and order around them"><i class="ph ph-arrows-clockwise"></i>Update the story</button>
         </div>
       </div>
       <div class="dt-busy" id="dtBusy"></div>
@@ -1234,7 +1237,7 @@ function renderDetails(first) {
   col.innerHTML = `
     <div class="dt-head ${first ? "fade-in" : ""}">
       <div class="dt-h1">Your deck is designed.<br><span>Add what only you know.</span></div>
-      <div class="dt-sub">${S.slides.length} slides. Fill in the details beside each one, then update the deck and we'll rework it around them. Leave anything you don't have; it stays highlighted.</div>
+      <div class="dt-sub">${S.slides.length} slides. Fill in the details beside each one. Then keep this outline as it is, or let us update the story around what you added. Leave anything you don't have; it stays highlighted.</div>
     </div>
     ${S.slides.map(detailRow).join("")}`;
   wireDetails(col);
@@ -1244,8 +1247,9 @@ function renderDetails(first) {
 function syncDetailsBar() {
   const left = remaining().length, total = order.filter(id => !gone.has(id)).length, done = total - left;
   document.getElementById("dtProg").innerHTML = `<b>${left}</b> ${left === 1 ? "detail" : "details"} left<span class="dt-dots">${order.filter(id => !gone.has(id)).map(id => `<i class="${isDone(id) ? "on" : ""}"></i>`).join("")}</span>`;
-  const go = document.getElementById("dtGo");
+  const go = document.getElementById("dtGo"), keep = document.getElementById("dtKeep");
   go.className = "b " + (dirty ? "b-blue" : "b-blue dim");
+  keep.className = "b b-out" + (dirty ? "" : " dim");
   go.title = dirty ? "" : "Add a detail first, or skip to the editor";
 }
 function repaintPreview(id) {
@@ -1302,6 +1306,13 @@ function updateDeck() {
     busy.classList.remove("on"); busy.innerHTML = "";
     goEditorFromDetails(true, plan.length);
   }, 200 + steps.length * 650 + 300);
+}
+// details go in as typed; titles and order stay exactly as the outline was
+function keepOutline() {
+  if (!dirty) return;
+  goEditorFromDetails(false);
+  const left = remaining().length;
+  toast(`Your details are in. The outline is unchanged${left ? `; ${left} still highlighted` : ""}.`);
 }
 function goEditorFromDetails(updated, n) {
   dirty = false;

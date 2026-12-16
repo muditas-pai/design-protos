@@ -174,7 +174,9 @@ opens instead of the editor:
 - One row per slide: the slide preview on the left, its fields on the right (same fields as the editor form). Typing
   updates the preview; clicking a spot on the preview focuses its field. Slides with nothing to add shrink to a small row.
 - A bottom bar: how many details are left (with one dot per detail), **Paste notes**, **Connect a source**, **Update deck**.
-- **Update deck** runs the same refresh as the editor's (titles, order, worked-out numbers), with a short three-step
+- **Two ways out, once anything is added:** **Keep this outline** puts the details in and changes nothing else (titles and
+  order stay exactly as built). **Update the story** (primary) does that and then reworks the deck around them.
+- **Update the story** runs the same refresh as the editor's (titles, order, worked-out numbers), with a short three-step
   progress card, then opens the editor on the updated deck. Anything left empty stays highlighted there.
 - Why try it: the user meets one job ("add what only you know") before a full editor with many tools; the cost is one
   more screen between prompt and deck.
