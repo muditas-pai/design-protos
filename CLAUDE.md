@@ -15,6 +15,11 @@ All user-facing copy follows **`VOICE_TONE.md`** at the repo root (humble expert
 "we" language, short specific sentences, benefits over features, no hype or
 false urgency). Check it before writing or rewriting any product string.
 
+**Button copy (CTAs) is an action, and short.** Lead with the verb, ideally **1–2 words**
+("Next", "Skip", "Update deck"), and **never more than 3 words**. The surrounding UI carries
+the context, so the button doesn't explain itself ("Next", not "Next slide that needs you").
+The only exception is a link-style button inside running text, which can be longer.
+
 ## How the repo is organised
 
 ```
