@@ -509,6 +509,8 @@
     .gap-chip span { font-size: 10.5px; padding: 1px 4px; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.3); color: rgba(255,255,255,.75); }
     .st-rail { background: #fff; border-left: 1px solid var(--line); overflow-y: auto; padding: 24px 22px 40px; display: flex; flex-direction: column; gap: 12px; }
     .st-pv { opacity: .55; transition: opacity .2s; }
+    .st-pv.can-pick { cursor: pointer; }
+    .st-pv.can-pick:hover { opacity: .85; }
     .st-pv.on { opacity: 1; } .st-pv.on .d-frame { box-shadow: 0 0 0 2px var(--blue); }
     .st-pv.is-done { opacity: .9; }
     .st-pcap { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 12.5px; color: var(--ink-2); }
@@ -1431,7 +1433,7 @@ function gapHTML(id) {
     const sl = S.slides[slideOf(id)], d = chartDraft2[id] || (vals[id] ? vals[id].map(String) : sl.months.map(() => ""));
     return `<span class="gap-chart">` + sl.months.map((m, j) => `<span class="gc"><input class="gap num" data-id="${id}" data-j="${j}" size="3" placeholder="${m}" value="${esc(d[j] ?? "")}"></span>`).join(sl.unit ? "" : "") + `</span>`;
   }
-  if (s.kind === "img") return isDone(id) ? `<span class="gap-done">(screenshot added)</span>` : `<button class="gap-img" onclick="addImage('${id}')"><i class="ph ph-upload-simple"></i>add a screenshot</button>`;
+  if (s.kind === "img") return isDone(id) ? `<span class="gap-done">(screenshot added)</span>` : `<button class="gap-img" data-id="${id}" onclick="addImage('${id}')"><i class="ph ph-upload-simple"></i>add a screenshot</button>`;
   const raw = s.mask || s.hint, ph = s.kind === "num" ? s.mask : raw[0].toLowerCase() + raw.slice(1);
   const v = vals[id] ?? "";
   return `<input class="gap ${s.kind === "num" ? "num" : ""}" data-id="${id}" placeholder="${esc(ph)}" value="${esc(v)}" size="${Math.max(ph.length, String(v).length) + 1}">`;
@@ -1501,9 +1503,17 @@ function lightUp(i, inp) {
   chipEl.addEventListener("mousedown", e => { e.preventDefault(); const id = inp.dataset.id; hideSkipChip(); skipField(id); });
   anchor.after(chipEl);
 }
+// tapping a slide brings its paragraph into focus, at the slide's first empty gap
+function pickStorySlide(i) {
+  const gaps = [...document.querySelectorAll("#stMain .gap[data-id], #stMain .gap-img[data-id]")].filter(g => slideOf(g.dataset.id) === i);
+  if (!gaps.length) return;
+  const g = gaps.find(x => x.tagName === "INPUT" && !x.value) || gaps[0];
+  const para = g.closest(".st-text p"); if (para) setPara(+para.dataset.p);
+  g.focus(); g.scrollIntoView({ block: "center", behavior: "smooth" });
+}
 function renderRail() {
   document.getElementById("stRail").innerHTML = `<div class="mono-over" style="margin-bottom:10px">Lighting up</div>` +
-    S.slides.map((sl, i) => `<div class="st-pv ${needIds(sl).length && !leftOn(sl) ? "is-done" : ""}" data-i="${i}">
+    S.slides.map((sl, i) => `<div class="st-pv ${needIds(sl).length && !leftOn(sl) ? "is-done" : ""} ${needIds(sl).length ? "can-pick" : ""}" data-i="${i}" onclick="pickStorySlide(${i})">
       <div class="d-frame" data-pv="${i}">${previewHTML(i)}</div></div>`).join("");
   fit();
 }
