@@ -608,6 +608,25 @@
       animation: srcShim 1.2s linear infinite; color: transparent !important; }
     .pf.is-loading .pf-in::placeholder, .gap.is-loading::placeholder { color: transparent; }
     .pf.is-loading .pf-lab::after { content: "Filling…"; margin-left: 8px; font-size: 12px; font-weight: 400; color: var(--blue); }
+    .panel { position: relative; }
+    .st-text { position: relative; }
+    .src-veil { position: absolute; left: 0; right: 0; bottom: 0; top: 0; z-index: 8; background: rgba(255,255,255,.62); backdrop-filter: blur(1.5px);
+      display: flex; justify-content: center; animation: fadeIn .18s var(--ease-out) both; cursor: progress; }
+    .st-text .src-veil { inset: -16px -24px; background: rgba(245,245,245,.6); border-radius: 14px; }
+    .src-veil.out { opacity: 0; transition: opacity .2s var(--ease-out); }
+    .src-veil-card { position: sticky; top: 38%; align-self: flex-start; margin-top: 120px; display: grid; grid-template-columns: 20px auto; column-gap: 12px; align-items: center;
+      min-width: 240px; padding: 14px 18px 12px; border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px rgba(11,15,20,.07), 0 12px 32px -12px rgba(11,15,20,.3);
+      font: 400 13px/1.35 Inter, sans-serif; color: var(--ink-3); }
+    .src-veil-card .spin { width: 18px; height: 18px; }
+    .src-veil-card b { display: block; font-size: 14.5px; font-weight: 600; color: var(--ink); }
+    .src-veil-card.ok { padding-bottom: 14px; animation: popIn .2s var(--ease-out) both; }
+    .src-veil-card.ok i { font-size: 20px; color: var(--done); }
+    .src-veil-bar { grid-column: 1 / -1; display: block; height: 3px; margin-top: 12px; border-radius: 2px; background: #eef1f4; overflow: hidden; }
+    .src-veil-bar i { display: block; height: 100%; width: 100%; background: var(--blue); transform-origin: left; animation: veilBar 2.2s cubic-bezier(.3,.6,.4,1) both; }
+    @keyframes veilBar { from { transform: scaleX(.04); } to { transform: scaleX(.96); } }
+    @keyframes justIn { 0%, 65% { background: #E3F4E9; box-shadow: inset 0 0 0 1.5px rgba(31,138,76,.45); } }
+    .pf.just-in .pf-in { animation: justIn 2.8s var(--ease-out); }
+    .gap.just-in { animation: justIn 2.8s var(--ease-out); }
     .slot.is-loading, .d-frame .slot.is-loading:not(.filled) { color: transparent !important; text-decoration: none !important;
       background: linear-gradient(90deg, rgba(13,153,255,.08) 0%, rgba(13,153,255,.08) 35%, rgba(13,153,255,.2) 50%, rgba(13,153,255,.08) 65%, rgba(13,153,255,.08) 100%) !important;
       background-size: 220% 100% !important; animation: srcShim 1.2s linear infinite; border-radius: 4px; }
@@ -1989,10 +2008,11 @@ const FILE_IDS = {
 const _loadSrc = load;
 load = function (k) { _loadSrc(k); sources = []; loadingIds = new Set(); srcGen++; };
 const _renderAllSrc = renderAll;
-renderAll = function (...a) { const r = _renderAllSrc.apply(this, a); markLoading(); return r; };
+renderAll = function (...a) { const r = _renderAllSrc.apply(this, a); markLoading(); applyBusy(); return r; };
 function markLoading() {
   document.querySelectorAll("[data-field].is-loading, .gap.is-loading").forEach(el => el.classList.remove("is-loading"));
   loadingIds.forEach(id => document.querySelectorAll(`[data-field="${id}"], .gap[data-id="${id}"]`).forEach(el => el.classList.add("is-loading")));
+  justIn.forEach(id => document.querySelectorAll(`[data-field="${id}"], .gap[data-id="${id}"]`).forEach(el => el.classList.add("just-in")));
 }
 function srcButtons(mode) {
   return `<div class="src-btns ${mode || ""}">
@@ -2002,7 +2022,7 @@ function srcButtons(mode) {
   </div>`;
 }
 function trayHTML(mode) { return `<div class="src-tray ${mode || ""}" data-srctray>${sources.map(srcItem).join("")}</div>`; }
-function renderSources() { document.querySelectorAll("[data-srctray]").forEach(el => el.innerHTML = sources.map(srcItem).join("")); }
+function renderSources() { document.querySelectorAll("[data-srctray]").forEach(el => el.innerHTML = sources.map(srcItem).join("")); applyBusy(); }
 function srcItem(it, k) {
   let ico;
   if (it.kind === "app") ico = appLogo(it.name, 32);
@@ -2081,33 +2101,43 @@ function runSource(it) {
     it.state = "reading";
     it.todo = it.ids.filter(id => S.slots[id] && order.includes(id) && !gone.has(id) && !isDone(id) && !loadingIds.has(id));
     it.todo.forEach(id => loadingIds.add(id));
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     renderAll(); renderSources();
+    // the form is locked while this reads: nothing moves, nothing can be typed over
     setTimeout(() => {
       if (!ok()) { it.todo.forEach(id => loadingIds.delete(id)); renderAll(); return; }
-      const ids = it.todo.filter(id => !isDone(id) && !gone.has(id));
-      it.todo.filter(id => !ids.includes(id)).forEach(id => loadingIds.delete(id));
-      ids.forEach((id, k) => setTimeout(() => {
-        if (gen !== srcGen) return;
-        loadingIds.delete(id);
-        if (isDone(id) || gone.has(id)) return;
-        vals[id] = S.slots[id].val; it.filled.push(id); justFilled.add(id); dirty = true;
-        const i = slideOf(id), moved = i !== cur; cur = i; renderAll(moved); renderSources(); followField(id);
-      }, k * 260));
-      setTimeout(() => {
-        if (gen !== srcGen) return;
-        it.state = "done"; it.todo = []; renderAll(); renderSources();
-        const left = remaining().length, n = it.filled.length, who = it.kind === "notes" ? "Your notes" : it.name;
-        toast(n ? `${who} filled ${n} detail${n === 1 ? "" : "s"}. ${left ? `${left} still need you.` : "Every detail is in."}` : `Nothing new in ${who} for the empty details.`);
-      }, ids.length * 260 + 120);
-    }, it.kind === "notes" ? 900 : 1200);
+      it.todo.forEach(id => { loadingIds.delete(id); if (isDone(id) || gone.has(id)) return; vals[id] = S.slots[id].val; it.filled.push(id); justFilled.add(id); justIn.add(id); });
+      if (it.filled.length) dirty = true;
+      it.state = "done"; it.todo = [];
+      batch.n += it.filled.length; batch.names.push(it.kind === "notes" ? "your notes" : it.name);
+      if (!sources.some(x => x.state === "reading")) { doneCard = { ...batch }; batch = { n: 0, names: [] }; setTimeout(() => { doneCard = null; applyBusy(); }, 1100); }
+      renderAll(); renderSources();
+      setTimeout(() => { justIn.clear(); }, 2900);
+    }, 2200);
   };
   if (pre) { it.state = pre[0]; renderSources(); setTimeout(read, pre[1]); } else read();
 }
-function followField(id) {
-  const el = [...document.querySelectorAll(`[data-field="${id}"], .gap[data-id="${id}"]`)].find(x => x.offsetParent);
-  if (!el) return;
-  const p = el.closest(".st-text p"); if (p && typeof setPara === "function") setPara(+p.dataset.p);
-  el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+// while any source is reading, a veil covers the form (fields and footer) with one clear message;
+// when the last one finishes it turns into the success state, lifts, and the new values flash green
+let justIn = new Set(), batch = { n: 0, names: [] }, doneCard = null;
+function applyBusy() {
+  const reading = sources.filter(x => x.state === "reading");
+  const n = reading.reduce((t, x) => t + x.todo.length, 0);
+  const from = reading.length === 1 ? (reading[0].kind === "notes" ? "your notes" : reading[0].name) : `${reading.length} sources`;
+  const card = reading.length
+    ? `<div class="src-veil-card"><span class="spin"></span><div><b>Filling ${n} detail${n === 1 ? "" : "s"}</b><span>from ${esc(from)}</span></div><span class="src-veil-bar"><i></i></span></div>`
+    : doneCard ? `<div class="src-veil-card ok"><i class="ph-fill ph-check-circle"></i><div><b>${doneCard.n ? `Filled ${doneCard.n} detail${doneCard.n === 1 ? "" : "s"}` : "Nothing new"}</b><span>from ${esc(doneCard.names.length === 1 ? doneCard.names[0] : doneCard.names.length + " sources")}</span></div></div>` : "";
+  [["#dtPanel", ".pn-list"], ["#panel", ".pn-list"], ["#stMain", ".st-text"]].forEach(([host, part]) => {
+    const h = document.querySelector(host); if (!h) return;
+    let v = h.querySelector(":scope > .src-veil, .src-veil");
+    const target = h.querySelector(part); if (!target) { if (v) v.remove(); return; }
+    if (!card) { if (v) { v.classList.add("out"); setTimeout(() => v.remove(), 200); } target.inert = false; h.querySelectorAll(".pn-refresh").forEach(x => x.inert = false); return; }
+    if (!v) { v = document.createElement("div"); v.className = "src-veil"; (part === ".st-text" ? target : h).appendChild(v); }
+    if (part === ".pn-list") v.style.top = target.offsetTop + "px";
+    v.innerHTML = card; v.classList.remove("out");
+    target.inert = true; h.querySelectorAll(".pn-refresh").forEach(x => x.inert = true);
+  });
+  document.querySelectorAll("#stFoot, .ov-foot").forEach(x => x.inert = !!sources.some(s => s.state === "reading"));
 }
 // removing a source takes back what it filled (anything you've since edited stays)
 function removeSource(k) {

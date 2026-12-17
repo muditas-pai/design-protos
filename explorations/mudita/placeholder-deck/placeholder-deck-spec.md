@@ -213,9 +213,13 @@ fields; in the story they sit on the title row. Each source added gets a row in 
 
 - Connect apps opens the existing connector modal and Upload files opens Finder, so neither is drawn here; the proto
   goes straight to the row. Paste notes keeps its small modal; **Edit** on its row reopens it with the text.
-- While a source reads, every field it can answer **shimmers** (form field, story gap, and the spot on the slide preview),
-  with "Filling…" beside the label. Values then land one by one, a beat apart, each scrolled into view, and a toast says
-  how many it filled and how many still need you.
+- While a source reads, **the form is locked** for about two seconds: a light veil covers the fields and the footer
+  (they can't be focused or typed into), with one card: a spinner, *"Filling 9 details / from Google Sheets"* and a
+  progress bar. Nothing scrolls or moves underneath. The fields it can answer shimmer under the veil, and so do their
+  spots on the slide previews. Several sources at once share the one card (*"from 3 sources"*).
+- When the last one finishes, every value lands at once, the card turns into the success state (*"✓ Filled 9 details"*)
+  for about a second, the veil lifts, and the new values hold a green tint for a moment so you can see what changed.
+  The source's row in the tray reads *Filled 9*.
 - Removing a source empties the details it filled (anything edited since stays).
 
 **2 · The story with gaps** (`details-story.html`), as described in the table below.
