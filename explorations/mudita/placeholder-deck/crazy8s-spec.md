@@ -19,7 +19,7 @@ Picked 6, 7 and 8; built as prototypes (`details-table.html`, `details-overview.
 
 ---
 
-# crazy8s · missing-spot style in the editor (current `crazy8s.html`)
+# crazy8s · missing-spot style in the editor (`crazy8s-spots-round-1.html`)
 
 The details-page round above now lives in `crazy8s-details-round-1.html`.
 
@@ -28,3 +28,13 @@ The details-page round above now lives in `crazy8s-details-round-1.html`.
 - **Varying:** the look of a missing spot on the slide, at rest and on hover / selected
 - **Fixed:** it reads as editable (not an uneditable placeholder) · editor chrome · Granola board deck and layouts · format masks stay
 - **Picked 02 (fill-in line), 16 Dec 2026.** Applied to the editor in v1, v2 and the three details prototypes; no further rounds.
+
+---
+
+# crazy8s · adding context on the story page (current `crazy8s.html`)
+
+## Round 1 · 17 Dec 2026
+- **Baseline:** the story page header in `details-story.html` (title row with Paste notes, Upload files, Connect apps; a tray of source cards below)
+- **Varying:** placement · the buttons' form · previews of added sources · how the heading and the options relate
+- **Fixed:** "Here's the story. / 21 data points required from you." · three options (Paste notes, Upload files, Connect apps) · fill states (Connecting, Uploading, Filling, the locked story, Filled N) · design system and Granola content
+- Each option shows two frames: nothing added, and three added (notes and Google Sheets done, a spreadsheet still filling).
