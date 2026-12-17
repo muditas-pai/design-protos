@@ -31,7 +31,7 @@ The details-page round above now lives in `crazy8s-details-round-1.html`.
 
 ---
 
-# crazy8s · adding context on the story page (current `crazy8s.html`; rounds 1 and 2 in `crazy8s-context-round-1.html`, `-round-2.html`)
+# crazy8s · adding context on the story page (current `crazy8s.html`; rounds 1 to 3 in `crazy8s-context-round-1.html` to `-round-3.html`)
 
 ## Round 1 · 17 Dec 2026
 - **Baseline:** the story page header in `details-story.html` (title row with Paste notes, Upload files, Connect apps; a tray of source cards below)
@@ -53,3 +53,10 @@ The details-page round above now lives in `crazy8s-details-round-1.html`.
 - **Not working:** the empty-state subtitles · card heights that change with how many sources are in them
 - **Varying:** what an empty card shows instead of a subtitle · how a card keeps one height when more sources arrive than fit
 - Added frames: one note, four files (one filling, one nothing new), two apps.
+
+## Round 4 · 17 Dec 2026
+- **Relaxed:** the empty state no longer has to share the filled card's heading style.
+- **New:** every card is an upload box, dashed stroke on light blue or light grey (or white, in 06), in both states. Filled, the box keeps its fill; sources sit inside as white cards or chips, and the add (Upload another) is a button.
+- **Varying:** box fill · what the empty box holds · alignment and loudness · sources as cards or chips · the add as a white or dashed button
+- **Still fixed:** three across, one per kind · one height, empty or filled · sources as a list, add as an action · heading, fill states, design system
+- Right frame: files and apps filled, notes still empty, so both states sit side by side.
