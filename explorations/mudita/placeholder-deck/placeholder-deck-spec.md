@@ -222,6 +222,13 @@ fields; in the story they sit on the title row. Each source added gets a row in 
   The source's row in the tray reads *Filled 9*.
 - Removing a source empties the details it filled (anything edited since stays).
 
+**Story header (17 Dec 2026, from crazy 8s round 2, option 8).** Under the counted heading, three white cards side by
+side, one per kind: Paste notes, Upload files, Connect apps. Empty, each card is a button with a line on what it's good
+for in this deck (*"Good for cash, burn, runway and the ARR chart"*). Once a source of that kind is added, the card
+becomes **Notes / Files / Apps** with one line per source (icon, name, state: Connecting, an upload bar, Filling N, ✓ N,
+Nothing new; ✕ on hover) and a link to add another (*Paste more*, *Upload another*, *Connect another*). No progress
+bar and no "N of 21" counts on the cards; the heading carries the count.
+
 **2 · The story with gaps** (`details-story.html`), as described in the table below.
 
 ## Variant B · a details step before the editor
