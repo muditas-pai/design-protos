@@ -232,6 +232,7 @@ the story.
   Connecting, an upload bar, Filling N, ✓ N, Nothing new; ✕ on hover). Two show; more fold into *+N more*, which opens
   the full list over the story. The add is a white button at the bottom (*Paste more*, *Upload another*, *Connect another*).
 - No progress bar or counts on the boxes; the heading carries the count.
+- While a source reads, the story shows no pop-up and no veil: **every empty blank shimmers** and the paragraphs are locked (nothing can be typed). When it finishes, the values land in their blanks with a brief green tint, and the rest go back to empty.
 
 **2 · The story with gaps** (`details-story.html`), as described in the table below.
 
