@@ -222,12 +222,16 @@ fields; in the story they sit on the title row. Each source added gets a row in 
   The source's row in the tray reads *Filled 9*.
 - Removing a source empties the details it filled (anything edited since stays).
 
-**Story header (17 Dec 2026, from crazy 8s round 2, option 8).** Under the counted heading, three white cards side by
-side, one per kind: Paste notes, Upload files, Connect apps. Empty, each card is a button with a line on what it's good
-for in this deck (*"Good for cash, burn, runway and the ARR chart"*). Once a source of that kind is added, the card
-becomes **Notes / Files / Apps** with one line per source (icon, name, state: Connecting, an upload bar, Filling N, ✓ N,
-Nothing new; ✕ on hover) and a link to add another (*Paste more*, *Upload another*, *Connect another*). No progress
-bar and no "N of 21" counts on the cards; the heading carries the count.
+**Story header (17 Dec 2026, from crazy 8s round 4, option 4).** Under the counted heading, three grey upload boxes
+side by side (light grey fill, grey dashed stroke), one per kind, all 176px tall whatever's inside, with 48px before
+the story.
+- Empty: a white icon tile top-left, the action bottom-left (Paste notes, Upload files, Connect apps) and one quiet line:
+  *or press ⌘V anywhere* (⌘V outside a field opens Paste notes with the text), the file types, the apps. Dragging a
+  file over Upload files turns it light blue with a blue edge.
+- Filled: the same grey box. The heading (icon + action), then each source as a small white card (icon, name, state:
+  Connecting, an upload bar, Filling N, ✓ N, Nothing new; ✕ on hover). Two show; more fold into *+N more*, which opens
+  the full list over the story. The add is a white button at the bottom (*Paste more*, *Upload another*, *Connect another*).
+- No progress bar or counts on the boxes; the heading carries the count.
 
 **2 · The story with gaps** (`details-story.html`), as described in the table below.
 
