@@ -198,6 +198,26 @@ Two prototypes carry forward; v1, v2, the overview and the table stay as earlier
 - In the editor the form stays open, scrolled where it was, **whenever any detail is still missing**. It only starts
   closed when every detail is in.
 
+**Sources (both directions).** Three buttons sit together, styled as actions (a light blue fill, blue icons) so they
+never read as input fields: **Paste notes**, **Upload files**, **Connect apps**. In the form they're three tiles above the
+fields; in the story they sit on the title row. Each source added gets a row in a tray beneath them:
+
+```
+ [icon] name                     state            actions
+ [XLS]  Granola November metrics  ▬▬▬▬ Uploading           ✕
+ [GS]   Google Sheets · “Board…”  ◌ Connecting             ✕
+ [XLS]  Granola November metrics  ◌ Filling 5              ✕
+ [  ]   Pasted notes · 9 lines    ✓ Filled 7      Edit     ✕
+ [N]    Notion · Workspace        Nothing new              ✕
+```
+
+- Connect apps opens the existing connector modal and Upload files opens Finder, so neither is drawn here; the proto
+  goes straight to the row. Paste notes keeps its small modal; **Edit** on its row reopens it with the text.
+- While a source reads, every field it can answer **shimmers** (form field, story gap, and the spot on the slide preview),
+  with "Filling…" beside the label. Values then land one by one, a beat apart, each scrolled into view, and a toast says
+  how many it filled and how many still need you.
+- Removing a source empties the details it filled (anything edited since stays).
+
 **2 · The story with gaps** (`details-story.html`), as described in the table below.
 
 ## Variant B · a details step before the editor
