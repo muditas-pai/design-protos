@@ -176,6 +176,30 @@ user alone knows becomes a spot. Example: a November board update for Granola.
 If any spot is empty: *"5 spots are still empty"*, with **Fill them in** (primary) or **Present / Share / Export anyway**.
 Going ahead anyway hides the empty spots and closes the gaps they leave. Nothing is deleted.
 
+## Current directions (17 Dec 2026)
+
+Two prototypes carry forward; v1, v2, the overview and the table stay as earlier explorations.
+
+**1 · Preview, then the editor** (`placeholder-deck-preview.html`). One form across both screens, so nothing is relearned:
+
+```
+ chat ── Skip ──▶ preview + form ── Update deck ──▶ editor + same form (open while anything is left)
+                        │                               │
+                        └── Open editor ────────────────┘        Done closes it · Update deck makes a copy
+```
+
+- Left: the deck as read-only previews in a two-column grid, under the counted heading. Missing content is grey and in
+  square brackets. The slide for the focused field gets a blue outline and scrolls into view; clicking a spot on a
+  preview focuses its field.
+- Right: **the editor's form, unchanged**: Your details with the count, Paste notes, Connect a source, mono slide
+  headings, every field with **Remove** and Undo. Only the footer changes: **Open editor** · **Update deck** here,
+  **Done** · **Update deck** in the editor.
+- Update deck here reworks titles and order in place (there is no deck yet to keep), then opens the editor.
+- In the editor the form stays open, scrolled where it was, **whenever any detail is still missing**. It only starts
+  closed when every detail is in.
+
+**2 · The story with gaps** (`details-story.html`), as described in the table below.
+
 ## Variant B · a details step before the editor
 
 Proto: `placeholder-deck-v2.html`. Same chat and editor; between them, when spots are left after the chat, a **details page**
