@@ -31,7 +31,7 @@ The details-page round above now lives in `crazy8s-details-round-1.html`.
 
 ---
 
-# crazy8s · adding context on the story page (current `crazy8s.html`; round 1 in `crazy8s-context-round-1.html`)
+# crazy8s · adding context on the story page (current `crazy8s.html`; rounds 1 and 2 in `crazy8s-context-round-1.html`, `-round-2.html`)
 
 ## Round 1 · 17 Dec 2026
 - **Baseline:** the story page header in `details-story.html` (title row with Paste notes, Upload files, Connect apps; a tray of source cards below)
@@ -45,3 +45,11 @@ The details-page round above now lives in `crazy8s-details-round-1.html`.
 - **Varying:** several sources in one card · card density · the empty cards' styling · how Uploading, Filling and Filled N look on a card
 - **Fixed (added this round):** three cards side by side · one card per kind (notes, files, apps). Everything from round 1 carries forward.
 - Added frames from 02 on: notes (filled 7), two files (one filling 3, one filled 2), two apps (Sheets filled 9, Notion nothing new).
+- **Picked 08 (tied to the count), 17 Dec 2026**, built into `details-story.html` without the tick bar or "N of 21" counts, and with white cards when empty too.
+
+## Round 3 · 17 Dec 2026
+- **Seed:** the cards as built in `details-story.html` (variant 01)
+- **Working, keep:** the same heading empty or filled · sources become a list · the add action ("Upload another") is an actionable list row
+- **Not working:** the empty-state subtitles · card heights that change with how many sources are in them
+- **Varying:** what an empty card shows instead of a subtitle · how a card keeps one height when more sources arrive than fit
+- Added frames: one note, four files (one filling, one nothing new), two apps.
