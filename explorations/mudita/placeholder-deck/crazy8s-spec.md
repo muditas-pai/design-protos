@@ -31,10 +31,17 @@ The details-page round above now lives in `crazy8s-details-round-1.html`.
 
 ---
 
-# crazy8s · adding context on the story page (current `crazy8s.html`)
+# crazy8s · adding context on the story page (current `crazy8s.html`; round 1 in `crazy8s-context-round-1.html`)
 
 ## Round 1 · 17 Dec 2026
 - **Baseline:** the story page header in `details-story.html` (title row with Paste notes, Upload files, Connect apps; a tray of source cards below)
 - **Varying:** placement · the buttons' form · previews of added sources · how the heading and the options relate
 - **Fixed:** "Here's the story. / 21 data points required from you." · three options (Paste notes, Upload files, Connect apps) · fill states (Connecting, Uploading, Filling, the locked story, Filled N) · design system and Granola content
 - Each option shows two frames: nothing added, and three added (notes and Google Sheets done, a spreadsheet still filling).
+- **Picked 07 (cards that become the source), 17 Dec 2026.**
+
+## Round 2 · 17 Dec 2026
+- **Seed:** round 1, option 7 (variant 01, unchanged)
+- **Varying:** several sources in one card · card density · the empty cards' styling · how Uploading, Filling and Filled N look on a card
+- **Fixed (added this round):** three cards side by side · one card per kind (notes, files, apps). Everything from round 1 carries forward.
+- Added frames from 02 on: notes (filled 7), two files (one filling 3, one filled 2), two apps (Sheets filled 9, Notion nothing new).
