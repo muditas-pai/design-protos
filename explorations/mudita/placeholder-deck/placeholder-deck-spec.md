@@ -294,3 +294,13 @@ From crazy 8s round 1, options 6, 7 and 8, each a full prototype on the v2 flow 
 2. **PPTX with empty spots:** export the masks as plain text for editing in PowerPoint, or always hide them?
 3. **Spots need to survive** regenerate, remix and Edit with AI, so they belong on the slide node, not in a side list.
 4. **Coming back later:** a dashboard card for decks with spots left (*"Granola update · 8 to fill"*) is a natural return trigger.
+
+---
+
+## Form panel tabs (21 Dec 2026, from crazy 8s panel round 1, option 04)
+The form panel (preview page and editor) has two tabs under "Your details": **Details** and **Sources**.
+- **Details:** the form at full height. Until a source is added, a slim banner offers it ("Have notes, files or a sheet? We'll fill these for you." · Add, which opens Sources).
+- **Sources:** Paste notes, Upload files, Connect apps, then an *Added* list with every source and its state, unclipped.
+- The Sources tab shows how many sources are in, and a spinner while any is connecting, uploading or filling.
+- When a source starts filling, the panel switches to Details, where the form locks under the one Filling card, then lifts with Filled N.
+- Footer unchanged: Done (Open editor on the preview page), Update deck, one-line hint.

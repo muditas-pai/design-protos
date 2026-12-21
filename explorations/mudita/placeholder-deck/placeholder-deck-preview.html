@@ -591,6 +591,24 @@
     @keyframes veilBar { from { transform: scaleX(.04); } to { transform: scaleX(.96); } }
     @keyframes justIn { 0%, 65% { background: #E3F4E9; box-shadow: inset 0 0 0 1.5px rgba(31,138,76,.45); } }
     .pf.just-in .pf-in { animation: justIn 2.8s var(--ease-out); }
+    /* panel tabs */
+    .pn-seg { display: flex; gap: 2px; padding: 3px; margin-top: 12px; border-radius: 9px; background: #f1f1f1; }
+    .pn-seg button { flex: 1; height: 28px; border: 0; border-radius: 6px; background: none; font: 500 13px Inter, sans-serif; color: var(--ink-2); cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background .12s, color .12s; }
+    .pn-seg button:hover { color: var(--ink); }
+    .pn-seg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(11,15,20,.1), 0 0 0 1px rgba(11,15,20,.04); }
+    .pn-seg em { font-style: normal; font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+    .pn-seg .spin { width: 11px; height: 11px; }
+    .pn-banner { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: rgba(13,153,255,.07); font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }
+    .pn-banner i { color: var(--blue); font-size: 16px; flex: none; }
+    .pn-banner button { margin-left: auto; border: 0; background: none; font: 600 12.5px Inter, sans-serif; color: var(--blue); cursor: pointer; padding: 4px 2px; flex: none; }
+    .panel.tab-src .pn-banner, .panel.tab-src .pn-list { display: none; }
+    .pn-srcs { display: none; }
+    .panel.tab-src .pn-srcs { display: block; flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px; }
+    .pn-sub { font-family: var(--mono, ui-monospace, Menlo, monospace); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 18px 0 0; }
+    .pn-srcs:has(.src-tray:empty) .pn-sub { display: none; }
+    .panel .pn-srcs .src-tray { max-height: none; overflow: visible; }
+    .pn-srcs .src-tray:not(:empty) { margin-top: 8px; }
     /* counted heading: both lines one weight, a size up */
     .dt-h1 { font-size: 34px; line-height: 1.18; font-weight: 600; letter-spacing: -.015em; }
     .dt-h1 span { font-weight: 600; }
@@ -1344,7 +1362,7 @@ function renderPanel() {
   p.innerHTML = `
     <div class="pn-head">
       <div class="flex items-center justify-between"><div style="font-size:15px; font-weight:600;">Your details</div>${close}</div>
-      ${srcButtons("tiles")}${trayHTML()}
+      <div data-pntabs>${pnTabs()}</div>
     </div>
     <div class="pn-list" id="pnList">
       ${S.slides.map((sl, i) => {
@@ -1352,11 +1370,13 @@ function renderPanel() {
         return `<button class="pf-group" onclick="${inDetails ? `showPreview(${i})` : `goSlide(${i})`}"><span class="pf-gn">${String(i + 1).padStart(2, "0")}</span><span class="pf-gt">${sl.h.replace(/<br>/g, " ")}</span></button>` + f.map(editorField).join("");
       }).join("")}
     </div>
+    <div class="pn-srcs">${srcButtons("tiles")}<div class="pn-sub">Added</div>${trayHTML("full")}</div>
     <div class="pn-refresh">
       <div class="pn-ends">${ends}</div>
       <div class="pn-rhint">${hint}</div>
     </div>`;
   wireForm(p);
+  p.classList.toggle("tab-src", pnTab === "sources");
   p.querySelector(".pn-list").scrollTop = pnTop;
 }
 // slide, thumbnails and counts, without rebuilding the form (keeps focus and caret)
@@ -1911,10 +1931,21 @@ function srcButtons(mode) {
     <button class="src-btn" onclick="openSource()"><i class="ph ph-plugs-connected"></i>Connect apps</button>
   </div>`;
 }
+// the panel has two tabs: Details (the form, full height) and Sources (the three ways to add, and everything added)
+let pnTab = "details";
+function pnTabs() {
+  const busy = sources.some(x => x.state !== "done");
+  return `<div class="pn-seg" role="tablist">
+      <button role="tab" class="${pnTab === "details" ? "on" : ""}" onclick="setPnTab('details')">Details</button>
+      <button role="tab" class="${pnTab === "sources" ? "on" : ""}" onclick="setPnTab('sources')">Sources${sources.length ? `<em>${sources.length}</em>` : ""}${busy ? `<span class="spin"></span>` : ""}</button>
+    </div>${sources.length ? "" : `<div class="pn-banner"><i class="ph ph-sparkle"></i><span>Have notes, files or a sheet? We'll fill these for you.</span><button onclick="setPnTab('sources')">Add</button></div>`}`;
+}
+function setPnTab(t) { pnTab = t; renderPanel(); }
 function trayHTML(mode) { return `<div class="src-tray ${mode || ""}" data-srctray>${sources.map(srcItem).join("")}</div>`; }
 function renderSources() {
   document.querySelectorAll("[data-srctray]").forEach(el => el.innerHTML = sources.map(srcItem).join(""));
   document.querySelectorAll("[data-ctxcards]").forEach(el => el.innerHTML = ctxCards());
+  document.querySelectorAll("[data-pntabs]").forEach(el => el.innerHTML = pnTabs());
   applyBusy();
 }
 /* story: three white cards, one per kind. Empty, a card says what it's good for in this deck;
@@ -2049,6 +2080,7 @@ function runSource(it) {
   const read = () => {
     if (!ok()) return;
     it.state = "reading";
+    pnTab = "details";   // the Details tab shows the form filling
     it.todo = it.ids.filter(id => S.slots[id] && order.includes(id) && !gone.has(id) && !isDone(id) && !loadingIds.has(id));
     it.todo.forEach(id => loadingIds.add(id));
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
