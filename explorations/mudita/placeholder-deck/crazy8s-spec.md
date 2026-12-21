@@ -60,3 +60,12 @@ The details-page round above now lives in `crazy8s-details-round-1.html`.
 - **Varying:** box fill · what the empty box holds · alignment and loudness · sources as cards or chips · the add as a white or dashed button
 - **Still fixed:** three across, one per kind · one height, empty or filled · sources as a list, add as an action · heading, fill states, design system
 - Right frame: files and apps filled, notes still empty, so both states sit side by side.
+
+---
+
+## Details panel · round 1 · 21 Dec 2026
+New topic (the story header rounds are kept as `crazy8s-context-round-1.html` to `-round-4.html`).
+- **Problem:** the editor's right panel stacks five fixed sections (title, source buttons, added sources, form, footer); at 600px tall the form gets one field.
+- **Varying:** where the source buttons live · how added sources show · what's fixed vs what scrolls · how the footer and its hint are carried
+- **Fixed:** all five pieces present · 360px panel · design system · Granola content
+- Frames: a 600px window, editor panel; left nothing added, right three sources (one still filling).
