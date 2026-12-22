@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Reviewer notes on slides · deck daemons</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/regular/style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/fill/style.css" />
+  <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.1.1/src/bold/style.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../../../design-system/pai.tailwind.js"></script>
+  <link rel="stylesheet" href="../../../design-system/pai.css" />
+  <style>
+    :root { --ease: cubic-bezier(0.23, 1, 0.32, 1); --navy: #0A1925; }
+    body { font-family: Inter, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+    .tnum { font-variant-numeric: tabular-nums; }
+
+    /* ---------- buttons ---------- */
+    .b { height: 28px; padding: 0 10px; border-radius: 5px; font-size: 12px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; transition: background-color 150ms var(--ease), opacity 150ms var(--ease), scale 120ms var(--ease); }
+    .b:active { scale: 0.97; }
+    .b-primary { background: var(--navy); color: #fff; }
+    .b-primary:hover { opacity: 0.9; }
+    .b-primary:disabled { opacity: 0.35; cursor: not-allowed; }
+    .b-outline { background: #fff; color: #171717; box-shadow: inset 0 0 0 1px rgba(11,15,20,0.14); }
+    .b-outline:hover { background: rgba(11,15,20,0.04); }
+    .b-ghost { color: #525252; }
+    .b-ghost:hover { background: rgba(11,15,20,0.06); color: #171717; }
+    .b-lg { height: 36px; padding: 0 14px; font-size: 14px; border-radius: 6px; }
+    .icon-btn { width: 28px; height: 28px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; color: #737373; transition: background-color 150ms var(--ease), color 150ms var(--ease); }
+    .icon-btn:hover { background: rgba(11,15,20,0.06); color: #171717; }
+
+    /* ---------- reviewer avatar ---------- */
+    .rv { width: 24px; height: 24px; border-radius: 99px; background: var(--navy); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; flex-shrink: 0; }
+    .rv-sm { width: 20px; height: 20px; font-size: 11px; }
+    .rv-ghost { background: #E5E5E5; color: #737373; }
+    .rv-stack .rv { box-shadow: 0 0 0 2px #fff; }
+    .rv-stack .rv + .rv { margin-left: -6px; }
+    .me { width: 24px; height: 24px; border-radius: 99px; background: #F97316; color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+    /* ---------- slide ---------- */
+    .stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 6px; overflow: hidden; background: #fff; box-shadow: 0 4px 24px rgba(11,15,20,0.10); }
+    .slide { position: absolute; top: 0; left: 0; width: 960px; height: 540px; transform-origin: top left; color: #10233A; font-family: Inter, sans-serif; }
+    .el { border-radius: 4px; transition: box-shadow 160ms var(--ease), background-color 400ms var(--ease); }
+    .is-main .el { cursor: text; }
+    .is-main .el:hover { box-shadow: 0 0 0 2px rgba(10,25,37,0.18); }
+    .el.is-target { box-shadow: 0 0 0 2px rgba(10,25,37,0.55) !important; }
+    .el.is-selected { box-shadow: 0 0 0 2px #0055ED !important; }
+    .el.flash { background-color: rgba(0,94,255,0.10); }
+    .el.is-empty { display: none; }
+
+    /* pins sit in an unscaled overlay above the slide */
+    .pins { position: absolute; inset: 0; pointer-events: none; }
+    .pin { position: absolute; pointer-events: auto; width: 26px; height: 26px; border-radius: 99px 99px 99px 4px; background: var(--navy); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 13px; box-shadow: 0 0 0 2px #fff, 0 2px 8px rgba(11,15,20,0.25); transform: translate(0, -50%); transition: transform 160ms var(--ease), box-shadow 160ms var(--ease); animation: pin-in 260ms var(--ease) both; }
+    .pin:hover { transform: translate(0, -50%) scale(1.08); }
+    .pin.is-active { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--navy), 0 2px 8px rgba(11,15,20,0.25); }
+    .pin.is-user { background: #F97316; }
+    @keyframes pin-in { from { opacity: 0; transform: translate(-4px, -50%) scale(0.6); } }
+
+    /* ask-a-reviewer affordance on a selected element */
+    .ask { position: absolute; z-index: 5; }
+
+    /* ---------- filmstrip ---------- */
+    .thumb { position: relative; width: 100%; aspect-ratio: 16/9; border-radius: 5px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgba(11,15,20,0.09); cursor: pointer; transition: box-shadow 150ms var(--ease); }
+    .thumb.is-current { box-shadow: 0 0 0 2px var(--navy); }
+    .thumb .slide { pointer-events: none; }
+    .thumb-count { position: absolute; right: 4px; bottom: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--navy); color: #fff; font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 3px; }
+
+    /* ---------- notes panel ---------- */
+    .note { border-radius: 8px; padding: 12px; transition: background-color 150ms var(--ease), box-shadow 150ms var(--ease); animation: note-in 240ms var(--ease) both; }
+    .note:hover { background: #FAFAFA; }
+    .note.is-active { background: #fff; box-shadow: 0 0 0 1px rgba(11,15,20,0.12), 0 2px 8px rgba(11,15,20,0.06); }
+    @keyframes note-in { from { opacity: 0; transform: translateY(4px); } }
+    .target-chip { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; color: #737373; }
+    .suggest { margin-top: 10px; border-radius: 6px; background: #F5F5F5; padding: 8px 10px; font-size: 13px; line-height: 1.45; color: #171717; }
+    .suggest-label { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: #737373; margin-bottom: 3px; }
+    .was { text-decoration: line-through; text-decoration-color: rgba(115,115,115,0.6); color: #737373; }
+    .field { width: 100%; height: 32px; border-radius: 6px; padding: 0 10px; font-size: 13px; background: #fff; box-shadow: inset 0 0 0 1px rgba(11,15,20,0.14); outline: none; transition: box-shadow 150ms var(--ease); }
+    .field:focus { box-shadow: inset 0 0 0 1px var(--navy), 0 0 0 3px rgba(10,25,37,0.10); }
+    .opt { width: 100%; text-align: left; padding: 8px 10px; border-radius: 6px; font-size: 13px; line-height: 1.4; box-shadow: inset 0 0 0 1px rgba(11,15,20,0.12); background: #fff; transition: background-color 150ms var(--ease), box-shadow 150ms var(--ease); }
+    .opt:hover { background: #FAFAFA; box-shadow: inset 0 0 0 1px rgba(11,15,20,0.28); }
+    .chip { height: 24px; padding: 0 9px; border-radius: 99px; font-size: 12px; color: #525252; box-shadow: inset 0 0 0 1px rgba(11,15,20,0.14); background: #fff; transition: background-color 150ms var(--ease); }
+    .chip:hover { background: #F5F5F5; color: #171717; }
+    .msg { display: flex; gap: 8px; margin-top: 10px; font-size: 13px; line-height: 1.45; color: #171717; }
+    .typing span { display: inline-block; width: 4px; height: 4px; border-radius: 99px; background: #a3a3a3; margin-right: 3px; animation: blink 1s infinite; }
+    .typing span:nth-child(2) { animation-delay: 150ms; } .typing span:nth-child(3) { animation-delay: 300ms; }
+    @keyframes blink { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+    .settled { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; font-size: 12px; color: #525252; animation: note-in 200ms var(--ease) both; }
+    .shimmer { background: linear-gradient(90deg, #F5F5F5 0%, #EBEBEB 50%, #F5F5F5 100%); background-size: 200% 100%; animation: shim 1.2s linear infinite; }
+    @keyframes shim { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+    /* ---------- popovers ---------- */
+    .pop { position: absolute; z-index: 60; background: #fff; border-radius: 8px; box-shadow: 0 0 0 1px rgba(11,15,20,0.09), 0 4px 6px rgba(26,26,26,0.08), 0 24px 40px -16px rgba(26,26,26,0.16); animation: pop-in 160ms var(--ease) both; transform-origin: top right; }
+    @keyframes pop-in { from { opacity: 0; transform: scale(0.97) translateY(-2px); } }
+    .menu-row { width: 100%; display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 8px 10px; border-radius: 6px; transition: background-color 120ms var(--ease); }
+    .menu-row:hover, .menu-row.is-hl { background: #F5F5F5; }
+    .mention { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 7px 0 3px; border-radius: 99px; background: #F5F5F5; font-size: 12px; font-weight: 500; }
+
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+  </style>
+</head>
+<body class="pai h-screen w-screen overflow-hidden bg-bg-quaternary">
+
+  <!-- TOP BAR (mirrors key-screens/editor.html) -->
+  <div class="h-[60px] px-3 pt-3 flex items-start justify-between relative z-10">
+    <div class="h-9 w-[188px] px-1 flex items-center gap-1 rounded-md bg-bg-elevated shadow-elevation-02">
+      <button class="w-8 h-8 flex items-center justify-center rounded text-text-primary hover:bg-bg-elevated-hover"><i class="ph ph-house text-base"></i></button>
+      <div class="w-px h-[34px] bg-border-secondary"></div>
+      <span class="px-2 text-sm font-medium text-text-primary truncate">Tessera Health, Series A</span>
+    </div>
+    <div class="flex items-center gap-[10px]">
+      <div class="h-9 px-1 flex items-center gap-1 rounded-md bg-bg-elevated shadow-elevation-02">
+        <span class="me" style="width:28px;height:28px">P</span>
+      </div>
+      <div class="h-9 px-1 flex items-center gap-1 rounded-md bg-bg-elevated shadow-elevation-02">
+        <button class="px-3 h-7 rounded text-sm text-text-primary hover:bg-bg-elevated-hover">Share</button>
+        <div class="w-px h-[34px] bg-border-secondary"></div>
+        <button class="px-3 h-7 rounded text-sm text-text-primary hover:bg-bg-elevated-hover flex items-center gap-1.5"><i class="ph ph-play text-base"></i>Present</button>
+        <div class="w-px h-[34px] bg-border-secondary"></div>
+        <button class="px-3 h-7 rounded text-sm bg-bg-primary-inverted text-white hover:opacity-90 flex items-center gap-1.5"><i class="ph-fill ph-microsoft-powerpoint-logo text-base"></i>Export as PPT</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="flex h-[calc(100vh-60px)]">
+    <!-- FILMSTRIP -->
+    <div class="w-[200px] flex-shrink-0 pl-3 py-3">
+      <div class="h-full flex flex-col bg-bg-elevated rounded-md shadow-elevation-02 overflow-hidden">
+        <div class="px-2 pt-2 pb-2">
+          <button class="w-full h-9 flex items-center justify-center gap-2 rounded bg-bg-tertiary text-text-primary text-sm font-medium hover:bg-bg-quaternary"><i class="ph ph-plus text-sm"></i>New Slide</button>
+        </div>
+        <div id="thumbs" class="flex-1 overflow-y-auto px-2 pb-2 flex flex-col gap-2"></div>
+      </div>
+    </div>
+
+    <!-- CANVAS -->
+    <div class="flex-1 relative min-w-0" id="canvas">
+      <div class="absolute inset-0 flex items-center justify-center px-10 pt-6 pb-20">
+        <div class="relative w-full max-w-[920px]" id="stage-wrap">
+          <div class="stage" id="stage"></div>
+          <div class="pins" id="pins"></div>
+          <div class="ask" id="ask" hidden></div>
+        </div>
+      </div>
+      <p class="absolute bottom-6 left-0 right-0 text-center text-xs text-text-tertiary">Click any text on the slide to ask a reviewer about it.</p>
+    </div>
+
+    <!-- NOTES PANEL -->
+    <div class="w-[372px] flex-shrink-0 pr-3 py-3">
+      <div class="h-full flex flex-col bg-bg-elevated rounded-md shadow-elevation-03 overflow-hidden relative">
+        <div class="px-4 pt-4 pb-3 flex items-center gap-2 border-b border-border-tertiary">
+          <h2 class="text-heading-sm text-text-primary">Notes</h2>
+          <span id="open-count" class="text-xs text-text-tertiary tnum"></span>
+          <div id="reviewed-stack" class="rv-stack flex items-center ml-1"></div>
+          <div class="ml-auto relative">
+            <button id="request-btn" class="b b-outline"><i class="ph ph-sparkle"></i>Request review</button>
+          </div>
+        </div>
+        <div id="notes" class="flex-1 overflow-y-auto px-2 py-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- prototype controls -->
+  <div class="fixed left-[224px] bottom-3 z-50 flex items-center gap-2 px-2 h-8 rounded-md bg-white/90 shadow-elevation-02 text-xs text-text-secondary">
+    <span class="px-1">Prototype</span>
+    <button id="reset" class="b b-ghost" style="height:24px">Reset</button>
+  </div>
+
+<script>
+/* =========================================================
+   Data
+   ========================================================= */
+const R = {
+  narrative: { name: 'Narrative', icon: 'ph-path', looks: 'The story, the opening and the ask' },
+  facts:     { name: 'Fact check', icon: 'ph-seal-check', looks: 'Numbers and claims that need a source' },
+  copy:      { name: 'Copywriter', icon: 'ph-pen-nib', looks: 'Headlines and wording' },
+  audience:  { name: 'Audience', icon: 'ph-users-three', looks: 'What your viewer will ask first' },
+};
+
+const ELS0 = {
+  's1-title': ['Tessera Health', 'Tessera Health'],
+  's1-sub': ['Series A Pitch, 2026', 'Clinical trials run on paperwork. We take it off their hands.'],
+  's1-by': ['Priya Raman, CEO', 'Priya Raman, CEO and co-founder'],
+  's2-title': ['The Problem', 'Paperwork is slowing clinical trials down'],
+  's2-stat': ['80%', '80%'],
+  's2-label': ['of clinical trial delays come from paperwork', 'of trial delays trace back to paperwork'],
+  's2-body': ['Sites juggle PDFs, emails and spreadsheets for every patient visit.', 'Every patient visit means PDFs, emails and spreadsheets to reconcile.'],
+  's2-src': ['', ''],
+  's3-title': ['Our Solution', 'One workspace for every trial document'],
+  's3-body': ['Tessera is an AI platform that leverages machine learning to streamline document workflows for clinical research teams.', 'Case report forms fill themselves from the documents you already have.'],
+  's3-f1': ['Auto-filled case report forms', 'Forms that fill themselves'],
+  's3-f2': ['One audit trail per patient', 'Every change, traced per patient'],
+  's3-f3': ['Works with existing EDC systems', 'Plugs into the EDC you already use'],
+  's4-title': ['Traction', '14 research sites in our first year'],
+  's4-stat': ['Strong traction', '14 sites live'],
+  's4-body': ['Growing with leading research sites across the US.', '14 sites and 3 pharma pilots since launch.'],
+  's4-m1': ['14 research sites', '14 research sites'],
+  's4-m2': ['3 pharma pilots', '3 pharma pilots'],
+  's5-title': ['Thank you', "We're raising $8M to reach 50 sites"],
+  's5-body': ['priya@tesserahealth.com', 'priya@tesserahealth.com'],
+};
+
+const SLIDES = [
+  { id: 1, render: (t) => `
+    <div style="position:absolute;inset:0;display:flex">
+      <div style="width:56%;padding:72px 64px;display:flex;flex-direction:column">
+        <div style="width:40px;height:40px;border-radius:10px;background:#0E7C7B;margin-bottom:40px"></div>
+        ${E('s1-title', t, 'font-size:52px;font-weight:600;letter-spacing:-0.02em;line-height:1.05')}
+        ${E('s1-sub', t, 'margin-top:18px;font-size:22px;line-height:1.35;color:#3B4F63;max-width:420px')}
+        <div style="margin-top:auto">${E('s1-by', t, 'font-size:15px;color:#5B6B7B;display:inline-block')}</div>
+      </div>
+      <div style="flex:1;background:linear-gradient(145deg,#E6F4F3 0%,#BFE3E0 55%,#0E7C7B 140%);position:relative">
+        <div style="position:absolute;left:60px;top:110px;width:220px;height:280px;border-radius:14px;background:#fff;box-shadow:0 20px 40px rgba(14,124,123,0.25);transform:rotate(-6deg);padding:22px">
+          <div style="height:10px;width:60%;background:#CFE6E4;border-radius:4px"></div>
+          <div style="margin-top:14px;height:8px;width:90%;background:#EEF2F4;border-radius:4px"></div>
+          <div style="margin-top:8px;height:8px;width:80%;background:#EEF2F4;border-radius:4px"></div>
+          <div style="margin-top:8px;height:8px;width:85%;background:#EEF2F4;border-radius:4px"></div>
+          <div style="margin-top:22px;height:60px;border-radius:8px;background:#F3FAF9"></div>
+        </div>
+      </div>
+    </div>` },
+  { id: 2, render: (t) => `
+    <div style="position:absolute;inset:0;padding:64px 72px;display:flex;flex-direction:column">
+      ${E('s2-title', t, 'font-size:34px;font-weight:600;letter-spacing:-0.01em;align-self:flex-start')}
+      <div style="display:flex;gap:56px;margin-top:56px;align-items:flex-start">
+        <div style="width:330px">
+          ${E('s2-stat', t, 'font-size:112px;font-weight:600;color:#0E7C7B;line-height:1;letter-spacing:-0.03em;display:inline-block')}
+          ${E('s2-label', t, 'margin-top:12px;font-size:20px;line-height:1.35;color:#3B4F63')}
+          ${E('s2-src', t, 'margin-top:12px;font-size:12px;color:#5B6B7B;display:inline-block')}
+        </div>
+        <div style="flex:1;padding-top:14px;border-left:2px solid #E3ECEF;padding-left:40px">
+          ${E('s2-body', t, 'font-size:22px;line-height:1.45;color:#22384D')}
+        </div>
+      </div>
+    </div>` },
+  { id: 3, render: (t) => `
+    <div style="position:absolute;inset:0;padding:64px 72px;display:flex;flex-direction:column">
+      ${E('s3-title', t, 'font-size:34px;font-weight:600;letter-spacing:-0.01em;align-self:flex-start')}
+      ${E('s3-body', t, 'margin-top:20px;font-size:20px;line-height:1.45;color:#3B4F63;max-width:720px')}
+      <div style="margin-top:auto;display:grid;grid-template-columns:repeat(3,1fr);gap:20px">
+        ${['s3-f1','s3-f2','s3-f3'].map((k, i) => `<div style="border-radius:12px;background:#F3FAF9;padding:22px">
+          <div style="width:30px;height:30px;border-radius:8px;background:#0E7C7B;opacity:${1 - i * 0.25};margin-bottom:18px"></div>
+          ${E(k, t, 'font-size:18px;font-weight:500;line-height:1.35')}</div>`).join('')}
+      </div>
+    </div>` },
+  { id: 4, render: (t) => `
+    <div style="position:absolute;inset:0;padding:64px 72px;display:flex;flex-direction:column">
+      ${E('s4-title', t, 'font-size:34px;font-weight:600;letter-spacing:-0.01em;align-self:flex-start')}
+      ${E('s4-stat', t, 'margin-top:48px;font-size:64px;font-weight:600;color:#0E7C7B;letter-spacing:-0.02em;line-height:1.05;align-self:flex-start')}
+      ${E('s4-body', t, 'margin-top:16px;font-size:20px;color:#3B4F63;align-self:flex-start')}
+      <div style="margin-top:auto;display:flex;gap:20px">
+        ${E('s4-m1', t, 'border-radius:12px;background:#F3FAF9;padding:18px 24px;font-size:20px;font-weight:500')}
+        ${E('s4-m2', t, 'border-radius:12px;background:#F3FAF9;padding:18px 24px;font-size:20px;font-weight:500')}
+      </div>
+    </div>` },
+  { id: 5, render: (t) => `
+    <div style="position:absolute;inset:0;background:#0F2A3D;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:72px">
+      ${E('s5-title', t, 'font-size:48px;font-weight:600;letter-spacing:-0.02em;line-height:1.15;max-width:760px')}
+      ${E('s5-body', t, 'margin-top:22px;font-size:18px;color:#A9C4D6')}
+    </div>` },
+];
+function E(id, t, style) {
+  const txt = t[id];
+  return `<div class="el${txt ? '' : ' is-empty'}" data-el="${id}" style="${style}">${esc(txt)}</div>`;
+}
+const slideOf = (el) => +el.slice(1, 2);
+
+/* Notes each reviewer can leave. A review run adds that reviewer's queue (max 3). */
+const QUEUE0 = {
+  narrative: [
+    { el: 's1-sub', kind: 'suggest', body: "This line says what the deck is, not what it argues. Investors decide on slide 1. Lead with the claim?",
+      alts: ["Clinical trials run on paperwork. We take it off their hands.", "We give clinical research teams their time back."] },
+    { el: 's5-title', kind: 'choose', body: "The deck ends without an ask. What should they do after this slide?",
+      options: ["We're raising $8M to reach 50 sites", "Let's set up a pilot at your site"], placeholder: 'Or write your own ask' },
+  ],
+  facts: [
+    { el: 's2-stat', kind: 'needs', body: "We couldn't confirm 80%. Where's it from? A source here makes the rest of the deck easier to believe.",
+      placeholder: 'Paste a link or name the source', cta: 'Add source',
+      apply: (v, T) => { T['s2-src'] = 'Source: ' + v; return 's2-src'; },
+      quick: { label: 'Soften it', apply: (T) => { T['s2-stat'] = 'Most'; T['s2-label'] = 'trial delays we heard about from sites trace back to paperwork'; return 's2-label'; } } },
+  ],
+  audience: [
+    { el: 's4-stat', kind: 'needs', body: "An investor's first question here is “growing how fast?” “Strong traction” doesn't answer it. What's your month-over-month growth?",
+      placeholder: 'e.g. 18% a month since March', cta: 'Add',
+      apply: (v, T) => { const n = v.trim(); T['s4-stat'] = /^\d+(\.\d+)?%?$/.test(n) ? `${n.replace('%', '')}% growth a month` : n; return 's4-stat'; } },
+    { el: 's3-body', kind: 'suggest', body: "A clinical ops lead will skim this. “Leverages machine learning” doesn't say what changes for them. Lead with the outcome?",
+      alts: ["Case report forms fill themselves from the documents you already have.", "Your coordinators stop retyping the same data into three systems."] },
+  ],
+  copy: [
+    { el: 's3-title', kind: 'suggest', body: "This is a label, not a headline. Someone flicking through should get the point from the title alone.",
+      alts: ['One workspace for every trial document', 'All your trial paperwork, in one place'] },
+    { el: 's2-title', kind: 'suggest', body: "Same here. Say what the problem is in the title.",
+      alts: ['Paperwork is slowing clinical trials down', 'Trials stall on paperwork, not science'] },
+    { el: 's4-title', kind: 'suggest', body: "You have the proof on this slide already. Put it in the title.",
+      alts: ['14 research sites in our first year', '14 sites and 3 pharma pilots, year one'] },
+  ],
+};
+
+/* =========================================================
+   State
+   ========================================================= */
+let S;
+function reset() {
+  S = {
+    T: Object.fromEntries(Object.entries(ELS0).map(([k, v]) => [k, v[0]])),
+    cur: 1, active: null, selected: null, notes: [], settled: [], reviewed: new Set(), running: null, nid: 0,
+    queue: JSON.parse(JSON.stringify(QUEUE0, (k, v) => typeof v === 'function' ? undefined : v)),
+  };
+  // functions don't survive JSON: re-attach by index
+  for (const r in QUEUE0) QUEUE0[r].forEach((q, i) => { S.queue[r][i].apply = q.apply; if (q.quick) S.queue[r][i].quick.apply = q.quick.apply; });
+  // one quiet pass right after generation: Narrative + Fact check
+  runReview('narrative', true); runReview('facts', true);
+  render();
+}
+
+function addNote(r, q, extra = {}) {
+  const n = { id: ++S.nid, r, alt: 0, thread: [], ...q, ...extra };
+  S.notes.push(n);
+  return n;
+}
+
+/* =========================================================
+   Render
+   ========================================================= */
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const openNotes = () => S.notes;
+
+function render() {
+  renderStage(); renderThumbs(); renderNotes(); renderHeader();
+}
+
+function renderStage() {
+  const slide = SLIDES[S.cur - 1];
+  $('#stage').innerHTML = `<div class="slide is-main">${slide.render(S.T)}</div>`;
+  fitSlide($('#stage'));
+  $('#stage').querySelectorAll('.el').forEach((el) => {
+    el.addEventListener('click', (e) => { e.stopPropagation(); selectEl(el.dataset.el); });
+  });
+  markTargets();
+  requestAnimationFrame(renderPins);
+}
+
+function fitSlide(box) {
+  const s = box.querySelector('.slide');
+  if (s) s.style.transform = `scale(${box.clientWidth / 960})`;
+}
+
+function markTargets() {
+  document.querySelectorAll('#stage .el').forEach((el) => {
+    const id = el.dataset.el;
+    const act = S.notes.find((n) => n.id === S.active);
+    el.classList.toggle('is-target', !!act && act.el === id);
+    el.classList.toggle('is-selected', S.selected === id);
+  });
+}
+
+function renderPins() {
+  const wrap = $('#stage-wrap').getBoundingClientRect();
+  const byEl = {};
+  $('#pins').innerHTML = S.notes.filter((n) => slideOf(n.el) === S.cur).map((n) => {
+    const el = document.querySelector(`#stage [data-el="${n.el}"]`);
+    if (!el) return '';
+    const r = lastLine(el);
+    const k = (byEl[n.el] = (byEl[n.el] || 0) + 1) - 1;
+    const x = r.right - wrap.left + 8 + k * 30, y = r.top - wrap.top + r.height / 2;
+    const icon = n.r === 'me' ? '' : `<i class="ph-bold ${R[n.r].icon}"></i>`;
+    return `<button class="pin ${n.id === S.active ? 'is-active' : ''}" data-pin="${n.id}" style="left:${x}px;top:${y}px" title="${esc(R[n.r].name)}">${icon}</button>`;
+  }).join('');
+  $('#pins').querySelectorAll('[data-pin]').forEach((p) => p.addEventListener('click', (e) => { e.stopPropagation(); activate(+p.dataset.pin, true); }));
+  positionAsk();
+}
+
+/* the text's own box, not the block's: pins sit at the end of the words */
+function textRect(el) {
+  const range = document.createRange(); range.selectNodeContents(el);
+  const r = range.getBoundingClientRect();
+  return r.width ? r : el.getBoundingClientRect();
+}
+
+/* the last line of the text: a pin after the final word never covers it */
+function lastLine(el) {
+  const range = document.createRange(); range.selectNodeContents(el);
+  const rects = [...range.getClientRects()].filter((r) => r.width);
+  return rects.length ? rects[rects.length - 1] : el.getBoundingClientRect();
+}
+
+function renderThumbs() {
+  $('#thumbs').innerHTML = SLIDES.map((s) => {
+    const c = S.notes.filter((n) => slideOf(n.el) === s.id).length;
+    return `<div class="flex gap-1.5 items-start">
+      <span class="w-3 pt-0.5 text-[11px] text-text-tertiary tnum text-right">${s.id}</span>
+      <div class="thumb ${s.id === S.cur ? 'is-current' : ''}" data-slide="${s.id}">
+        <div class="slide">${s.render(S.T)}</div>
+        ${c ? `<span class="thumb-count tnum"><i class="ph-fill ph-chat-circle" style="font-size:10px"></i>${c}</span>` : ''}
+      </div></div>`;
+  }).join('');
+  $('#thumbs').querySelectorAll('.thumb').forEach((t) => { fitSlide(t); t.addEventListener('click', () => goSlide(+t.dataset.slide)); });
+}
+
+function renderHeader() {
+  const n = S.notes.length;
+  $('#open-count').textContent = n ? `${n} open` : '';
+  $('#reviewed-stack').innerHTML = [...S.reviewed].map((r) => `<span class="rv rv-sm" title="${R[r].name} reviewed this deck"><i class="ph-bold ${R[r].icon}"></i></span>`).join('');
+}
+
+function renderNotes() {
+  const box = $('#notes');
+  const groups = SLIDES.map((s) => ({ s, notes: S.notes.filter((n) => slideOf(n.el) === s.id) })).filter((g) => g.notes.length);
+  let html = '';
+  if (S.running) {
+    html += `<div class="settled" style="background:#FAFAFA"><span class="rv rv-sm"><i class="ph-bold ${R[S.running].icon}"></i></span>
+      <span>${R[S.running].name} is reading your ${SLIDES.length} slides</span><span class="typing ml-auto"><span></span><span></span><span></span></span></div>
+      <div class="shimmer rounded-lg mx-3 my-2" style="height:72px"></div>`;
+  }
+  html += S.settled.map((s) => settledRow(s)).join('');
+  for (const g of groups) {
+    html += `<div class="px-3 pt-3 pb-1 text-[11px] font-medium text-text-tertiary flex items-center gap-2">
+      <button class="hover:text-text-primary" data-go="${g.s.id}">Slide ${g.s.id}</button></div>`;
+    html += g.notes.map(noteCard).join('');
+  }
+  if (!groups.length && !S.running) {
+    html += `<div class="px-6 pt-16 text-center">
+      <div class="mx-auto w-10 h-10 rounded-full bg-bg-tertiary flex items-center justify-center text-text-secondary text-lg"><i class="ph ph-check"></i></div>
+      <p class="mt-4 text-heading-base text-text-tertiary font-medium">No open notes.</p>
+      <p class="text-heading-base text-text-primary font-medium">Your deck's ready to share.</p>
+      <div class="mt-5 flex flex-col items-center gap-2">
+        <button class="b b-primary b-lg"><i class="ph ph-link"></i>Share</button>
+        <button class="b b-ghost" data-act="open-request">Request another review</button>
+      </div></div>`;
+  }
+  box.innerHTML = html;
+  wireNotes();
+}
+
+function who(r) {
+  if (r === 'me') return `<span class="me">P</span>`;
+  return `<span class="rv"><i class="ph-bold ${R[r].icon}"></i></span>`;
+}
+
+function noteCard(n) {
+  const cur = S.T[n.el] || ELS0[n.el][0];
+  const isUser = n.r === 'me' || n.asked;
+  let head = `<div class="flex items-center gap-2">${who(n.asked ? 'me' : n.r)}
+      <div class="min-w-0 flex-1 text-xs leading-tight">
+        <div class="font-medium text-text-primary">${n.asked ? 'You' : R[n.r].name}</div>
+        <div class="target-chip">on “${esc(trim(cur, 38))}”</div>
+      </div>
+      <button class="icon-btn" title="Dismiss" data-act="dismiss" data-id="${n.id}"><i class="ph ph-x"></i></button>
+    </div>`;
+  let body = n.asked
+    ? `<p class="mt-2 text-sm text-text-primary leading-snug">${n.askText}</p>`
+    : `<p class="mt-2 text-[13px] text-text-primary leading-[1.5]">${esc(n.body)}</p>`;
+
+  // thread (replies + reviewer responses)
+  body += n.thread.map((m) => m.typing
+    ? `<div class="msg">${who(m.r)}<div class="typing pt-2"><span></span><span></span><span></span></div></div>`
+    : `<div class="msg">${who(m.r)}<div class="min-w-0"><div class="text-xs font-medium">${m.r === 'me' ? 'You' : R[m.r].name}</div><div>${m.html || esc(m.text)}</div></div></div>`).join('');
+
+  const busy = n.thread.some((m) => m.typing);
+  let action = '';
+  if (!busy && n.kind === 'suggest' && n.alts && n.alts[n.alt] != null) {
+    action += `<div class="suggest"><div class="suggest-label">Suggested</div>
+      <div class="was text-xs mb-1">${esc(trim(cur, 90))}</div><div>${esc(n.alts[n.alt])}</div></div>
+      <div class="mt-2.5 flex items-center gap-1">
+        <button class="b b-primary" data-act="apply" data-id="${n.id}">Apply</button>
+        <button class="b b-ghost" data-act="reply" data-id="${n.id}">Reply</button>
+      </div>`;
+  } else if (!busy && n.kind === 'needs') {
+    action += `<form class="mt-2.5 flex gap-1.5" data-form="${n.id}">
+        <input class="field" name="v" placeholder="${esc(n.placeholder)}" autocomplete="off" />
+        <button class="b b-primary" style="height:32px">${n.cta || 'Add'}</button></form>
+      <div class="mt-2 flex items-center gap-1">
+        ${n.quick ? `<button class="b b-ghost" data-act="quick" data-id="${n.id}">${n.quick.label}</button>` : ''}
+        <button class="b b-ghost" data-act="reply" data-id="${n.id}">Reply</button>
+      </div>`;
+  } else if (!busy && n.kind === 'choose') {
+    action += `<div class="mt-2.5 flex flex-col gap-1.5">
+        ${n.options.map((o, i) => `<button class="opt" data-act="choose" data-id="${n.id}" data-i="${i}">${esc(o)}</button>`).join('')}
+        <form class="flex gap-1.5" data-form="${n.id}"><input class="field" name="v" placeholder="${esc(n.placeholder)}" autocomplete="off" />
+        <button class="b b-primary" style="height:32px">Use</button></form></div>`;
+  } else if (!busy && n.kind === 'info') {
+    action += `<div class="mt-2.5 flex items-center gap-1"><button class="b b-outline" data-act="dismiss" data-id="${n.id}">Got it</button>
+      <button class="b b-ghost" data-act="reply" data-id="${n.id}">Reply</button></div>`;
+  }
+  if (n.replying && !busy) {
+    action += `<form class="mt-2 flex gap-1.5" data-reply="${n.id}">
+      <input class="field" name="v" placeholder="Reply to ${n.r === 'me' ? 'reviewer' : R[n.r].name}" autocomplete="off" />
+      <button class="b b-outline" style="height:32px" title="Send"><i class="ph ph-arrow-up"></i></button></form>`;
+  }
+  return `<div class="note ${n.id === S.active ? 'is-active' : ''}" data-note="${n.id}">${head}${body}${action}</div>`;
+}
+
+function settledRow(s) {
+  if (s.kind === 'applied') return `<div class="settled"><i class="ph ph-check-circle text-base text-text-secondary"></i>
+    <span class="flex-1">Applied ${R[s.r] ? R[s.r].name + "'s" : 'the'} change on slide ${s.slide}</span>
+    <button class="b b-ghost" style="height:24px" data-act="undo" data-sid="${s.sid}">Undo</button></div>`;
+  if (s.asking) return `<div class="settled" style="flex-wrap:wrap"><span class="flex-1">Dismissed. Tell ${R[s.r].name} why?</span>
+    <button class="b b-ghost" style="height:24px" data-act="undo" data-sid="${s.sid}">Undo</button>
+    <div class="w-full flex gap-1.5 mt-1">${['Not for this deck', "It's wrong", "I'll do it myself"].map((w) => `<button class="chip" data-act="why" data-sid="${s.sid}">${w}</button>`).join('')}</div></div>`;
+  return `<div class="settled"><i class="ph ph-check text-base text-text-tertiary"></i><span class="flex-1">${esc(s.text)}</span></div>`;
+}
+
+const trim = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+/* =========================================================
+   Behaviour
+   ========================================================= */
+function goSlide(id) { if (S.cur === id) return; S.cur = id; S.selected = null; hideAsk(); render(); }
+
+function activate(id, fromPin) {
+  const n = S.notes.find((x) => x.id === id); if (!n) return;
+  S.active = id;
+  if (slideOf(n.el) !== S.cur) { S.cur = slideOf(n.el); S.selected = null; hideAsk(); renderStage(); renderThumbs(); }
+  else { markTargets(); renderPins(); }
+  document.querySelectorAll('.note').forEach((c) => c.classList.toggle('is-active', +c.dataset.note === id));
+  if (fromPin) document.querySelector(`[data-note="${id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+function changeText(id, val) {
+  S.T[id] = val;
+  renderStage(); renderThumbs();
+  const el = document.querySelector(`#stage [data-el="${id}"]`);
+  if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 900); }
+}
+
+function settle(n, kind, before, extra = {}) {
+  S.notes = S.notes.filter((x) => x.id !== n.id);
+  if (S.active === n.id) S.active = null;
+  const s = { sid: ++S.nid, kind, r: n.r, slide: slideOf(n.el), note: n, before, ...extra };
+  S.settled.unshift(s);
+  if (kind === 'applied') setTimeout(() => { S.settled = S.settled.filter((x) => x !== s); renderNotes(); }, 6000);
+  render();
+}
+
+function applyNote(n, fn) {
+  const before = { ...S.T };
+  const changed = fn();
+  S.T = { ...S.T };
+  settle(n, 'applied', before);
+  const el = document.querySelector(`#stage [data-el="${changed}"]`);
+  if (el) { el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 900); }
+}
+
+function wireNotes() {
+  const box = $('#notes');
+  box.querySelectorAll('[data-note]').forEach((c) => c.addEventListener('click', (e) => {
+    if (e.target.closest('button, input, form')) return;
+    activate(+c.dataset.note);
+  }));
+  box.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => goSlide(+b.dataset.go)));
+  box.querySelectorAll('[data-act]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const n = S.notes.find((x) => x.id === +b.dataset.id);
+    const act = b.dataset.act;
+    if (act === 'apply') applyNote(n, () => { S.T[n.el] = n.alts[n.alt]; return n.el; });
+    if (act === 'choose') applyNote(n, () => { S.T[n.el] = n.options[+b.dataset.i]; return n.el; });
+    if (act === 'quick') applyNote(n, () => n.quick.apply(S.T));
+    if (act === 'dismiss') {
+      if (n.r === 'me' || n.asked || n.kind === 'info') settle(n, 'gone', null, { text: 'Note closed' }), S.settled.shift(), render();
+      else settle(n, 'dismissed', null, { asking: true });
+    }
+    if (act === 'reply') { n.replying = true; activate(n.id); renderNotes(); document.querySelector(`[data-reply="${n.id}"] input`)?.focus(); }
+    if (act === 'undo') undo(+b.dataset.sid);
+    if (act === 'why') { const s = S.settled.find((x) => x.sid === +b.dataset.sid); s.asking = false; s.text = `Thanks. ${R[s.r].name} will take that into account next time.`;
+      renderNotes(); setTimeout(() => { S.settled = S.settled.filter((x) => x !== s); renderNotes(); }, 3500); }
+    if (act === 'open-request') openRequest();
+  }));
+  box.querySelectorAll('[data-form]').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = f.v.value.trim(); if (!v) return f.v.focus();
+    const n = S.notes.find((x) => x.id === +f.dataset.form);
+    if (n.kind === 'choose') applyNote(n, () => { S.T[n.el] = v; return n.el; });
+    else applyNote(n, () => n.apply(v, S.T));
+  }));
+  box.querySelectorAll('[data-reply]').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = f.v.value.trim(); if (!v) return;
+    const n = S.notes.find((x) => x.id === +f.dataset.reply);
+    n.replying = false;
+    n.thread.push({ r: 'me', text: v });
+    respond(n, v);
+  }));
+}
+
+function undo(sid) {
+  const s = S.settled.find((x) => x.sid === sid); if (!s) return;
+  if (s.before) S.T = s.before;
+  S.settled = S.settled.filter((x) => x !== s);
+  S.notes.push(s.note);
+  S.notes.sort((a, b) => a.id - b.id);
+  render();
+}
+
+/* A reviewer answers a reply: offers its next take, or explains. */
+function respond(n, text) {
+  const r = n.asked ? n.r : n.r;
+  n.thread.push({ r, typing: true });
+  renderNotes();
+  setTimeout(() => {
+    n.thread = n.thread.filter((m) => !m.typing);
+    if (n.kind === 'suggest' && n.alts && n.alt + 1 < n.alts.length) {
+      n.alt += 1;
+      n.thread.push({ r, text: "Fair point. Here's another take, see below." });
+    } else if (n.kind === 'needs') {
+      n.thread.push({ r, text: "No problem if you don't have it yet. Add it when you do, or use the quick option. We'll keep this note open." });
+    } else if (n.kind === 'suggest') {
+      n.thread.push({ r, text: "That's the best we've got for this one. Edit it on the slide, or dismiss the note." });
+    } else {
+      n.thread.push({ r, text: 'Got it. Pick one of the options, or write your own below.' });
+    }
+    renderNotes();
+  }, 1100);
+}
+
+/* ---------- Request a review ---------- */
+function runReview(r, silent) {
+  const q = S.queue[r].splice(0, 3);
+  S.reviewed.add(r);
+  if (!q.length) { S.settled.unshift({ sid: ++S.nid, kind: 'info', text: `${R[r].name} has no new notes on this deck.` }); return 0; }
+  q.forEach((item) => addNote(r, item));
+  return q.length;
+}
+
+function openRequest() {
+  closePops();
+  const btn = $('#request-btn').getBoundingClientRect();
+  const pop = document.createElement('div');
+  pop.className = 'pop p-1.5'; pop.id = 'request-pop';
+  pop.style.cssText = `position:fixed;top:${btn.bottom + 6}px;right:${window.innerWidth - btn.right}px;width:300px`;
+  pop.innerHTML = `<div class="px-2.5 pt-1.5 pb-2 text-xs text-text-tertiary">Who should read your deck?</div>` +
+    Object.entries(R).map(([k, v]) => {
+      const left = S.queue[k].length, done = S.reviewed.has(k);
+      const state = done ? (left ? 'Reviewed, has more' : 'Reviewed') : '';
+      return `<button class="menu-row" data-run="${k}">
+        <span class="rv mt-0.5"><i class="ph-bold ${v.icon}"></i></span>
+        <span class="flex-1 min-w-0"><span class="block text-sm font-medium text-text-primary">${v.name}</span>
+        <span class="block text-xs text-text-secondary leading-snug">${v.looks}</span></span>
+        ${state ? `<span class="text-[11px] text-text-tertiary pt-0.5 whitespace-nowrap">${state}</span>` : ''}</button>`;
+    }).join('');
+  document.body.appendChild(pop);
+  pop.querySelectorAll('[data-run]').forEach((b) => b.addEventListener('click', () => {
+    const r = b.dataset.run; closePops();
+    S.running = r; renderNotes();
+    $('#notes').scrollTop = 0;
+    setTimeout(() => {
+      S.running = null;
+      const before = S.nid;
+      runReview(r);
+      const first = S.notes.find((n) => n.id > before);
+      if (first) S.active = first.id, S.cur = slideOf(first.el);
+      render();
+    }, 1700);
+  }));
+}
+$('#request-btn').addEventListener('click', (e) => { e.stopPropagation(); document.getElementById('request-pop') ? closePops() : openRequest(); });
+
+/* ---------- Select text on the slide, ask a reviewer ---------- */
+function selectEl(id) {
+  S.selected = id; S.active = null;
+  markTargets(); renderPins();
+  document.querySelectorAll('.note').forEach((c) => c.classList.remove('is-active'));
+  showAsk();
+}
+
+function showAsk() {
+  const ask = $('#ask');
+  ask.hidden = false;
+  ask.innerHTML = `<button class="b b-primary shadow-elevation-03" id="ask-btn"><i class="ph ph-at"></i>Ask a reviewer</button>`;
+  positionAsk();
+  $('#ask-btn').addEventListener('click', (e) => { e.stopPropagation(); openComposer(); });
+}
+function positionAsk() {
+  const ask = $('#ask'); if (ask.hidden || !S.selected) return;
+  const el = document.querySelector(`#stage [data-el="${S.selected}"]`); if (!el) return hideAsk();
+  const wrap = $('#stage-wrap').getBoundingClientRect(), r = textRect(el);
+  // the button or composer sits above the text; below it when there's no room
+  const h = ask.offsetHeight || 30, above = r.top - wrap.top - h - 8;
+  ask.style.left = Math.min(Math.max(0, r.left - wrap.left), wrap.width - ask.offsetWidth) + 'px';
+  ask.style.top = (above < -40 ? r.bottom - wrap.top + 8 : above) + 'px';
+}
+function hideAsk() { $('#ask').hidden = true; $('#ask').innerHTML = ''; }
+
+function openComposer() {
+  const id = S.selected;
+  const ask = $('#ask');
+  ask.innerHTML = `<div class="pop p-2" style="position:relative;width:340px;transform-origin:top left">
+    <div class="flex items-center gap-1.5 flex-wrap min-h-[32px] px-1" id="cmp-line">
+      <span id="cmp-tag"></span>
+      <input id="cmp-input" class="flex-1 min-w-[120px] h-8 text-sm outline-none bg-transparent" placeholder="Type @ to pick a reviewer" autocomplete="off" />
+    </div>
+    <div id="cmp-menu" class="mt-1" hidden></div>
+    <div class="flex items-center justify-between mt-1.5 pt-1.5 border-t border-border-tertiary">
+      <span class="text-[11px] text-text-tertiary pl-1">On “${esc(trim(S.T[id], 26))}”</span>
+      <button id="cmp-send" class="b b-primary" disabled>Send</button>
+    </div></div>`;
+  positionAsk();
+  const input = $('#cmp-input'), menu = $('#cmp-menu'), send = $('#cmp-send');
+  let tag = null, hl = 0;
+  const keys = () => Object.keys(R).filter((k) => R[k].name.toLowerCase().startsWith((input.value.match(/@(\w*)$/) || ['', ''])[1].toLowerCase()));
+  const drawMenu = () => {
+    const m = input.value.match(/@(\w*)$/);
+    if (!m || tag) { menu.hidden = true; return; }
+    const ks = keys(); hl = Math.min(hl, Math.max(0, ks.length - 1));
+    menu.hidden = !ks.length;
+    menu.innerHTML = ks.map((k, i) => `<button class="menu-row ${i === hl ? 'is-hl' : ''}" data-tag="${k}" type="button">
+      <span class="rv rv-sm mt-0.5"><i class="ph-bold ${R[k].icon}"></i></span>
+      <span class="text-sm"><span class="font-medium">${R[k].name}</span> <span class="text-text-tertiary text-xs">${R[k].looks}</span></span></button>`).join('');
+    menu.querySelectorAll('[data-tag]').forEach((b) => b.addEventListener('mousedown', (e) => { e.preventDefault(); pick(b.dataset.tag); }));
+    positionAsk();
+  };
+  const pick = (k) => {
+    tag = k;
+    input.value = input.value.replace(/@\w*$/, '').trimStart();
+    $('#cmp-tag').innerHTML = `<span class="mention"><span class="rv rv-sm"><i class="ph-bold ${R[k].icon}"></i></span>${R[k].name}<button type="button" class="ml-0.5 text-text-tertiary hover:text-text-primary" id="cmp-untag"><i class="ph ph-x" style="font-size:10px"></i></button></span>`;
+    $('#cmp-untag').addEventListener('click', () => { tag = null; $('#cmp-tag').innerHTML = ''; input.focus(); update(); });
+    input.placeholder = 'What should they change?';
+    menu.hidden = true; input.focus(); update(); positionAsk();
+  };
+  const update = () => { send.disabled = !tag || !input.value.trim(); };
+  input.addEventListener('input', () => { hl = 0; drawMenu(); update(); });
+  input.addEventListener('keydown', (e) => {
+    if (!menu.hidden) {
+      const ks = keys();
+      if (e.key === 'ArrowDown') { e.preventDefault(); hl = (hl + 1) % ks.length; drawMenu(); }
+      if (e.key === 'ArrowUp') { e.preventDefault(); hl = (hl - 1 + ks.length) % ks.length; drawMenu(); }
+      if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(ks[hl]); }
+      return;
+    }
+    if (e.key === 'Backspace' && !input.value && tag) { tag = null; $('#cmp-tag').innerHTML = ''; update(); }
+    if (e.key === 'Enter' && !send.disabled) { e.preventDefault(); send.click(); }
+    if (e.key === 'Escape') { S.selected = null; hideAsk(); markTargets(); }
+  });
+  send.addEventListener('click', () => askReviewer(id, tag, input.value.trim()));
+  ask.querySelector('.pop').addEventListener('click', (e) => e.stopPropagation());
+  input.focus();
+}
+
+function askReviewer(id, r, text) {
+  S.selected = null; hideAsk();
+  const t = S.T[id];
+  const n = addNote(r, { el: id, kind: 'thinking' }, { asked: true, askText: `<span class="mention" style="height:20px"><span class="rv rv-sm" style="width:16px;height:16px;font-size:9px"><i class="ph-bold ${R[r].icon}"></i></span>${R[r].name}</span> ${esc(text)}` });
+  n.thread.push({ r, typing: true });
+  S.active = n.id;
+  render();
+  document.querySelector(`[data-note="${n.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  setTimeout(() => {
+    n.thread = [];
+    const alt = ELS0[id][1];
+    if (r === 'facts') {
+      if (/\d/.test(t)) Object.assign(n, { kind: 'needs', placeholder: 'Paste a link or name the source', cta: 'Add source',
+          apply: (v, T) => { if (id === 's2-stat' || id === 's2-label') { T['s2-src'] = 'Source: ' + v; return 's2-src'; } T[id] = `${T[id]} (${v})`; return id; } }),
+        n.thread.push({ r, text: "There's a number here. Where's it from? Add the source and we'll show it on the slide." });
+      else Object.assign(n, { kind: 'info' }), n.thread.push({ r, text: "Nothing to check here: no numbers or claims that need a source." });
+    } else if (alt && alt !== t) {
+      const lead = { copy: 'Shorter and clearer:', narrative: 'Framed around what it means for your story:', audience: "Written for the person reading it:" }[r];
+      Object.assign(n, { kind: 'suggest', alts: [alt, ...(r === 'copy' ? [trim(alt, 30)] : [])], alt: 0 });
+      n.thread.push({ r, text: lead });
+    } else {
+      Object.assign(n, { kind: 'info' });
+      n.thread.push({ r, text: "This reads well as it is. We'd leave it." });
+    }
+    render();
+  }, 1300);
+}
+
+/* ---------- global ---------- */
+function closePops() { document.getElementById('request-pop')?.remove(); }
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.pop') && !e.target.closest('#request-btn')) closePops();
+  if (!e.target.closest('#ask') && !e.target.closest('.el') && S.selected) { S.selected = null; hideAsk(); markTargets(); }
+});
+window.addEventListener('resize', () => { fitSlide($('#stage')); renderPins(); });
+$('#reset').addEventListener('click', reset);
+reset();
+</script>
+</body>
+</html>
