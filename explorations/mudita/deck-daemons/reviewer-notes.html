@@ -833,9 +833,7 @@ function openAgentsMenu() {
     <div class="m-label">This slide</div>
     <button class="m-item" data-run="all" data-slide="${S.cur}">${ic('lines')}<span>Review slide ${S.cur} with all agents</span></button>
     <div class="m-sep"></div>
-    <button class="m-item" data-notes>${ic('bubble')}<span>${S.open ? 'Hide notes' : 'Show notes'}</span><span class="m-right tnum">${n ? n + ' open' : ''}</span></button>
-    <form class="m-search" id="ag-form" autocomplete="off"><span id="ag-tag"></span><input id="ag-in" placeholder="Ask the agents, or @ one"/><button class="send" id="ag-send" title="Send">${ic('arrow')}</button></form>
-    <div id="ag-pick"></div>`;
+    <button class="m-item" data-notes>${ic('bubble')}<span>${S.open ? 'Hide notes' : 'Show notes'}</span><span class="m-right tnum">${n ? n + ' open' : ''}</span></button>`;
   place(m, $('#agents-btn'), 'above'); $('#agents-btn').classList.add('is-on');
   m.addEventListener('click', (e) => e.stopPropagation());
   m.querySelectorAll('[data-run]').forEach((b) => b.addEventListener('click', () => {
@@ -844,40 +842,6 @@ function openAgentsMenu() {
   }));
   m.querySelector('[data-notes]').addEventListener('click', () => { closeMenus(); togglePanel(!S.open); });
 
-  // free-text ask at the bottom, like "Search AI actions" in Edit with AI
-  const input = m.querySelector('#ag-in'), send = m.querySelector('#ag-send'), pickBox = m.querySelector('#ag-pick');
-  let tag = null, hl = 0;
-  const q = () => (input.value.match(/@(\w*)$/) || [null, null])[1];
-  const keys = () => Object.keys(R).filter((k) => R[k].name.toLowerCase().startsWith((q() || '').toLowerCase()));
-  const draw = () => {
-    if (q() === null || tag) { pickBox.innerHTML = ''; return; }
-    const ks = keys(); hl = Math.min(hl, Math.max(0, ks.length - 1));
-    pickBox.innerHTML = ks.map((k, i) => `<button type="button" class="m-item ${i === hl ? 'is-hl' : ''}" data-tag="${k}">${av(k)}<span>${R[k].name}</span></button>`).join('');
-    pickBox.querySelectorAll('[data-tag]').forEach((b) => b.addEventListener('mousedown', (e) => { e.preventDefault(); pick(b.dataset.tag); }));
-  };
-  const pick = (k) => {
-    tag = k; input.value = input.value.replace(/@\w*$/, '').trimStart(); pickBox.innerHTML = '';
-    m.querySelector('#ag-tag').innerHTML = k ? `<span class="mention">${av(k)}${R[k].name}</span>` : '';
-    input.placeholder = k ? 'What should they look at?' : 'Ask the agents, or @ one';
-    input.focus(); update();
-  };
-  const update = () => send.classList.toggle('on', !!input.value.trim() || !!tag);
-  input.addEventListener('input', () => { hl = 0; draw(); update(); });
-  input.addEventListener('keydown', (e) => {
-    if (pickBox.innerHTML) {
-      const ks = keys();
-      if (e.key === 'ArrowDown') { e.preventDefault(); hl = (hl + 1) % ks.length; draw(); }
-      if (e.key === 'ArrowUp') { e.preventDefault(); hl = (hl - 1 + ks.length) % ks.length; draw(); }
-      if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pick(ks[hl]); }
-      return;
-    }
-    if (e.key === 'Backspace' && !input.value && tag) pick(null);
-  });
-  m.querySelector('#ag-form').addEventListener('submit', (e) => {
-    e.preventDefault(); const text = input.value.trim(); if (!text && !tag) return input.focus();
-    runAgents(tag ? [tag] : null, null, text);
-  });
-  setTimeout(() => input.focus(), 0);
 }
 function runAgents(list, slide, text) {
   closeMenus();
