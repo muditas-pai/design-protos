@@ -72,6 +72,11 @@
     .thumb { position: relative; flex: 1; aspect-ratio: 16 / 9; border-radius: 4px; overflow: hidden; background: var(--surface); box-shadow: 0 0 0 1px var(--line); cursor: pointer; transition: box-shadow 150ms var(--ease); }
     .t-row.is-current .thumb { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--brand); }
     .thumb .slide { pointer-events: none; }
+    .t-ags { position: absolute; right: 5px; bottom: 5px; display: flex; }
+    .t-ag { display: block; border-radius: 30%; transition: transform 150ms var(--ease); }
+    .t-ag + .t-ag { margin-left: -4px; }
+    .t-ag .av { width: 22px; height: 22px; box-shadow: 0 0 0 2px #fff; }
+    .t-ag:hover { transform: translateY(-2px); position: relative; z-index: 1; }
     .t-badge { position: absolute; right: 4px; bottom: 4px; height: 18px; min-width: 18px; padding: 0 5px; border-radius: 99px; background: var(--brand); color: #fff; font-size: 11px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 0 0 1.5px #fff; }
 
     .canvas { flex: 1; min-width: 0; position: relative; background: var(--canvas); }
@@ -125,7 +130,7 @@
     .c-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 32px; padding: 0 2px; }
     .c-row input { flex: 1; min-width: 120px; height: 32px; border: 0; outline: 0; font-size: 14px; background: transparent; }
     .c-row input::placeholder { color: var(--ink-2); }
-    .c-foot { display: flex; align-items: center; gap: 2px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line); }
+    .c-foot { display: flex; align-items: center; gap: 2px; margin: 6px -8px 0; padding: 6px 8px 0; border-top: 1px solid var(--line); }
     .c-label { font-size: 12px; color: var(--ink-2); padding: 0 4px 0 2px; }
     .c-ag { width: 30px; height: 30px; border-radius: 99px; display: inline-flex; align-items: center; justify-content: center; }
     .c-ag:hover { background: var(--sunken); }
@@ -154,8 +159,8 @@
     .m-item svg.i { color: var(--brand-fg); }
     .m-item .m-sub { display: block; font-size: 13px; line-height: 18px; color: var(--ink-2); }
     .m-item .m-right { margin-left: auto; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
-    .m-sep { height: 1px; background: var(--line); margin: 6px 4px; }
-    .m-search { display: flex; align-items: center; gap: 8px; padding: 6px 10px 0; margin-top: 4px; border-top: 1px solid var(--line); color: var(--ink-2); }
+    .m-sep { height: 1px; background: var(--line); margin: 6px -6px; }
+    .m-search { display: flex; align-items: center; gap: 8px; padding: 6px 0 0 16px; margin: 4px -6px 0; padding-right: 6px; border-top: 1px solid var(--line); color: var(--ink-2); }
     .m-search input { height: 32px; flex: 1; border: 0; outline: 0; background: transparent; }
     .m-search input::placeholder { color: var(--ink-2); }
 
@@ -581,6 +586,7 @@ function lastLine(el) {
   return rects.length ? rects[rects.length - 1] : el.getBoundingClientRect();
 }
 function renderPins() {
+  $('#pins').innerHTML = ''; return;
   const wrap = $('#stage-wrap').getBoundingClientRect(); const byEl = {};
   $('#pins').innerHTML = S.notes.filter((n) => slideOf(n.el) === S.cur).map((n) => {
     const el = document.querySelector(`#stage [data-el="${n.el}"]`); if (!el) return '';
@@ -593,12 +599,21 @@ function renderPins() {
 }
 function renderThumbs() {
   $('#thumbs').innerHTML = SLIDES.map((s) => {
-    const c = S.notes.filter((n) => slideOf(n.el) === s.id).length;
+    // Agents with open notes on this slide sit on its thumbnail, not on the slide.
+    const notes = S.notes.filter((n) => slideOf(n.el) === s.id);
+    const ags = [...new Set(notes.map((n) => (n.asked ? 'me' : n.r)))];
+    const chips = ags.map((r) => `<button class="t-ag" data-slide-ag="${s.id}" data-r="${r}" data-tip="${who_(r).name}">${av(r)}</button>`).join('');
     return `<div class="t-row ${s.id === S.cur ? 'is-current' : ''}"><span class="t-num">${s.id}</span>
       <div class="thumb" data-slide="${s.id}"><div class="slide">${s.render(S.T)}</div>
-      ${c ? `<span class="t-badge tnum">${c}</span>` : ''}</div></div>`;
+      ${ags.length ? `<span class="t-ags">${chips}</span>` : ''}</div></div>`;
   }).join('');
   $('#thumbs').querySelectorAll('.thumb').forEach((t) => { fit(t); t.addEventListener('click', () => goSlide(+t.dataset.slide)); });
+  $('#thumbs').querySelectorAll('[data-slide-ag]').forEach((b) => b.addEventListener('click', (e) => {
+    e.stopPropagation(); hideTip();
+    const sl = +b.dataset.slideAg, r = b.dataset.r;
+    const n = S.notes.find((x) => slideOf(x.el) === sl && (x.asked ? 'me' : x.r) === r);
+    if (!n) return; if (!S.open) togglePanel(true); activate(n.id, true);
+  }));
 }
 function renderCounts() {
   const n = S.notes.length;
@@ -937,7 +952,7 @@ function placeFloat() {
   const el = elOf(S.selected); if (!el) return;
   const w = $('#stage-wrap').getBoundingClientRect(), r = el.getBoundingClientRect();
   const fw = f.offsetWidth || 320, fh = f.offsetHeight || 100;
-  const pinsOn = S.notes.filter((n) => n.el === S.selected).length;
+  const pinsOn = 0; // no pins on the slide any more
   const right = Math.max(r.right, lastLine(el).right + pinsOn * 28) - w.left + 16;
   if (right + fw <= w.width + 24) { f.style.left = right + 'px'; f.style.top = Math.max(0, Math.min(r.top - w.top - 4, w.height - fh)) + 'px'; }
   else { f.style.left = Math.max(0, Math.min(r.left - w.left - 4, w.width - fw)) + 'px'; f.style.top = (r.bottom - w.top + 12 + fh > w.height ? r.top - w.top - fh - 12 : r.bottom - w.top + 12) + 'px'; }
