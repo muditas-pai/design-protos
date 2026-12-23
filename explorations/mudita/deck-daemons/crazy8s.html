@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Crazy 8s · Review panel without cards</title>
+<style>
+  :root {
+    --ink: #1A1A1A; --ink-2: #7F7F7F; --ink-off: #B2B2B2; --line: #E6E6E6; --sunken: #F5F5F5; --surface: #fff;
+    --brand: #156FF4; --brand-hover: #0060DF; --brand-fg: #0D6BF0; --tint: #EBF3FF; --tint-strong: #CEE1FF;
+    --r-control: 6px; --r-card: 12px; --ease: cubic-bezier(.2,.8,.2,1);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: #EDEDED; -webkit-font-smoothing: antialiased; padding: 40px 32px 80px; }
+  button, input { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  input { cursor: text; outline: none; }
+  header.round { max-width: 1560px; margin: 0 auto 28px; }
+  header.round h1 { font-size: 20px; font-weight: 600; }
+  header.round p { color: var(--ink-2); margin-top: 4px; max-width: 760px; }
+  .gallery { max-width: 1560px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 40px 28px; }
+  section h2 { font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+  section .why { font-size: 12px; color: var(--ink-2); margin-bottom: 12px; min-height: 34px; }
+
+  /* the panel shell, same as the proto */
+  .panel { width: 352px; background: var(--surface); border: 1px solid var(--line); border-radius: 0; box-shadow: 0 1px 2px rgb(0 0 0/.04); overflow: hidden; }
+  .p-head { height: 52px; display: flex; align-items: center; padding: 0 8px 0 16px; font-weight: 600; }
+  .p-head .x { margin-left: auto; width: 32px; height: 32px; display: grid; place-items: center; color: var(--ink-2); }
+  .p-body { padding-bottom: 12px; }
+
+  /* shared atoms */
+  .av { width: 28px; height: 28px; flex-shrink: 0; border-radius: 30%; overflow: hidden; display: block; }
+  @supports (corner-shape: squircle) { .av { border-radius: 50%; corner-shape: squircle; } }
+  .av img { width: 100%; height: 100%; display: block; }
+  .av.sm { width: 20px; height: 20px; } .av.md { width: 32px; height: 32px; }
+  .over { font-size: 10px; line-height: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+  .who { font-size: 13px; line-height: 18px; font-weight: 600; }
+  .q { font-size: 13px; line-height: 20px; }
+  .muted { color: var(--ink-2); }
+  .key { flex-shrink: 0; width: 20px; height: 20px; border-radius: 6px; border: 1px solid var(--line); display: inline-grid; place-items: center; font-size: 11px; font-weight: 600; color: var(--ink-2); background: var(--surface); transition: all 150ms var(--ease); }
+  .send { width: 28px; height: 28px; flex-shrink: 0; border-radius: 5px; display: grid; place-items: center; background: var(--sunken); color: var(--ink-off); }
+  .send svg, .ic { width: 14px; height: 14px; }
+  .btn { height: 28px; padding: 0 10px; border-radius: var(--r-control); font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; }
+  .btn.primary { background: var(--brand); color: #fff; } .btn.primary:hover { background: var(--brand-hover); }
+  .btn.ghost { color: var(--ink-2); } .btn.ghost:hover { background: var(--sunken); color: var(--ink); }
+  .btn.outline { border: 1px solid var(--line); } .btn.outline:hover { background: var(--sunken); }
+  .linkbtn { font-size: 12px; font-weight: 500; color: var(--ink-2); } .linkbtn:hover { color: var(--ink); }
+  .hair { height: 1px; background: var(--line); }
+
+  /* ─── 01 Hairline list ─── */
+  .v1 .note { padding: 16px; border-top: 1px solid var(--line); }
+  .v1 .note:first-child { border-top: 0; padding-top: 4px; }
+  .v1 .hd { display: flex; gap: 10px; align-items: center; }
+  .v1 .q { margin-top: 10px; }
+  .v1 .opts { margin-top: 10px; display: flex; flex-direction: column; }
+  .v1 .opt { display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 6px 8px; margin: 0 -8px; border-radius: var(--r-control); font-size: 13px; line-height: 20px; }
+  .v1 .opt:hover { background: var(--sunken); } .v1 .opt:hover .key { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .v1 .free { display: flex; align-items: center; gap: 10px; margin: 4px -8px 0; padding: 2px 2px 2px 8px; border-radius: var(--r-control); }
+  .v1 .free:focus-within { box-shadow: 0 0 0 1px var(--brand), 0 0 0 4px var(--tint); }
+  .v1 .free input { flex: 1; height: 30px; font-size: 13px; }
+  .v1 .free .key { border-color: transparent; color: var(--ink-off); }
+  .v1 .ft { margin-top: 8px; }
+
+  /* ─── 02 Chat thread ─── */
+  .v2 .note { display: grid; grid-template-columns: 32px 1fr; gap: 10px; padding: 14px 16px; border-top: 1px solid var(--line); }
+  .v2 .note:first-child { border-top: 0; padding-top: 4px; }
+  .v2 .meta { display: flex; align-items: baseline; gap: 6px; }
+  .v2 .meta .muted { font-size: 12px; }
+  .v2 .q { margin-top: 2px; }
+  .v2 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .v2 .chip { text-align: left; padding: 6px 10px; border: 1px solid var(--line); border-radius: 14px 14px 14px 4px; font-size: 13px; line-height: 18px; background: var(--surface); }
+  .v2 .chip:hover { border-color: var(--brand); background: var(--tint); color: var(--brand-fg); }
+  .v2 .reply { margin-top: 10px; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 3px 0 12px; border-radius: 17px; background: var(--sunken); }
+  .v2 .reply input { flex: 1; font-size: 13px; } .v2 .reply .send { border-radius: 99px; background: transparent; }
+  .v2 .ft { display: flex; gap: 12px; margin-top: 8px; }
+
+  /* ─── 03 Timeline gutter ─── */
+  .v3 .note { position: relative; display: grid; grid-template-columns: 28px 1fr; gap: 12px; padding: 0 16px 22px; }
+  .v3 .note::before { content: ''; position: absolute; left: 29px; top: 34px; bottom: 2px; width: 1px; background: var(--line); }
+  .v3 .note:last-child::before { display: none; }
+  .v3 .q { margin-top: 6px; }
+  .v3 .opts { margin-top: 10px; border-left: 2px solid var(--line); padding-left: 10px; display: flex; flex-direction: column; gap: 2px; }
+  .v3 .opt { text-align: left; font-size: 13px; line-height: 20px; padding: 4px 0; color: var(--ink); }
+  .v3 .opt:hover { color: var(--brand-fg); }
+  .v3 .opts:has(.opt:hover) { border-left-color: var(--brand); }
+  .v3 .free { display: flex; align-items: center; gap: 6px; margin-top: 4px; border-bottom: 1px solid var(--line); }
+  .v3 .free input { flex: 1; height: 32px; font-size: 13px; } .v3 .free .send { background: transparent; }
+  .v3 .ft { margin-top: 8px; }
+
+  /* ─── 04 Slide sections ─── */
+  .v4 .sec-h { position: sticky; top: 0; display: flex; align-items: center; gap: 10px; padding: 8px 16px; background: var(--sunken); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .v4 .sec-h:first-child { border-top: 0; }
+  .v4 .thumb { width: 44px; height: 25px; border-radius: 3px; background: #E9E7DF; border: 1px solid var(--line); position: relative; overflow: hidden; }
+  .v4 .thumb.dark { background: #22301F; }
+  .v4 .thumb::after { content: ''; position: absolute; left: 5px; top: 8px; width: 22px; height: 3px; background: rgb(0 0 0/.3); border-radius: 2px; box-shadow: 0 5px 0 rgb(0 0 0/.15); }
+  .v4 .thumb.dark::after { background: rgb(255 255 255/.5); box-shadow: none; }
+  .v4 .sec-h .t { font-size: 12px; font-weight: 600; } .v4 .sec-h .muted { font-size: 12px; margin-left: auto; }
+  .v4 .note { padding: 14px 16px 16px; }
+  .v4 .hd { display: flex; gap: 8px; align-items: center; }
+  .v4 .q { margin-top: 8px; }
+  .v4 .opt { width: 100%; display: flex; gap: 10px; align-items: flex-start; text-align: left; margin-top: 8px; font-size: 13px; line-height: 20px; }
+  .v4 .opt:hover .key { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .v4 .row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .v4 .row input { flex: 1; height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-control); font-size: 13px; }
+  .v4 .row input:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--tint); }
+
+  /* ─── 05 Sunken well ─── */
+  .v5 .note { padding: 16px; border-top: 1px solid var(--line); }
+  .v5 .note:first-child { border-top: 0; padding-top: 4px; }
+  .v5 .hd { display: flex; gap: 10px; align-items: center; }
+  .v5 .q { margin-top: 10px; }
+  .v5 .well { margin-top: 12px; background: var(--sunken); border-radius: 10px; padding: 4px; }
+  .v5 .opt { width: 100%; display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 8px; border-radius: 7px; font-size: 13px; line-height: 20px; }
+  .v5 .opt:hover { background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0/.08); } .v5 .opt:hover .key { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .v5 .free { display: flex; align-items: center; gap: 10px; padding: 2px 2px 2px 8px; }
+  .v5 .free input { flex: 1; height: 30px; font-size: 13px; } .v5 .free .key { background: transparent; border-color: transparent; color: var(--ink-off); }
+  .v5 .ft { margin-top: 8px; }
+
+  /* ─── 06 Accordion focus ─── */
+  .v6 .item { border-top: 1px solid var(--line); }
+  .v6 .item:first-child { border-top: 0; }
+  .v6 .sum { width: 100%; display: flex; gap: 10px; align-items: center; padding: 12px 16px; text-align: left; }
+  .v6 .sum:hover { background: var(--sunken); }
+  .v6 .sum .txt { flex: 1; min-width: 0; }
+  .v6 .sum .line { font-size: 13px; line-height: 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+  .v6 .chev { width: 14px; height: 14px; color: var(--ink-off); }
+  .v6 .item.open { background: linear-gradient(var(--tint), var(--tint)) left/2px 100% no-repeat; }
+  .v6 .item.open .sum .line { display: none; }
+  .v6 .body { padding: 0 16px 16px 54px; }
+  .v6 .opt { width: 100%; display: flex; gap: 10px; text-align: left; padding: 6px 0; font-size: 13px; line-height: 20px; }
+  .v6 .opt:hover .key { background: var(--brand); border-color: var(--brand); color: #fff; }
+  .v6 .free { display: flex; align-items: center; gap: 6px; margin-top: 6px; border: 1px solid var(--line); border-radius: var(--r-control); padding: 0 2px 0 10px; }
+  .v6 .free input { flex: 1; height: 30px; font-size: 13px; }
+
+  /* ─── 07 Quote-led ─── */
+  .v7 .note { padding: 16px; border-top: 1px solid var(--line); }
+  .v7 .note:first-child { border-top: 0; padding-top: 4px; }
+  .v7 .hd { display: flex; gap: 8px; align-items: center; }
+  .v7 .hd .who { font-size: 12px; } .v7 .hd .muted { font-size: 12px; }
+  .v7 .target { margin-top: 10px; padding: 2px 0 2px 10px; border-left: 2px solid var(--ink-off); font-family: Georgia, "Times New Roman", serif; font-size: 17px; line-height: 24px; }
+  .v7 .q { margin-top: 8px; color: var(--ink-2); }
+  .v7 .opts { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .v7 .opt { text-align: left; padding: 2px 0 2px 10px; border-left: 2px solid var(--brand); font-size: 13px; line-height: 20px; }
+  .v7 .opt.action { border-left-color: var(--line); color: var(--ink-2); }
+  .v7 .opt:hover { color: var(--brand-fg); background: linear-gradient(90deg, var(--tint), transparent); }
+  .v7 .free { display: flex; align-items: center; gap: 6px; margin-top: 8px; padding-left: 10px; border-left: 2px dashed var(--line); }
+  .v7 .free input { flex: 1; height: 30px; font-size: 13px; } .v7 .free .send { background: transparent; }
+  .v7 .ft { margin-top: 6px; }
+
+  /* ─── 08 Pick, then one action ─── */
+  .v8 .note { padding: 16px; border-top: 1px solid var(--line); }
+  .v8 .note:first-child { border-top: 0; padding-top: 4px; }
+  .v8 .hd { display: flex; gap: 10px; align-items: center; }
+  .v8 .q { margin-top: 10px; }
+  .v8 .opts { margin-top: 10px; display: flex; flex-direction: column; }
+  .v8 label { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 13px; line-height: 20px; cursor: pointer; }
+  .v8 .radio { flex-shrink: 0; width: 16px; height: 16px; margin-top: 2px; border-radius: 99px; border: 1.5px solid var(--ink-off); display: grid; place-items: center; }
+  .v8 input[type=radio] { display: none; }
+  .v8 input[type=radio]:checked + .radio { border-color: var(--brand); }
+  .v8 input[type=radio]:checked + .radio::after { content: ''; width: 8px; height: 8px; border-radius: 99px; background: var(--brand); }
+  .v8 .other input[type=text] { flex: 1; height: 20px; font-size: 13px; border-bottom: 1px solid var(--line); }
+  .v8 .ft { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+</style>
+</head>
+<body>
+<header class="round">
+  <h1>Round 1 · Review panel without cards</h1>
+  <p>Eight ways to sit agent notes on the panel surface itself. Same three notes in each. Varies: how a note is grouped, where options live, how you act on them. Kept: live editor tokens, squircle agent avatars, full-width dividers, quoted copy.</p>
+</header>
+<div class="gallery" id="gallery"></div>
+
+<script>
+const IMG = { narrative: 'agents/narrative.png', facts: 'agents/facts.png', copy: 'agents/copy.png' };
+const NAME = { narrative: 'Narrative builder', facts: 'Fact checker', copy: 'Copywriter' };
+const NOTES = [
+  { slide: 1, r: 'narrative', target: 'Series A Pitch, 2026', q: 'This line says what the deck is, not what it argues, and investors decide on slide 1. What should replace “Series A Pitch, 2026”?', short: 'What should replace “Series A Pitch, 2026”?', opts: [{ t: 'Clinical trials run on paperwork. We take it off their hands.', copy: 1 }], ph: 'Ask for something else' },
+  { slide: 2, r: 'facts', target: '80%', q: "I couldn't confirm 80%. Where's it from? A source here makes the rest of the deck easier to believe.", short: "Where's 80% from?", opts: [{ t: 'Rephrase it without the number' }], ph: 'Paste a link or name the source' },
+  { slide: 5, r: 'narrative', target: 'Thank you', q: 'The deck ends without an ask. What should they do after this slide?', short: 'The deck ends without an ask.', opts: [{ t: "We're raising $8M to reach 50 sites", copy: 1 }, { t: "Let's set up a pilot at your site", copy: 1 }], ph: 'Or write your own' },
+];
+const I = {
+  arrow: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3"/></svg>',
+  x: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>',
+  pencil: '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" style="width:12px;height:12px"><path stroke-linecap="round" stroke-linejoin="round" d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Z"/></svg>',
+  chev: '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg>',
+};
+const av = (r, c = '') => `<span class="av ${c}"><img src="${IMG[r]}" alt=""></span>`;
+const txt = (o) => (o.copy ? `“${o.t}”` : o.t);
+const key = (i) => `<b class="key">${String.fromCharCode(65 + i)}</b>`;
+const idBlock = (n) => `<div><div class="over">Slide ${n.slide}</div><div class="who">${NAME[n.r]}</div></div>`;
+const shell = (inner) => `<div class="panel"><div class="p-head">Review<button class="x">${I.x}</button></div><div class="p-body">${inner}</div></div>`;
+
+const V = [
+  { label: 'Hairline list', why: 'Notes sit straight on the panel, split by full-width hairlines. Options are lettered rows that tint on hover. Quietest option.',
+    html: () => NOTES.map((n) => `<div class="note"><div class="hd">${av(n.r, 'md')}${idBlock(n)}</div><p class="q">${n.q}</p>
+      <div class="opts">${n.opts.map((o, i) => `<button class="opt">${key(i)}<span>${txt(o)}</span></button>`).join('')}
+      <label class="free"><b class="key">${I.pencil}</b><input placeholder="${n.ph}"><span class="send">${I.arrow}</span></label></div>
+      <div class="ft"><button class="linkbtn">Dismiss</button></div></div>`).join('') },
+  { label: 'Chat thread', why: 'Each note reads as a message from the agent. Options are reply bubbles, the input is a chat composer. Feels like talking to someone.',
+    html: () => NOTES.map((n) => `<div class="note">${av(n.r, 'md')}<div><div class="meta"><span class="who">${NAME[n.r]}</span><span class="muted">on slide ${n.slide}</span></div>
+      <p class="q">${n.q}</p><div class="chips">${n.opts.map((o) => `<button class="chip">${txt(o)}</button>`).join('')}</div>
+      <label class="reply"><input placeholder="${n.ph}"><span class="send">${I.arrow}</span></label>
+      <div class="ft"><button class="linkbtn">Dismiss</button></div></div></div>`).join('') },
+  { label: 'Timeline gutter', why: 'Avatars run down a left gutter joined by a line, like an activity feed. Options hang off a rule under the question. No dividers needed.',
+    html: () => `<div style="padding-top:4px">${NOTES.map((n) => `<div class="note">${av(n.r)}<div>${idBlock(n)}<p class="q">${n.q}</p>
+      <div class="opts">${n.opts.map((o) => `<button class="opt">${txt(o)}</button>`).join('')}</div>
+      <label class="free"><input placeholder="${n.ph}"><span class="send">${I.arrow}</span></label>
+      <div class="ft"><button class="linkbtn">Dismiss</button></div></div></div>`).join('')}</div>` },
+  { label: 'Slide sections', why: 'The slide becomes the grouping: a grey strip with a tiny thumbnail heads each section, so the note itself only needs the agent.',
+    html: () => NOTES.map((n) => `<div class="sec-h"><span class="thumb ${n.slide === 5 ? 'dark' : ''}"></span><span class="t">Slide ${n.slide}</span><span class="muted">1 note</span></div>
+      <div class="note"><div class="hd">${av(n.r, 'sm')}<span class="who">${NAME[n.r]}</span></div><p class="q">${n.q}</p>
+      ${n.opts.map((o, i) => `<button class="opt">${key(i)}<span>${txt(o)}</span></button>`).join('')}
+      <div class="row"><input placeholder="${n.ph}"><button class="btn ghost">Dismiss</button></div></div>`).join('') },
+  { label: 'Sunken well', why: 'No card, but the answers sit in a soft grey well so they still read as one group. Hovered option lifts to white.',
+    html: () => NOTES.map((n) => `<div class="note"><div class="hd">${av(n.r, 'md')}${idBlock(n)}</div><p class="q">${n.q}</p>
+      <div class="well">${n.opts.map((o, i) => `<button class="opt">${key(i)}<span>${txt(o)}</span></button>`).join('')}
+      <label class="free"><b class="key">${I.pencil}</b><input placeholder="${n.ph}"><span class="send">${I.arrow}</span></label></div>
+      <div class="ft"><button class="linkbtn">Dismiss</button></div></div>`).join('') },
+  { label: 'Accordion focus', why: 'Notes collapse to one line each; only the one you are working on opens. Scales to 20 notes without a long scroll.',
+    html: () => NOTES.map((n, k) => `<div class="item ${k === 0 ? 'open' : ''}"><button class="sum">${av(n.r)}<span class="txt"><span class="over">Slide ${n.slide} · ${NAME[n.r]}</span><span class="line" style="display:block">${n.short}</span></span>${I.chev}</button>
+      ${k === 0 ? `<div class="body"><p class="q">${n.q}</p>${n.opts.map((o, i) => `<button class="opt">${key(i)}<span>${txt(o)}</span></button>`).join('')}
+      <label class="free"><input placeholder="${n.ph}"><span class="send">${I.arrow}</span></label>
+      <div style="margin-top:8px"><button class="linkbtn">Dismiss</button></div></div>` : ''}</div>`).join('') },
+  { label: 'Quote-led', why: 'Leads with the slide text being questioned, set in the slide font. Suggestions sit under it with a blue rule, so before and after read together.',
+    html: () => NOTES.map((n) => `<div class="note"><div class="hd">${av(n.r, 'sm')}<span class="who">${NAME[n.r]}</span><span class="muted">· Slide ${n.slide}</span></div>
+      <div class="target">${n.target}</div><p class="q">${n.q}</p>
+      <div class="opts">${n.opts.map((o) => `<button class="opt ${o.copy ? '' : 'action'}">${txt(o)}</button>`).join('')}</div>
+      <label class="free"><input placeholder="${n.ph}"><span class="send">${I.arrow}</span></label>
+      <div class="ft"><button class="linkbtn">Dismiss</button></div></div>`).join('') },
+  { label: 'Pick, then one action', why: 'Options are radio buttons, the free text is just another option. One Apply per note, next to Dismiss: the same two buttons everywhere.',
+    html: () => NOTES.map((n, k) => `<div class="note"><div class="hd">${av(n.r, 'md')}${idBlock(n)}</div><p class="q">${n.q}</p>
+      <div class="opts">${n.opts.map((o, i) => `<label><input type="radio" name="v8-${k}" ${i === 0 ? 'checked' : ''}><span class="radio"></span><span>${txt(o)}</span></label>`).join('')}
+      <label class="other"><input type="radio" name="v8-${k}"><span class="radio"></span><input type="text" placeholder="${n.ph}"></label></div>
+      <div class="ft"><button class="linkbtn">Dismiss</button><button class="btn primary">Apply</button></div></div>`).join('') },
+];
+document.getElementById('gallery').innerHTML = V.map((v, i) => `<section><h2>${String(i + 1).padStart(2, '0')} · ${v.label}</h2><p class="why">${v.why}</p>${shell(v.html())}</section>`).join('');
+</script>
+<script>
+// tag each panel with its variant class
+document.querySelectorAll('#gallery section').forEach((s, i) => s.querySelector('.panel').classList.add('v' + (i + 1)));
+</script>
+</body>
+</html>
