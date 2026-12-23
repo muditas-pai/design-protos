@@ -122,6 +122,12 @@
     .textbar[hidden] { display: none; }
     .tb-btn { height: 36px; min-width: 36px; padding: 0 10px; border-radius: var(--r-control); display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--ink-2); font-size: 14px; font-weight: 500; transition: background-color 150ms var(--ease), color 150ms var(--ease); }
     .tb-btn.wide { padding: 0 14px; }
+    #tb-comment { padding-right: 6px; }
+    .tb-ags { display: inline-flex; align-items: center; padding-right: 6px; }
+    .tb-ag { width: 28px; height: 36px; display: inline-grid; place-items: center; border-radius: var(--r-control); }
+    .tb-ag .av { width: 24px; height: 24px; transition: transform 150ms var(--ease); }
+    .tb-ag:hover { background: var(--sunken); }
+    .tb-ag:hover .av { transform: translateY(-1px); }
     .tb-btn:hover { background: var(--sunken); color: var(--ink); }
     .tb-glyph { font-size: 16px; line-height: 1; font-family: Georgia, serif; }
     .tb-sep { width: 1px; height: 20px; background: var(--line); margin: 0 2px; }
@@ -279,7 +285,7 @@
     .float-bar .ag { width: 32px; height: 32px; border-radius: var(--r-control); display: inline-flex; align-items: center; justify-content: center; }
     .float-bar .ag:hover { background: var(--sunken); }
 
-    .proto { position: fixed; left: 220px; top: 66px; z-index: 50; display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; border-radius: 8px; background: rgb(255 255 255 / 0.9); border: 1px dashed #D4D4D4; font-size: 12px; color: var(--ink-2); }
+    .proto { position: fixed; left: 220px; bottom: 14px; z-index: 50; display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 10px; border-radius: 8px; background: rgb(255 255 255 / 0.9); border: 1px dashed #D4D4D4; font-size: 12px; color: var(--ink-2); }
 
     @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
   </style>
@@ -345,6 +351,7 @@
         <button class="tb-btn wide"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/></svg>Add<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5"/></svg></button>
         <span class="tb-sep"></span>
         <button class="tb-btn wide" id="tb-comment" data-tip="Comment on the selected words  ⌘⌥M"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 20.25c4.97 0 9-3.694 9-8.25s-4.03-8.25-9-8.25S3 7.444 3 12c0 2.104.859 4.023 2.273 5.48.432.447.74 1.04.586 1.641a4.483 4.483 0 0 1-.923 1.785A5.969 5.969 0 0 0 6 21c1.282 0 2.47-.402 3.445-1.087.81.22 1.668.337 2.555.337Z"/></svg>Comment</button>
+        <span class="tb-ags" id="tb-ags"></span>
       </div>
       <div class="bottom">
         <div class="toolbar" id="toolbar">
@@ -940,7 +947,7 @@ function closeComposer() {
   const f = $('#float'); f.hidden = true; f.innerHTML = '';
   if (typeof S !== 'undefined' && S?.draft) { const id = S.draft.el; S.draft = null; const el = elOf(id); if (el && editing !== id) el.innerHTML = markup(id, S.T[id]); }
 }
-function startComment() {
+function startComment(agent) {
   if (!S.selected) return;
   const id = S.selected; let quote = null;
   if (editing === id) {
@@ -950,14 +957,17 @@ function startComment() {
   stopEdit();
   S.draft = { el: id, quote };
   const el = elOf(id); el.innerHTML = markup(id, S.T[id]);
-  placeSel(); openComposer(id, quote);
+  placeSel(); openComposer(id, quote, agent);
 }
 $('#h-comment').addEventListener('click', (e) => { e.stopPropagation(); hideTip(); startComment(); });
 $('#textbar').addEventListener('mousedown', (e) => e.preventDefault()); // keep the text selection
 $('#textbar').addEventListener('click', (e) => e.stopPropagation());
 $('#tb-comment').addEventListener('click', (e) => { e.stopPropagation(); hideTip(); startComment(); });
+// agents sit right after Comment, so tagging one is discoverable: click an avatar to open the comment box with them tagged
+$('#tb-ags').innerHTML = Object.keys(R).map((k) => `<button class="tb-ag" data-tb-ag="${k}" data-tip="Ask ${R[k].name}">${av(k)}</button>`).join('');
+$('#tb-ags').querySelectorAll('[data-tb-ag]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); hideTip(); startComment(b.dataset.tbAg); }));
 
-function openComposer(id, quote) {
+function openComposer(id, quote, pre) {
   const f = $('#float');
   f.innerHTML = `<div class="composer">
     <div class="c-row"><span id="c-tag"></span><input id="c-in" placeholder="Add a comment, or @ an agent" autocomplete="off"/></div>
@@ -986,6 +996,7 @@ function openComposer(id, quote) {
   };
   const update = () => send.classList.toggle('on', !!input.value.trim() || !!tag);
   f.querySelectorAll('[data-ag]').forEach((b) => b.addEventListener('click', () => { hideTip(); pick(tag === b.dataset.ag ? null : b.dataset.ag); }));
+  if (pre) pick(pre);
   input.addEventListener('input', () => { hl = 0; draw(); update(); });
   input.addEventListener('keydown', (e) => {
     if (!menu.hidden) {
