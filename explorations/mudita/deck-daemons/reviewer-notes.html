@@ -201,6 +201,11 @@
     .c-sugg .was { color: var(--ink-2); text-decoration: line-through; text-decoration-color: rgb(127 127 127 / 0.6); font-size: 12px; line-height: 17px; margin-bottom: 2px; }
     .c-opt { width: 100%; display: flex; align-items: center; gap: 8px; text-align: left; padding: 9px 10px; font-size: 13px; line-height: 18px; background: var(--surface); transition: background-color 150ms var(--ease); }
     .c-opt span { flex: 1; min-width: 0; }
+    .c-was { margin-top: 10px; font-size: 12px; line-height: 17px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .c-was span { text-decoration: none; display: inline-block; color: var(--ink-off); margin-right: 2px; }
+    .c-opt { align-items: flex-start; }
+    .c-opt em { font-style: normal; flex-shrink: 0; font-size: 12px; font-weight: 500; line-height: 18px; color: var(--brand-fg); padding: 0 2px; }
+    .c-opt:hover em { color: var(--brand-hover); }
     .c-opt svg { width: 14px; height: 14px; color: var(--ink-off); opacity: 0; transform: translateX(-3px); transition: opacity 150ms var(--ease), transform 150ms var(--ease), color 150ms var(--ease); }
     .c-opt:hover { background: var(--sunken); }
     .c-opt:hover svg { opacity: 1; transform: none; color: var(--brand); }
@@ -659,15 +664,18 @@ function noteHtml(n) {
     // One shape for every note: what the agent proposes (if anything), then a free-text line with an arrow.
     // Every way to answer lives in ONE container, rows split by hairlines: proposal, options, then free text.
     const rows = [];
-    if (n.kind === 'suggest' && n.alts?.[n.alt] != null) rows.push(`<div class="c-sugg"><div class="was">${esc(trim(cur, 90))}</div>${esc(n.alts[n.alt])}</div>`);
+    // Every proposal is a row you click to apply; the free-text line always comes last.
+    const hasSugg = n.kind === 'suggest' && n.alts?.[n.alt] != null;
+    if (hasSugg) h += `<div class="c-was">Replaces “${esc(trim(cur, 60))}”</div>`;
+    if (hasSugg) rows.push(`<button class="c-opt" data-act="apply" data-id="${n.id}"><span>${esc(n.alts[n.alt])}</span><em>Apply</em></button>`);
     const opts = n.kind === 'choose' ? n.options.map((o) => ({ label: o })) : (n.opts || []);
-    opts.forEach((o, i) => rows.push(`<button class="c-opt" data-act="opt" data-id="${n.id}" data-i="${i}"><span>${esc(o.label)}</span>${ic('arrow')}</button>`));
+    opts.forEach((o, i) => rows.push(`<button class="c-opt" data-act="opt" data-id="${n.id}" data-i="${i}"><span>${esc(o.label)}</span><em>Apply</em></button>`));
     const ph = n.kind === 'needs' ? n.placeholder : n.kind === 'choose' ? 'Or write your own' : n.kind === 'suggest' ? 'Ask for something else' : 'Reply';
     rows.push(`<form class="c-input" data-form="${n.id}"><input name="v" placeholder="${esc(ph)}" autocomplete="off"/><button class="send" title="Send">${ic('arrow')}</button></form>`);
     h += `<div class="choices">${rows.join('')}</div>`;
   }
   // Footer, same on every card: Dismiss on the left, the one primary action (if any) on the right.
-  const canApply = !busy && n.kind === 'suggest' && n.alts?.[n.alt] != null;
+  const canApply = false;
   h += `<div class="n-foot"><button class="btn btn-xs btn-ghost n-dismiss" data-act="dismiss" data-id="${n.id}">${n.kind === 'comment' ? 'Resolve' : 'Dismiss'}</button>
     ${canApply ? `<button class="btn btn-xs btn-primary" data-act="apply" data-id="${n.id}">Apply</button>` : ''}</div>`;
   return `<div class="note ${n.id === S.active ? 'is-active' : ''}" data-note="${n.id}">${h}</div>`;
