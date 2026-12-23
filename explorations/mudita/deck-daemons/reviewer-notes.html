@@ -186,6 +186,9 @@
     .n-text { margin: 8px 0 0; font-size: 13px; line-height: 19px; }
     .n-sugg { margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: var(--sunken); font-size: 13px; line-height: 19px; }
     .n-sugg .was { color: var(--ink-2); text-decoration: line-through; text-decoration-color: rgb(127 127 127 / 0.6); font-size: 12px; line-height: 17px; margin-bottom: 2px; }
+    .n-foot { display: flex; align-items: center; justify-content: space-between; margin: 10px -4px -4px; }
+    .n-dismiss { color: var(--ink-2); }
+    .n-dismiss:hover { color: var(--ink); }
     .n-actions { display: flex; align-items: center; gap: 4px; margin-top: 10px; }
     .field { flex: 1; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--surface); font-size: 13px; outline: none; transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease); }
     .field:focus { border-color: var(--brand); box-shadow: 0 0 0 3px var(--tint); }
@@ -609,8 +612,7 @@ function noteHtml(n) {
   const cur = S.T[n.el] || ELS0[n.el][0];
   const busy = n.thread.some((m) => m.typing);
   const by = n.asked ? 'me' : n.r;
-  let h = `<div class="n-head">${who(by)}<div class="n-who" style="flex:1;min-width:0">${who_(by).name}</div>
-      <button class="icon-btn sm" title="Dismiss" data-act="dismiss" data-id="${n.id}">${ic('x')}</button></div>`;
+  let h = `<div class="n-head">${who(by)}<div class="n-who" style="flex:1;min-width:0">${who_(by).name}</div></div>`;
   h += n.asked ? `<p class="n-text">${n.askText}</p>` : `<p class="n-text">${esc(n.body)}</p>`;
   h += n.thread.map((m) => m.typing
     ? `<div class="msg">${who(m.r)}<div class="typing" style="padding-top:8px"><span></span><span></span><span></span></div></div>`
@@ -618,14 +620,17 @@ function noteHtml(n) {
   if (!busy && n.kind !== 'comment') {
     // One shape for every note: what the agent proposes (if anything), then a free-text line with an arrow.
     if (n.kind === 'suggest' && n.alts?.[n.alt] != null) {
-      h += `<div class="n-sugg"><div class="was">${esc(trim(cur, 90))}</div>${esc(n.alts[n.alt])}
-        <div style="display:flex;justify-content:flex-end;margin-top:8px"><button class="btn btn-xs btn-primary" data-act="apply" data-id="${n.id}">Apply</button></div></div>`;
+      h += `<div class="n-sugg"><div class="was">${esc(trim(cur, 90))}</div>${esc(n.alts[n.alt])}</div>`;
     }
     const opts = n.kind === 'choose' ? n.options.map((o) => ({ label: o })) : (n.opts || []);
     if (opts.length) h += `<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">${opts.map((o, i) => `<button class="opt" data-act="opt" data-id="${n.id}" data-i="${i}">${esc(o.label)}</button>`).join('')}</div>`;
     const ph = n.kind === 'needs' ? n.placeholder : n.kind === 'choose' ? 'Or write your own' : n.kind === 'suggest' ? 'Ask for something else' : 'Reply';
     h += `<form class="n-actions" data-form="${n.id}"><input class="field" name="v" placeholder="${esc(ph)}" autocomplete="off"/><button class="send" title="Send">${ic('arrow')}</button></form>`;
   }
+  // Footer, same on every card: Dismiss on the left, the one primary action (if any) on the right.
+  const canApply = !busy && n.kind === 'suggest' && n.alts?.[n.alt] != null;
+  h += `<div class="n-foot"><button class="btn btn-xs btn-ghost n-dismiss" data-act="dismiss" data-id="${n.id}">${n.kind === 'comment' ? 'Resolve' : 'Dismiss'}</button>
+    ${canApply ? `<button class="btn btn-xs btn-primary" data-act="apply" data-id="${n.id}">Apply</button>` : ''}</div>`;
   return `<div class="note ${n.id === S.active ? 'is-active' : ''}" data-note="${n.id}">${h}</div>`;
 }
 
